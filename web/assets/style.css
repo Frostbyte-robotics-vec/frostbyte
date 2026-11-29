@@ -440,3 +440,10 @@ footer .lang{display:inline;min-width:0;height:auto;padding:0;box-shadow:none;fo
 @media (max-width:900px){.rec-grid{grid-template-columns:1fr 1fr}.rec:nth-child(3){padding-left:0;border-left:0}.rec:nth-child(n+3){border-top:1px solid var(--line)}}
 @media (max-width:620px){.rec-grid{grid-template-columns:1fr}.rec,.rec+.rec{padding:20px 0;border-left:0;border-top:1px solid var(--line)}.lang{min-width:34px}}
 @media (prefers-reduced-motion:reduce){.scale rect{transition:none}.scale rect:hover{transform:none}}
+
+/* Hero: dezente Social-Links unter den Buttons */
+.hero-social{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:22px;font-size:14px;color:var(--muted-dark)}
+.hero-social span{letter-spacing:.04em}
+.hero-social a{display:inline-flex;align-items:center;gap:7px;color:var(--frost);text-decoration:none;padding:4px 0;transition:color .2s}
+.hero-social a:hover,.hero-social a:focus-visible{color:#fff}
+.hero-social svg{flex:none;opacity:.9}
