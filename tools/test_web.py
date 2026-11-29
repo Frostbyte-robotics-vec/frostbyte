@@ -112,6 +112,18 @@ class WebTest(unittest.TestCase):
             self.assertIn('href="https://www.linkedin.com/company/frostbyterobotics"', h, name)
             self.assertNotIn('href="#"', h, name)
 
+    def test_hero_hat_dezente_social_links(self):  # W-26
+        css = (WEB / "assets" / "style.css").read_text(encoding="utf-8")
+        self.assertIn(".hero-social{", css)
+        for name, h in HTML.items():
+            hero = re.search(r'<header class="hero[^"]*".*?</header>', h, re.S).group(0)
+            nach_buttons = hero.split('<div class="hero-ctas">', 1)[1]
+            social = re.search(r'<div class="hero-social">(.*?)</div>', nach_buttons, re.S)
+            self.assertIsNotNone(social, name)
+            self.assertIn("Follow us" if name.startswith("en/") else "Folgen Sie uns", social.group(1), name)
+            for url in ("https://www.instagram.com/frostbyte.robotics/", "https://www.linkedin.com/company/frostbyterobotics"):
+                self.assertRegex(social.group(1), r'<a href="' + re.escape(url) + r'" target="_blank" rel="noopener" aria-label="[^"]+"><svg', name)
+
     def test_freie_fotos_haben_bildnachweis(self):
         h = HTML["index.html"]
         for datei in ("worlds-match.jpg",):  # W-21: Ziel-Foto: ziel-worlds-2027.jpg (W-22)
