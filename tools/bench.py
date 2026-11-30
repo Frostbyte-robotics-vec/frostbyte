@@ -16,6 +16,9 @@ Der Prüfstand reiht Regler; absolute Zahlen gelten erst, wenn die Fahrwerte gem
 
 Ausgabe: <out>/bench.csv (eine Zeile je Lauf), <out>/bench.md (Tabelle), Zusammenfassung auf stdout.
 
+Fehlerquellen (SIM-50): --fehler schaltet roboter.<name>.fehlerquellen (Totzeit, Encoder-/IMU-Auflösung, Asymmetrie)
+in einer Kopie der Parameter ein (<out>/params_fehler.json); sim_params.json selbst bleibt aus.
+
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
   --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
@@ -333,6 +336,23 @@ def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir, gains=None)
     return results
 
 
+def params_with_faults(src, dst):
+    """Kopie von src mit fehlerquellen.aktiv = true für beide Roboter (SIM-50). Ohne Block: Fehler."""
+    try:
+        with open(src, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise BenchError(f"Parameter nicht lesbar: {src}: {e}")
+    for robot in ("stacker", "runner"):
+        block = data.get("roboter", {}).get(robot, {}).get("fehlerquellen")
+        if not isinstance(block, dict):
+            raise BenchError(f"--fehler: roboter.{robot}.fehlerquellen fehlt in {src}")
+        block["aktiv"] = True
+    with open(dst, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    return dst
+
+
 GAIN_BLOCKS = ("lateral", "angular", "motion")
 
 
@@ -404,7 +424,7 @@ def render_md(summary, args):
         "# Regler-Prüfstand (SIM-49)",
         "",
         f"Läufe je Szenario: {args.runs} (Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · "
-        f"Parameter: `{os.path.relpath(args.params, ROOT)}` · Grenze: {args.limit_cm} cm / {args.limit_deg}°",
+        f"Parameter: `{os.path.relpath(args.params, ROOT)}`{' (Fehlerquellen an)' if args.fehler else ''} · Grenze: {args.limit_cm} cm / {args.limit_deg}°",
         "",
         "Fehler als Mittel / P95 / Max; Fahrten in **cm**, Drehungen in **Grad**. "
         "gesamt = wahr − Ziel beim Ende der Bewegung, in Ruhe = dasselbe 0,5 s später (ausgerollt), "
@@ -467,7 +487,8 @@ def run_sweep(args, robots, scenarios, base):
         "# Gain-Sweep (SIM-52)", "",
         f"Roboter: {', '.join(robots)} · Szenarien: {', '.join(s.name for s in scenarios)} · Läufe: {args.runs} "
         f"(Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · Grenze: {args.limit_cm} cm / "
-        f"{args.limit_deg}°" + (f" · Basis: `{args.gains}`" if args.gains else ""), "",
+        f"{args.limit_deg}°" + (f" · Basis: `{args.gains}`" if args.gains else "")
+        + (" · Fehlerquellen an" if args.fehler else ""), "",
         "Rangfolge: bestanden ↓, dann schlechtestes P95 in Ruhe / Grenze ↑ (< 1 = alle P95 innerhalb der Grenze), "
         "dann mittlere Dauer ↑. Details je Kandidat in `cand_NN/bench.md`.", "",
         "| Rang | Kandidat | Werte | bestanden | P95/Grenze (schlechtestes) | Dauer s (Mittel) | bestanden je Szenario % |",
@@ -499,6 +520,7 @@ def main(argv=None):
     ap.add_argument("--limit-cm", type=float, default=2.0)
     ap.add_argument("--limit-deg", type=float, default=2.0)
     ap.add_argument("--gains", default="", help="JSON mit Reglerwerten (SIM-52), ersetzt Felder aus config/")
+    ap.add_argument("--fehler", action="store_true", help="Fehlerquellen einschalten (SIM-50)")
     ap.add_argument("--sweep", default="", help="roboter.block.feld=w1,w2;… alle Kombinationen reihen (SIM-52)")
     args = ap.parse_args(argv)
     try:
@@ -513,6 +535,9 @@ def main(argv=None):
             raise BenchError(f"unbekannte Szenarien: {', '.join(unknown)} (bekannt: {', '.join(by_name)})")
         robots = ["stacker", "runner"] if args.robot == "both" else [args.robot]
         args.params = os.path.abspath(args.params)
+        if args.fehler:
+            os.makedirs(args.out, exist_ok=True)
+            args.params = params_with_faults(args.params, os.path.join(os.path.abspath(args.out), "params_fehler.json"))
         base = {}
         if args.gains:
             try:

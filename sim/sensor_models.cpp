@@ -74,7 +74,7 @@ SensorParams load_sensor_params(const Json& params, const std::string& robot, co
 }
 
 OdometryModel::OdometryModel(const OdometryParams& p, double noise_scale, std::uint64_t seed)
-    : rng_(stream(seed, odometry_id)), sigma_(p.sigma_in_per_tick * noise_scale) {
+    : rng_(stream(seed, odometry_id)), sigma_(p.sigma_in_per_tick * noise_scale), resolution_(p.resolution_in) {
     const double sign = rng_.uniform() < 0.5 ? -1.0 : 1.0;
     scale_ = 1.0 + sign * p.scale_error * noise_scale;
 }
@@ -82,13 +82,14 @@ OdometryModel::OdometryModel(const OdometryParams& p, double noise_scale, std::u
 void OdometryModel::step(double true_delta_in) { measured_in_ += true_delta_in * scale_ + sigma_ * gauss(rng_); }
 
 ImuModel::ImuModel(const ImuParams& p, double noise_scale, std::uint64_t seed)
-    : rng_(stream(seed, imu_id)), sigma_deg_(p.sigma_deg * noise_scale) {
+    : rng_(stream(seed, imu_id)), sigma_deg_(p.sigma_deg * noise_scale), resolution_deg_(p.resolution_deg) {
     const double sign = rng_.uniform() < 0.5 ? -1.0 : 1.0;
     drift_deg_s_ = sign * p.drift_deg_per_min * noise_scale / 60.0;
 }
 
 double ImuModel::measure_deg(double true_heading_deg, double t_s) {
-    return wrap_heading(true_heading_deg + drift_deg_s_ * t_s + sigma_deg_ * gauss(rng_));
+    const double h = true_heading_deg + drift_deg_s_ * t_s + sigma_deg_ * gauss(rng_);
+    return wrap_heading(resolution_deg_ > 0.0 ? std::round(h / resolution_deg_) * resolution_deg_ : h);
 }
 
 GpsModel::GpsModel(const GpsParams& p, double noise_scale, std::uint64_t seed) : rng_(stream(seed, gps_id)), p_(p) {
