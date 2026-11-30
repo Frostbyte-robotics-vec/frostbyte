@@ -1,5 +1,7 @@
 # Wertung im Skills-Match (RSC3) – Regeln und Handrechnungen
 
+Gesamtüberblick über Regeln und Spielfeld für Skills (VEX U): `docs/rules_vexu_skills.md` (vollständiges PDF gelesen, 30. Nov 2026).
+
 Quelle: Game Manual 2026–2027 v2.1, Regeln RSC3 (PDF-Seite 32), SC2–SC5 (S. 17–19), SC6 (S. 19), VURS1–VURS3 (VEX U). Eigene Worte, Regelnummern in Klammern.
 Der Scorer `sim/scorer.*` (SIM-10, ADR-024) setzt genau das um.
 
