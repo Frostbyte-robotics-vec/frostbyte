@@ -38,6 +38,7 @@ Beispiel-Sweep (Stacker, turn_45/90/180 + straight_24, 20 Seeds, realistic, ~40 
 `--sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1.0,1.5"`
 → heute (kp 0,15, tol 1,5): 46 % bestanden; mit turn_tol_deg 1,0 (kp 0,1–0,2): 95 %; tol 0,5 dauert länger und ist bei
 kp 0,1 schlechter (71 %). straight_24 bleibt bei allen ~80 % (P95 in Ruhe ≈ 3 cm) → Thema Ausrollen/Bremsen (SIM-50).
+Mit Fehlerquellen (SIM-50, `--fehler`) bleibt turn_tol_deg 1,0 vorn (kp 0,15: 100 %), siehe Übergabe SIM-50.
 Kein Wert in config/ geändert: erst SIM-50 (Bremsmodus) abwarten, dann neu sweepen und am Roboter bestätigen (D-10).
 Am echten Roboter: nichts (nur Simulation).
 
