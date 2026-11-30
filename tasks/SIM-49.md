@@ -30,8 +30,23 @@ ADR-052, ADR-017, D-07 (`tools/drive_check.py`), SIM-48, docs/log_format.md.
 —
 
 ## Übergabe
-In Arbeit.
+Stand: Prüfstand fertig und getestet (tools/bench.py, tools/test_bench.py, 13 Tests), auf Branch claude/intelligent-tesla-j13pyc.
+Board-Claim nicht auf main gepusht (Sitzung darf nur auf ihren Branch pushen) – beim Merge mit übernehmen.
+Aufruf: `python3 tools/bench.py --runs 20 [--noise harsh] [--robot stacker] [--scenarios turn_90,...] --out out/bench`
+(~20 s für beide Roboter × 9 Szenarien × 20 Seeds).
+
+Ausgangsmessung (config/ wie auf main, Seeds 1–20), gesamt Mittel/P95/Max:
+- realistic: alle 18 Szenarien 100 % bestanden. Fahrten 0,3–1,1 cm Mittel, P95 ≤ 1,5 cm; Drehungen 0,06–1,63°.
+- harsh: stacker straight_24 95 % (Max 2,05 cm), runner straight_79 85 % (P95 2,47 cm, dort Schätzfehler 1,8 cm P95).
+Befund: Der Fehler ist fast nur **Regelung**, nicht Schätzung (realistic: Schätzung ~0,3 cm / ~0,05°). Der Regler meldet
+„done“ am Rand der Toleranz: move_tol_in 0,5 in = 1,27 cm, turn_tol_deg 1,5° (Stacker turn_45/turn_180 ≈ 1,6° in jedem
+Lauf, also systematisch, kein Rauschen). Größter Hebel für Präzision: Toleranzen enger + Regler, der sie ohne Pendeln
+erreicht (D-15 Vorsteuerung/Profil, SIM-52 Gain-Sweep). Erst unter harsh wird die Schätzung (Runner 2 m) maßgeblich.
+
+Nächster Schritt: /finish (PR). Danach SIM-52 (Gains zur Laufzeit) oder SIM-50 (Fahrmodell realistischer).
+Am echten Roboter: nichts (nur Laptop-Werkzeug); absolute Zahlen gelten erst nach SIM-08.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (Wunsch: Regler-Prüfstand für präzise Autonomie), ADR-052 · –
+2026-11-30 · Claude (KI) · tools/bench.py + Tests, Ausgangsmessung realistic/harsh · –
