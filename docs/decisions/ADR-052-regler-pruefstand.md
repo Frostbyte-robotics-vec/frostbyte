@@ -1,0 +1,39 @@
+# ADR-052: Regler-Prüfstand in der Simulation (Bench)
+
+Status: angenommen (30. Nov 2026), Ticket SIM-49. Folgetickets: SIM-50, SIM-51, SIM-52, D-15.
+
+## Kontext
+Ziel des Teams: die Skills-Matches vollständig autonom fahren. Dafür muss jede Einzelbewegung (geradeaus, drehen,
+schräg anfahren) klein und vorhersagbar im Fehler sein. Bisher gibt es nur die Antriebs-Prüfung D-07
+(`tools/drive_check.py`: ein Lauf, eine Zahl, 2 cm / 2°). Um Regler (PID-Werte, später Vorsteuerung und Profile) zu
+vergleichen, fehlt ein wiederholbarer Prüfstand mit vielen Seeds, mehreren Standard-Manövern und getrennten
+Fehlerquellen.
+
+## Entscheidung
+- `tools/bench.py` ist der Prüfstand. Er erzeugt je Szenario eine Route (`start pose` + `goto pose` bzw. `turn` +
+  `end hold`) und ein leeres Feld (nur `START_STACKER`/`START_RUNNER`, keine Goals/Objekte, wie
+  `test/fixtures/field_drive.json`), ruft das vorhandene `frostbyte_sim` mit `--runs/--seed/--noise/--params` und wertet
+  die Logs v1 aus. Kein neues C++-Programm, kein neues Dateiformat: Szenarien stehen als Liste in `tools/bench.py`.
+  Der jeweils andere Roboter steht mit `test/fixtures/empty.route` in einer Ecke.
+- Ende einer Bewegung = erste Logzeile, in der `route_step` den Bewegungsschritt verlässt (Controller meldet done,
+  timeout oder blocked). Gemessen wird dort, nicht bei Matchende.
+- Drei Fehler, immer getrennt ausgewiesen:
+  - **gesamt** = wahre Pose − Ziel (das, was auf dem Feld zählt),
+  - **Regelung** = geschätzte Pose − Ziel (was der Regler sieht und verantwortet),
+  - **Schätzung** = wahre Pose − geschätzte Pose (Odometrie/IMU/GPS, kein Reglerthema).
+  Ein Regler darf nie darauf getunt werden, Schätzfehler zu verdecken.
+- Weitere Kennzahlen je Lauf: Dauer, Überschwingen (in Fahrtrichtung bzw. Drehrichtung), größter Querversatz
+  (Geradeausfahrt), Richtungsfehler am Ende einer Fahrt, Positionsverschiebung beim Drehen, Timeout/Blocked.
+- Zusammenfassung je Szenario: Mittelwert, P95, Maximum und Anteil bestanden (Grenzen wie D-07: 2 cm, 2°; per Option
+  änderbar). Ausgabe: `bench.csv` (eine Zeile je Lauf) und `bench.md` (Tabelle) im Ausgabeordner.
+- Der Prüfstand **reiht Regler**; er sagt keine absoluten Fehler am echten Roboter voraus, solange die Fahrwerte in
+  `sim/sim_params.json` Schätzungen sind (SIM-08). Darum prüft SIM-51 die Reihenfolge über gestreute Modellwerte.
+- Neue Regler (Vorsteuerung, Profile, D-15) kommen nach `lib/control/`, nicht nach `sim/`, damit der Roboter denselben
+  Code fährt. Neue Physik (SIM-50) kommt in `sim/drive.*` mit Werten in `sim/sim_params.json`, standardmäßig aus, damit
+  bestehende Logs byte-gleich bleiben.
+
+## Verworfen
+- Eigenes C++-Bench-Programm mit eigener Schleife um `DriveModel`: hätte Odometrie, Sensormodelle und Routenlogik doppelt
+  und könnte von `run_match` abweichen. Ein Lauf von `frostbyte_sim` dauert ~0,15 s, das reicht für Hunderte Läufe.
+- Messung bei Matchende: nach `end hold` rollt der Roboter aus bzw. die Odometrie driftet weiter; das misst nicht die
+  Bewegung.
