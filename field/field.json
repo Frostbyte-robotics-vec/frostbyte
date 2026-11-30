@@ -41,9 +41,9 @@
       "typ": "neutral",
       "hoehe_in": 5.8,
       "quadrant": "RED_2",
-      "x_in": -23.546,
-      "y_in": 47.091,
-      "anfahrt_deg": 270,
+      "x_in": 23.546,
+      "y_in": -47.091,
+      "anfahrt_deg": 90,
       "owner": "runner"
     },
     {
@@ -81,9 +81,9 @@
       "typ": "neutral",
       "hoehe_in": 5.8,
       "quadrant": "BLUE_2",
-      "x_in": 23.546,
-      "y_in": -47.091,
-      "anfahrt_deg": 90,
+      "x_in": -23.546,
+      "y_in": 47.091,
+      "anfahrt_deg": 270,
       "owner": "runner"
     },
     {
@@ -768,8 +768,8 @@
       {
         "id": "GOAL_NEUTRAL_R2_PIN",
         "variante": "yellow",
-        "x_in": -23.546,
-        "y_in": 47.091,
+        "x_in": 23.546,
+        "y_in": -47.091,
         "lage": "steht",
         "gelb_deg": null,
         "ebene": 1,
@@ -788,8 +788,8 @@
       {
         "id": "GOAL_NEUTRAL_B2_PIN",
         "variante": "yellow",
-        "x_in": 23.546,
-        "y_in": -47.091,
+        "x_in": -23.546,
+        "y_in": 47.091,
         "lage": "steht",
         "gelb_deg": null,
         "ebene": 1,

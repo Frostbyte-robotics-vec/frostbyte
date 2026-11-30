@@ -92,11 +92,13 @@ Ursprung der Zeichnung: Ecke links unten (Zuschauerblick, 0° nach oben, rote Al
 | AprilTags | je ein Tag an den neun Goals: Mitte = 0, Quadranten 1–4 (S. 113) | – | ungenutzt |
 
 ## 6. Befunde beim Abgleich (Tickets angelegt)
-**6.1 Quadrant-Labels vertauscht (A-15).** `NEUTRAL_R2` (−23,546 / +47,091) liegt im oberen Dreieck (Blue 2), `NEUTRAL_B2` (+23,546 / −47,091) im unteren
+**6.1 Quadrant-Labels vertauscht (A-15, behoben am 30. Nov 2026).** Vorher lag `NEUTRAL_R2` (−23,546 / +47,091) im oberen Dreieck (Blue 2), `NEUTRAL_B2` (+23,546 / −47,091) im unteren
 (Red 2); in `field.json` steht das jeweils andere Label. Fig. Q-1 und die Goal-Raster (S. 107, 124) bestätigen das; A-13 hatte es schon vermutet.
 Folge in der Simulation (`sim/world.cpp`: Zone und Toggle kommen aus dem Label): rote Hälften in `NEUTRAL_R2` würden als gültig gewertet, obwohl dort
 ein blauer Quadrant ist, und der falsche Toggle entschiede über die gelben Hälften. Die aktuellen Skills-Routen nutzen diese Goals nicht, spätere
 Routen (und jede Bewertung der Goal-Reihenfolge) würden falsch gewertet.
+Behebung: Koordinaten und Anfahrtswinkel der beiden Goals getauscht, die Namen bleiben (`NEUTRAL_R2` = Red 2 unten bei +23,546 / −47,091, `NEUTRAL_B2` = Blue 2 oben bei −23,546 / +47,091),
+die zwei vorplatzierten Pins folgen ihren Goals; neuer Test prüft jedes Goal und jeden Toggle gegen sein Dreieck.
 
 **6.2 Midfield 2× zu groß (SIM-54).** Die Bemaßung 34,05″ (S. 108) liegt in der Zeichnung **entlang einer Kante** der Raute, nicht an der Diagonale
 (grobe Nachmessung am Bild: Feldbreite 140,4″ ≈ 745 Bildpunkte, Kante ≈ 175 Bildpunkte, also etwa 33″ – eine Diagonale von 34″ wäre 24″ lang). Die Raute hat damit eine Diagonale von etwa 48,15″.

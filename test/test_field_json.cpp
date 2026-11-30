@@ -1,4 +1,5 @@
 #include <cmath>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -90,6 +91,55 @@ TEST_CASE("field.json: rot und blau sind punktsymmetrisch zur Feldmitte") {
         CHECK(wrap_deg(a.at("anfahrt_deg").as_number() + 180.0) ==
               doctest::Approx(wrap_deg(c.at("anfahrt_deg").as_number())));
     }
+}
+
+// A-15, Game Manual v2.1 Fig. Q-1 (S. 124): vier Dreiecke, getrennt durch die Diagonalen. Red 1 = links (-x), Red 2 = unten (-y),
+// Blue 1 = rechts (+x), Blue 2 = oben (+y). Jedes Dreieck hat zwei Goals und einen Toggle an seiner Wand.
+TEST_CASE("field.json: jedes Goal und jeder Toggle liegt im Dreieck seines Quadranten (Fig. Q-1)") {
+    const Json f = field();
+    const auto dreieck = [](double x, double y) -> std::string {
+        if (std::fabs(x) >= std::fabs(y))
+            return x < 0 ? "RED_1" : "BLUE_1";
+        return y < 0 ? "RED_2" : "BLUE_2";
+    };
+    const Json& goals = f.at("goals");
+    std::map<std::string, int> je_quadrant;
+    for (std::size_t i = 0; i < goals.size(); ++i) {
+        const std::string id = goals[i].at("id").as_string();
+        if (id == "MIDFIELD")
+            continue;
+        INFO(id);
+        const std::string q = goals[i].at("quadrant").as_string();
+        CHECK(q == dreieck(goals[i].at("x_in").as_number(), goals[i].at("y_in").as_number()));
+        ++je_quadrant[q];
+    }
+    for (const char* q : {"RED_1", "RED_2", "BLUE_1", "BLUE_2"}) {
+        INFO(q);
+        CHECK(je_quadrant[q] == 2);  // zwei Goals je Quadrant
+    }
+    const Json& toggles = f.at("toggles");
+    for (std::size_t i = 0; i < toggles.size(); ++i) {
+        INFO(toggles[i].at("id").as_string());
+        CHECK(toggles[i].at("quadrant").as_string() ==
+              dreieck(toggles[i].at("x_in").as_number(), toggles[i].at("y_in").as_number()));
+    }
+}
+
+// Die vorplatzierten Pins im Head-to-Head-Aufbau (S. 109) stecken auf ihrem Goal: gleiche Mitte.
+TEST_CASE("field.json: Pins mit auf_goal liegen auf der Mitte ihres Goals") {
+    const Json f = field();
+    const Json& pins = f.at("objekte_start").at("pins");
+    int geprueft = 0;
+    for (std::size_t i = 0; i < pins.size(); ++i) {
+        if (pins[i].find("auf_goal") == nullptr)
+            continue;
+        INFO(pins[i].at("id").as_string());
+        const Json& g = find_id(f.at("goals"), pins[i].at("auf_goal").as_string());
+        CHECK(pins[i].at("x_in").as_number() == doctest::Approx(g.at("x_in").as_number()).epsilon(1e-9));
+        CHECK(pins[i].at("y_in").as_number() == doctest::Approx(g.at("y_in").as_number()).epsilon(1e-9));
+        ++geprueft;
+    }
+    CHECK(geprueft == 5);
 }
 
 TEST_CASE("field.json: Midfield-Goal liegt in der Feldmitte") {
