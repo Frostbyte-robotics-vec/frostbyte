@@ -19,6 +19,13 @@ Ausgabe: <out>/bench.csv (eine Zeile je Lauf), <out>/bench.md (Tabelle), Zusamme
 Fehlerquellen (SIM-50): --fehler schaltet roboter.<name>.fehlerquellen (Totzeit, Encoder-/IMU-Auflösung, Asymmetrie)
 in einer Kopie der Parameter ein (<out>/params_fehler.json); sim_params.json selbst bleibt aus.
 
+Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte laufen (Variante „nominal“ = unverändert).
+  Jede Variante zieht je Roboter: kS, kV, kA, Spurbreite, mu relativ (± Anteil) und die Akkuspannung absolut (Bereich).
+  --perturb-seed S (Standard 1) macht die Varianten reproduzierbar, --perturb-range ändert die Bereiche, z. B.
+  "kS_V=0.3;kV_V_per_in_s=0.15;akku=11.5:12.8". Die Fahrwerte sind Schätzungen (SIM-08): ein Regler, der nur bei den
+  Nennwerten gewinnt, verliert wahrscheinlich am Roboter. Bericht: schlechteste Variante je Szenario; im Sweep zählt
+  zuerst der Anteil bestanden der schlechtesten Variante.
+
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
   --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
@@ -36,6 +43,7 @@ import itertools
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -353,6 +361,107 @@ def params_with_faults(src, dst):
     return dst
 
 
+# Streubereiche der Fahrwerte (SIM-51): relative Anteile für roboter.<name>.antrieb, absoluter Bereich für den Akku.
+# Analyse-Einstellung des Prüfstands, keine Modellzahl: die Nennwerte stehen weiter nur in sim_params.json.
+PERTURB_DEFAULT = "kS_V=0.3;kV_V_per_in_s=0.15;kA_V_per_in_s2=0.3;spurbreite_in=0.05;mu=0.2;akku=11.5:12.8"
+PERTURB_KEYS = ("kS_V", "kV_V_per_in_s", "kA_V_per_in_s2", "spurbreite_in", "mu")
+
+
+def parse_perturb_ranges(spec):
+    """'kS_V=0.3;akku=11.5:12.8' → {"kS_V": ("rel", 0.3), "akku": ("abs", 11.5, 12.8)}."""
+    out = {}
+    for part in (p.strip() for p in spec.split(";")):
+        if not part:
+            continue
+        key, sep, val = (x.strip() for x in part.partition("="))
+        if not sep or key in out:
+            raise BenchError(f"--perturb-range: '{part}' ungültig oder doppelt")
+        try:
+            if key == "akku":
+                lo, hi = (float(x) for x in val.split(":"))
+                if not 0 < lo <= hi:
+                    raise ValueError
+                out[key] = ("abs", lo, hi)
+            elif key in PERTURB_KEYS:
+                f = float(val)
+                if not 0 <= f < 0.9:
+                    raise ValueError
+                out[key] = ("rel", f)
+            else:
+                raise BenchError(f"--perturb-range: unbekannt '{key}' (erlaubt: {', '.join(PERTURB_KEYS)}, akku)")
+        except ValueError:
+            raise BenchError(f"--perturb-range: Wert von {key} ungültig: '{val}' (relativ 0 ≤ f < 0,9, akku lo:hi)")
+    if not out:
+        raise BenchError("--perturb-range ist leer")
+    return out
+
+
+def perturb_params(data, rng, ranges):
+    """Kopie von data mit gestreuten Fahrwerten; je Roboter eigener Zug, feste Reihenfolge (reproduzierbar)."""
+    out = copy.deepcopy(data)
+    desc = []
+    for robot in ("stacker", "runner"):
+        r = out.get("roboter", {}).get(robot)
+        if r is None:
+            continue
+        parts = []
+        for key in sorted(ranges):
+            rng_def = ranges[key]
+            if rng_def[0] == "abs":
+                v = rng.uniform(rng_def[1], rng_def[2])
+                r["akku"]["spannung_V"] = v
+                parts.append(f"akku={v:.2f}V")
+            else:
+                f = 1.0 + rng.uniform(-rng_def[1], rng_def[1])
+                r["antrieb"][key] *= f
+                parts.append(f"{key}×{f:.2f}")
+        desc.append(f"{robot}: {' '.join(parts)}")
+    return out, "; ".join(desc)
+
+
+def make_variants(params_path, n, seed, ranges, out_dir):
+    """[(id, Pfad, Beschreibung)]: zuerst „nominal“ (die Datei selbst), dann n gestreute Kopien in out_dir."""
+    variants = [("nominal", params_path, "Nennwerte")]
+    if n <= 0:
+        return variants
+    try:
+        with open(params_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise BenchError(f"Parameter nicht lesbar: {params_path}: {e}")
+    os.makedirs(out_dir, exist_ok=True)
+    rng = random.Random(seed)
+    for i in range(1, n + 1):
+        varied, desc = perturb_params(data, rng, ranges)
+        path = os.path.join(out_dir, f"var_{i:02d}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(varied, f, indent=2, ensure_ascii=False)
+        variants.append((f"var_{i:02d}", path, desc))
+    return variants
+
+
+def _passed(r, limit_in, limit_deg):
+    unit = "deg" if r["kind"] == "turn" else "in"
+    return not r["timeout"] and r[f"err_rest_{unit}"] <= (limit_deg if unit == "deg" else limit_in)
+
+
+def _variant_rates(results, limit_in, limit_deg):
+    """{(variant, robot, scenario): Anteil bestanden}."""
+    groups = {}
+    for r in results:
+        groups.setdefault((r.get("variant", "nominal"), r["robot"], r["scenario"]), []).append(r)
+    return {k: sum(_passed(r, limit_in, limit_deg) for r in rs) / len(rs) for k, rs in groups.items()}
+
+
+def worst_variants(results, limit_in, limit_deg):
+    """{(robot, scenario): (Variante, Anteil bestanden)} – die Variante mit dem kleinsten Anteil (erste bei Gleichstand)."""
+    out = {}
+    for (variant, robot, scen), rate in _variant_rates(results, limit_in, limit_deg).items():
+        if (robot, scen) not in out or rate < out[(robot, scen)][1]:
+            out[(robot, scen)] = (variant, rate)
+    return out
+
+
 GAIN_BLOCKS = ("lateral", "angular", "motion")
 
 
@@ -390,15 +499,23 @@ def candidates(axes, base):
     return out
 
 
-def score(summary, limit_in, limit_deg):
+def score(summary, limit_in, limit_deg, results=None):
     rates = [s["pass_rate"] for s in summary.values()]
     rel = [s["err_rest"]["p95"] / (limit_deg if s["unit"] == "deg" else limit_in) for s in summary.values()]
-    return {"pass_rate": sum(rates) / len(rates), "worst_p95_rel": max(rel),
+    pass_rate = sum(rates) / len(rates)
+    min_variant = pass_rate
+    if results:  # SIM-51: Anteil bestanden je Variante (Mittel über die Szenarien), davon der kleinste
+        per_variant = {}
+        for (variant, _, _), rate in _variant_rates(results, limit_in, limit_deg).items():
+            per_variant.setdefault(variant, []).append(rate)
+        min_variant = min(sum(v) / len(v) for v in per_variant.values())
+    return {"pass_rate": pass_rate, "min_variant_pass": min_variant, "worst_p95_rel": max(rel),
             "mean_duration": sum(s["duration"]["mean"] for s in summary.values()) / len(summary)}
 
 
 def rank_key(sc):
-    return (-sc["pass_rate"], sc["worst_p95_rel"], sc["mean_duration"])
+    """Robust vor gut im Mittel: schlechteste Variante zuerst (ohne --perturb gleich dem Mittel)."""
+    return (-sc.get("min_variant_pass", sc["pass_rate"]), -sc["pass_rate"], sc["worst_p95_rel"], sc["mean_duration"])
 
 
 CSV_COLS = ["robot", "scenario", "kind", "seed", "timeout", "duration_s", "err_total_in", "err_ctrl_in", "err_est_in",
@@ -415,7 +532,7 @@ def write_csv(path, results):
             w.writerow({k: (f"{r[k]:.4f}" if isinstance(r.get(k), float) else r.get(k, "")) for k in CSV_COLS})
 
 
-def render_md(summary, args):
+def render_md(summary, args, worst=None):
     def val(s, unit):  # Positionsfehler in cm (Grenze der Antriebs-Prüfung D-07), Winkel in Grad
         f = CM_PER_IN if unit == "in" else 1.0
         return f"{s['mean'] * f:.2f} / {s['p95'] * f:.2f} / {s['max'] * f:.2f}"
@@ -431,15 +548,21 @@ def render_md(summary, args):
         "Regelung = geschätzt − Ziel, Schätzung = wahr − geschätzt (ADR-052). "
         "Ketten (square_*): Werte an der letzten Ecke; Dauer = ganze Kette.",
         "",
-        "| Roboter | Szenario | bestanden | Timeouts | gesamt | in Ruhe | Regelung | Schätzung | Dauer s (Mittel/Max) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Roboter | Szenario | bestanden | Timeouts | gesamt | in Ruhe | Regelung | Schätzung | Dauer s (Mittel/Max) |"
+        + (" schlechteste Variante |" if worst else ""),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |" + (" --- |" if worst else ""),
     ]
     for (robot, name), s in summary.items():
         u = s["unit"]
+        w = f" {worst[(robot, name)][0]}: {worst[(robot, name)][1] * 100:.0f} % |" if worst else ""
         lines.append(f"| {robot} | {name} | {s['pass_rate'] * 100:.0f} % | {s['timeouts']} | {val(s['err_total'], u)} | "
                      f"{val(s['err_rest'], u)} | "
                      f"{val(s['err_ctrl'], u)} | {val(s['err_est'], u)} | "
-                     f"{s['duration']['mean']:.2f} / {s['duration']['max']:.2f} |")
+                     f"{s['duration']['mean']:.2f} / {s['duration']['max']:.2f} |" + w)
+    if worst:
+        lines += ["", f"Varianten (SIM-51, Seed {args.perturb_seed}, Bereiche `{args.perturb_range}`); "
+                  "„bestanden“ oben zählt alle Varianten zusammen:", ""]
+        lines += [f"- `{vid}`: {desc}" for vid, _, desc in args.variants]
     lines += ["", "Hinweis: Fahrwerte in sim_params.json sind Schätzungen (SIM-08) – die Tabelle reiht Regler, sie sagt "
               "keine absoluten Fehler am echten Roboter voraus."]
     return "\n".join(lines) + "\n"
@@ -447,23 +570,28 @@ def render_md(summary, args):
 
 def run_bench(args, robots, scenarios, out_dir, gains_path):
     results = []
-    for robot in robots:
-        for sc in scenarios:
-            results += run_scenario(args.sim, args.params, args.noise, robot, sc, args.runs, args.seed, out_dir,
-                                    gains_path)
-    summary = summarize(results, args.limit_cm / CM_PER_IN, args.limit_deg)
+    variants = args.variants
+    for vid, vpath, _ in variants:
+        vdir = out_dir if len(variants) == 1 else os.path.join(out_dir, vid)
+        for robot in robots:
+            for sc in scenarios:
+                for r in run_scenario(args.sim, vpath, args.noise, robot, sc, args.runs, args.seed, vdir, gains_path):
+                    r["variant"] = vid
+                    results.append(r)
+    limit_in = args.limit_cm / CM_PER_IN
+    summary = summarize(results, limit_in, args.limit_deg)
     write_csv(os.path.join(out_dir, "bench.csv"), results)
-    md = render_md(summary, args)
+    md = render_md(summary, args, worst_variants(results, limit_in, args.limit_deg) if len(variants) > 1 else None)
     with open(os.path.join(out_dir, "bench.md"), "w", encoding="utf-8") as f:
         f.write(md)
-    return md, summary
+    return md, summary, results
 
 
 def run_sweep(args, robots, scenarios, base):
     cands = candidates(parse_sweep(args.sweep), base)
-    n_runs = len(cands) * len(robots) * len(scenarios) * args.runs
-    print(f"Sweep: {len(cands)} Kandidaten × {len(robots)} Roboter × {len(scenarios)} Szenarien × {args.runs} Läufe "
-          f"= {n_runs} Simulationen (~{n_runs * 0.15 / 60:.1f} min)", file=sys.stderr)
+    n_runs = len(cands) * len(args.variants) * len(robots) * len(scenarios) * args.runs
+    print(f"Sweep: {len(cands)} Kandidaten × {len(args.variants)} Varianten × {len(robots)} Roboter × "
+          f"{len(scenarios)} Szenarien × {args.runs} Läufe = {n_runs} Simulationen (~{n_runs * 0.15 / 60:.1f} min)", file=sys.stderr)
     rows = []
     for i, (label, g) in enumerate(cands):
         d = os.path.join(os.path.abspath(args.out), f"cand_{i:02d}")
@@ -471,31 +599,39 @@ def run_sweep(args, robots, scenarios, base):
         gp = os.path.join(d, "gains.json")
         with open(gp, "w", encoding="utf-8") as f:
             json.dump(g, f, indent=2)
-        _, summary = run_bench(args, robots, scenarios, d, gp)
-        sc = score(summary, args.limit_cm / CM_PER_IN, args.limit_deg)
+        _, summary, results = run_bench(args, robots, scenarios, d, gp)
+        sc = score(summary, args.limit_cm / CM_PER_IN, args.limit_deg, results)
         sc["per_scenario"] = " ".join(f"{name}:{v['pass_rate'] * 100:.0f}" for (_, name), v in summary.items())
         rows.append((f"cand_{i:02d}", label, sc))
-        print(f"  {i + 1}/{len(cands)} {label}: bestanden {sc['pass_rate'] * 100:.0f} %", file=sys.stderr)
+        print(f"  {i + 1}/{len(cands)} {label}: bestanden {sc['pass_rate'] * 100:.0f} % "
+              f"(schlechteste Variante {sc['min_variant_pass'] * 100:.0f} %)", file=sys.stderr)
     rows.sort(key=lambda r: rank_key(r[2]))
     with open(os.path.join(args.out, "sweep.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(["rank", "candidate", "settings", "pass_rate", "worst_p95_rel", "mean_duration_s"])
+        w.writerow(["rank", "candidate", "settings", "pass_rate", "min_variant_pass", "worst_p95_rel",
+                    "mean_duration_s"])
         for k, (cid, label, sc) in enumerate(rows, 1):
-            w.writerow([k, cid, label, f"{sc['pass_rate']:.4f}", f"{sc['worst_p95_rel']:.4f}",
+            w.writerow([k, cid, label, f"{sc['pass_rate']:.4f}", f"{sc['min_variant_pass']:.4f}",
+                        f"{sc['worst_p95_rel']:.4f}",
                         f"{sc['mean_duration']:.3f}"])
     lines = [
         "# Gain-Sweep (SIM-52)", "",
         f"Roboter: {', '.join(robots)} · Szenarien: {', '.join(s.name for s in scenarios)} · Läufe: {args.runs} "
         f"(Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · Grenze: {args.limit_cm} cm / "
         f"{args.limit_deg}°" + (f" · Basis: `{args.gains}`" if args.gains else "")
-        + (" · Fehlerquellen an" if args.fehler else ""), "",
-        "Rangfolge: bestanden ↓, dann schlechtestes P95 in Ruhe / Grenze ↑ (< 1 = alle P95 innerhalb der Grenze), "
-        "dann mittlere Dauer ↑. Details je Kandidat in `cand_NN/bench.md`.", "",
-        "| Rang | Kandidat | Werte | bestanden | P95/Grenze (schlechtestes) | Dauer s (Mittel) | bestanden je Szenario % |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        + (" · Fehlerquellen an" if args.fehler else "")
+        + (f" · Varianten: nominal + {len(args.variants) - 1} (Seed {args.perturb_seed}, `{args.perturb_range}`)"
+           if len(args.variants) > 1 else ""), "",
+        "Rangfolge: bestanden in der schlechtesten Variante ↓ (ohne --perturb = bestanden), dann bestanden ↓, dann "
+        "schlechtestes P95 in Ruhe / Grenze ↑ (< 1 = alle P95 innerhalb der Grenze), dann mittlere Dauer ↑. "
+        "Details je Kandidat in `cand_NN/bench.md`.", "",
+        "| Rang | Kandidat | Werte | bestanden | schlechteste Variante | P95/Grenze (schlechtestes) | Dauer s (Mittel) "
+        "| bestanden je Szenario % |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for k, (cid, label, sc) in enumerate(rows, 1):
-        lines.append(f"| {k} | {cid} | `{label}` | {sc['pass_rate'] * 100:.0f} % | {sc['worst_p95_rel']:.2f} | "
+        lines.append(f"| {k} | {cid} | `{label}` | {sc['pass_rate'] * 100:.0f} % | "
+                     f"{sc['min_variant_pass'] * 100:.0f} % | {sc['worst_p95_rel']:.2f} | "
                      f"{sc['mean_duration']:.2f} | {sc['per_scenario']} |")
     lines += ["", "Vorschlag für config/: Werte des ersten Rangs (Datei `" + rows[0][0] + "/gains.json`). "
               "Fahrwerte in sim_params.json sind Schätzungen (SIM-08); vor dem Übernehmen mit "
@@ -521,6 +657,9 @@ def main(argv=None):
     ap.add_argument("--limit-deg", type=float, default=2.0)
     ap.add_argument("--gains", default="", help="JSON mit Reglerwerten (SIM-52), ersetzt Felder aus config/")
     ap.add_argument("--fehler", action="store_true", help="Fehlerquellen einschalten (SIM-50)")
+    ap.add_argument("--perturb", type=int, default=0, help="Anzahl gestreuter Varianten der Fahrwerte (SIM-51)")
+    ap.add_argument("--perturb-seed", type=int, default=1)
+    ap.add_argument("--perturb-range", default=PERTURB_DEFAULT)
     ap.add_argument("--sweep", default="", help="roboter.block.feld=w1,w2;… alle Kombinationen reihen (SIM-52)")
     args = ap.parse_args(argv)
     try:
@@ -538,6 +677,11 @@ def main(argv=None):
         if args.fehler:
             os.makedirs(args.out, exist_ok=True)
             args.params = params_with_faults(args.params, os.path.join(os.path.abspath(args.out), "params_fehler.json"))
+        if args.perturb < 0:
+            raise BenchError("--perturb muss ≥ 0 sein")
+        args.variants = make_variants(args.params, args.perturb, args.perturb_seed,
+                                      parse_perturb_ranges(args.perturb_range),
+                                      os.path.join(os.path.abspath(args.out), "varianten"))
         base = {}
         if args.gains:
             try:
@@ -553,7 +697,7 @@ def main(argv=None):
             gains_path = os.path.join(os.path.abspath(args.out), "gains.json")
             with open(gains_path, "w", encoding="utf-8") as f:
                 json.dump(base, f, indent=2)
-        md, _ = run_bench(args, robots, [by_name[n] for n in names], args.out, gains_path)
+        md, _, _ = run_bench(args, robots, [by_name[n] for n in names], args.out, gains_path)
         print(md, end="")
     except BenchError as e:
         print(f"Fehler: {e}", file=sys.stderr)

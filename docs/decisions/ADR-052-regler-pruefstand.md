@@ -55,3 +55,15 @@ Fehlerquellen.
   Werte vor, er ändert config/ nie selbst. Ein Raster wächst multiplikativ: der Aufruf nennt die Zahl der Simulationen.
 - Verworfen: Werte über Umgebungsvariablen oder sim_params.json. Reglerwerte sind keine Modellwerte (CLAUDE.md:
   sim_params.json nur für Modellzahlen), und Umgebungsvariablen sind im Log nicht nachvollziehbar.
+
+## Nachtrag SIM-51 (30. Nov 2026): Robustheit über gestreute Fahrwerte
+- `tools/bench.py --perturb N [--perturb-seed S] [--perturb-range …]`: neben „nominal“ N Varianten von
+  sim_params.json; je Roboter eigener Zug (Python `random.Random(S)`, feste Reihenfolge → reproduzierbar).
+  Standardbereiche: kS ±30 %, kV ±15 %, kA ±30 %, Spurbreite ±5 %, mu ±20 % (relativ), Akku 11,5–12,8 V (absolut).
+  Die Bereiche sind eine Analyse-Einstellung des Prüfstands, keine Modellzahl; Nennwerte bleiben nur in sim_params.json.
+  Varianten liegen als Dateien in `<out>/varianten/` (nachvollziehbar, `--params`-fähig).
+- Bericht: „bestanden“ über alle Varianten zusammen, dazu die schlechteste Variante je Szenario und die Liste der
+  gezogenen Faktoren. Sweep: Rang zuerst nach „bestanden in der schlechtesten Variante“ (Mittel über die Szenarien je
+  Variante, davon das Minimum), dann bestanden, P95/Grenze, Dauer. Ohne `--perturb` ist das dieselbe Rangfolge wie vorher.
+- Warum das Minimum über Varianten: die Nennwerte sind geschätzt (SIM-08); ein Regler soll in jeder plausiblen
+  Variante tragen, nicht nur im Mittel.
