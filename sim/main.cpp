@@ -1,6 +1,7 @@
 // frostbyte_sim: Kommandozeile der Simulation.
 //   frostbyte_sim --stacker <route> --runner <route> [--runs N] [--seed S] [--out DIR]
 //                 [--params sim/sim_params.json] [--field field/field.json] [--noise none|realistic|harsh]
+//                 [--gains <datei.json>]   Reglerwerte aus config/ einzeln ersetzen, nur Simulation (SIM-52, sim/gains.hpp)
 //   frostbyte_sim --input <verlauf.csv> [--runs N] [--seed S] [--out DIR] [--params ...] [--field ...] [--noise ...]
 //                 feste Motorspannungen statt Routen (SIM-17, sim/input_script.hpp); Startposen in field.json nötig
 //   frostbyte_sim --demo [--runs N] [--seed S] [--out DIR] [--noise ...]   Demo ohne Routen (Platzhalter-Posen, build=demo)
@@ -17,6 +18,7 @@
 #include "config/runner.hpp"
 #include "config/stacker.hpp"
 #include "sim/demo.hpp"
+#include "sim/gains.hpp"
 #include "sim/input_script.hpp"
 #include "sim/world.hpp"
 
@@ -30,7 +32,7 @@ int usage() {
     std::fprintf(stderr,
                  "Aufruf: frostbyte_sim --stacker <route> --runner <route> [--runs N] [--seed S] [--out DIR]\n"
                  "                     [--params sim/sim_params.json] [--field field/field.json] [--noise "
-                 "none|realistic|harsh]\n"
+                 "none|realistic|harsh] [--gains <datei.json>]\n"
                  "       frostbyte_sim --input <verlauf.csv> [--runs N] [--seed S] [--out DIR] ...\n"
                  "       frostbyte_sim --demo [--runs N] ...\n");
     return 2;
@@ -40,7 +42,7 @@ int usage() {
 
 int main(int argc, char** argv) {
     std::string stacker, runner, input, out = "out/sim", params = "sim/sim_params.json", field = "field/field.json";
-    std::string noise = "realistic";
+    std::string noise = "realistic", gains;
     bool demo = false;
     long long runs = 1, seed = 1;
     for (int i = 1; i < argc; ++i) {
@@ -66,6 +68,8 @@ int main(int argc, char** argv) {
             field = v;
         else if (a == "--noise")
             noise = v;
+        else if (a == "--gains")
+            gains = v;
         else if (a == "--runs" || a == "--seed") {
             std::size_t used = 0;
             long long n = 0;
@@ -93,6 +97,8 @@ int main(int argc, char** argv) {
                                config::stacker::route_player};
         cfg.runner.control = {config::runner::motion, config::runner::lateral_pid, config::runner::angular_pid,
                               config::runner::route_player};
+        if (!gains.empty())
+            frostbyte::sim::apply_gains_file(gains, cfg.stacker.control, cfg.runner.control);
         cfg.game.intake_cfg[0] =
             config::stacker::intake;  // Staus des Intakes laufen mit den Regelwerten des Roboters (SIM-31)
         cfg.game.intake_cfg[1] = config::runner::intake;

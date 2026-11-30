@@ -40,3 +40,18 @@ Fehlerquellen.
   und könnte von `run_match` abweichen. Ein Lauf von `frostbyte_sim` dauert ~0,15 s, das reicht für Hunderte Läufe.
 - Messung bei Matchende: nach `end hold` rollt der Roboter aus bzw. die Odometrie driftet weiter; das misst nicht die
   Bewegung.
+
+## Nachtrag SIM-52 (30. Nov 2026): Reglerwerte zur Laufzeit und Gain-Sweep
+- `frostbyte_sim --gains <datei.json>` ersetzt einzelne Felder der Regler aus `config/<roboter>.hpp`, **nur in der
+  Simulation** (`sim/gains.hpp`). Aufbau `{"stacker"|"runner": {"lateral"|"angular": {PidGains-Felder},
+  "motion": {MotionConfig-Felder}}}`, Feldnamen wie im C++-Code, Schlüssel mit `_` sind Kommentare. Unbekannte
+  Schlüssel, Nicht-Zahlen, negative oder nicht endliche Werte → Fehler mit Pfad (z. B. `runner.lateral.kq`), nichts
+  wird still ignoriert; bei einem Fehler bleibt alles unverändert. Ohne `--gains` sind die Logs byte-gleich
+  (`test/cli_gains.cmake`).
+- Warum JSON und dieselben Namen: der JSON-Leser der Simulation ist schon da (ADR-007), und die Namen entsprechen
+  `PidGains`/`MotionConfig` bzw. dem Tuning-Modus (ADR-020). Ein Ergebnis lässt sich so 1:1 nach config/ übertragen.
+- `tools/bench.py --gains` und `--sweep "roboter.block.feld=w1,w2;…"` (kartesisches Produkt). Rangfolge: Anteil
+  bestanden ↓, schlechtestes P95 in Ruhe / Grenze ↑, mittlere Dauer ↑; dazu bestanden je Szenario. Der Sweep schlägt
+  Werte vor, er ändert config/ nie selbst. Ein Raster wächst multiplikativ: der Aufruf nennt die Zahl der Simulationen.
+- Verworfen: Werte über Umgebungsvariablen oder sim_params.json. Reglerwerte sind keine Modellwerte (CLAUDE.md:
+  sim_params.json nur für Modellzahlen), und Umgebungsvariablen sind im Log nicht nachvollziehbar.
