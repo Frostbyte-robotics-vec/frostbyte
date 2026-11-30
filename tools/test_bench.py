@@ -58,7 +58,7 @@ class ScenarioTest(unittest.TestCase):
         for sc in bench.SCENARIOS:
             self.assertNotIn(sc.name, names)
             names.add(sc.name)
-            for x, y in [sc.start[:2]] + ([sc.target_xy] if sc.target_xy else []):
+            for x, y in [sc.start[:2]] + ([sc.target_xy] if sc.target_xy else []) + list(sc.steps):
                 self.assertLessEqual(abs(x), half, sc.name)
                 self.assertLessEqual(abs(y), half, sc.name)
 
@@ -152,11 +152,11 @@ class SummaryTest(unittest.TestCase):
     def test_summary_pass_rate(self):
         res = [
             {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 0.5,
-             "err_ctrl_in": 0.1, "err_est_in": 0.4, "duration_s": 1.0},
+             "err_ctrl_in": 0.1, "err_est_in": 0.4, "err_rest_in": 0.5, "duration_s": 1.0},
             {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 1.0,
-             "err_ctrl_in": 0.1, "err_est_in": 0.9, "duration_s": 1.2},
+             "err_ctrl_in": 0.1, "err_est_in": 0.9, "err_rest_in": 1.0, "duration_s": 1.2},
             {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": True, "err_total_in": 0.1,
-             "err_ctrl_in": 0.1, "err_est_in": 0.0, "duration_s": 3.0},
+             "err_ctrl_in": 0.1, "err_est_in": 0.0, "err_rest_in": 0.1, "duration_s": 3.0},
         ]
         s = bench.summarize(res, limit_in=0.8, limit_deg=2.0)
         row_ = s[("stacker", "s")]
@@ -164,7 +164,57 @@ class SummaryTest(unittest.TestCase):
         self.assertAlmostEqual(row_["pass_rate"], 1 / 3)
         self.assertEqual(row_["timeouts"], 1)
         self.assertAlmostEqual(row_["err_total"]["max"], 1.0)
+        self.assertAlmostEqual(row_["err_rest"]["max"], 1.0)
         self.assertAlmostEqual(row_["err_total"]["mean"], 1.6 / 3)
+
+
+class RestTest(unittest.TestCase):
+    def test_rest_error_measured_after_settle_time(self):
+        # "done" bei 10,0; danach rollt der Roboter auf 10,6 aus (0,5 s später gemessen).
+        rows = [row(0.00, (0, 0, 0), (0, 0, 0), "2:goto_pose"), row(0.02, (10, 0, 0), (10, 0, 0), "2:goto_pose"),
+                row(0.04, (10, 0, 0), (10, 0, 0), "")]
+        rows += [row(0.04 + 0.02 * i, (10.5, 0, 0), (10.6, 0, 0), "") for i in range(1, 40)]
+        m = bench.measure(bench.read_log(write_log(rows)), MOVE)
+        self.assertAlmostEqual(m["err_total_in"], 0.0)
+        self.assertAlmostEqual(m["err_rest_in"], 0.6)
+
+    def test_rest_falls_back_to_last_row(self):
+        rows = [row(0.00, (0, 0, 0), (0, 0, 0), "2:turn"), row(0.02, (0, 0, 90), (0, 0, 90), ""),
+                row(0.04, (0, 0, 91), (0, 0, 92), "")]
+        m = bench.measure(bench.read_log(write_log(rows)), TURN)
+        self.assertAlmostEqual(m["err_rest_deg"], 2.0)
+
+
+class ChainTest(unittest.TestCase):
+    SC = bench.Scenario("chain", "chain", (0.0, 0.0, 0.0), steps=((10.0, 0.0), (10.0, 10.0)), repeat=2)
+
+    def test_chain_route(self):
+        r = bench.scenario_route(self.SC, timeout_s=4)
+        self.assertIn("repeat 2 {", r)
+        self.assertIn("goto pose x=10 y=10 h=0 timeout=4", r)
+
+    def test_chain_metrics_per_corner(self):
+        # vier Ecken: (10,0) (10,10) (10,0) (10,10); Schätzung driftet von Ecke zu Ecke.
+        rows = []
+        t = 0.0
+        corners = [((10, 0), (10.1, 0)), ((10, 10), (10.3, 10)), ((10, 0), (10.6, 0)), ((10, 10), (11.0, 10))]
+        for i, (est, true) in enumerate(corners):
+            step = f"{3 + i % 2}:goto_pose"
+            rows.append(row(t, (est[0], est[1], 0), (true[0], true[1], 0), step))
+            t += 0.02
+            rows.append(row(t, (est[0], est[1], 0), (true[0], true[1], 0), "5:wait" if i == 3 else ""))
+            t += 0.02
+        m = bench.measure(bench.read_log(write_log(rows)), self.SC)
+        self.assertEqual(m["moves"], 4)
+        self.assertFalse(m["timeout"])
+        self.assertAlmostEqual(m["err_est_in"], 1.0)  # letzte Ecke
+        self.assertAlmostEqual(m["err_est_max_in"], 1.0)
+        self.assertAlmostEqual(m["err_total_in"], 1.0)
+        self.assertAlmostEqual(m["err_ctrl_in"], 0.0)
+
+    def test_chain_missing_moves_is_timeout(self):
+        rows = [row(0.0, (10, 0, 0), (10, 0, 0), "3:goto_pose"), row(0.02, (10, 0, 0), (10, 0, 0), "")]
+        self.assertTrue(bench.measure(bench.read_log(write_log(rows)), self.SC)["timeout"])
 
 
 if __name__ == "__main__":

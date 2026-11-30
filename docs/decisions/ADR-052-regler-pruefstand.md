@@ -16,7 +16,10 @@ Fehlerquellen.
   die Logs v1 aus. Kein neues C++-Programm, kein neues Dateiformat: Szenarien stehen als Liste in `tools/bench.py`.
   Der jeweils andere Roboter steht mit `test/fixtures/empty.route` in einer Ecke.
 - Ende einer Bewegung = erste Logzeile, in der `route_step` den Bewegungsschritt verlässt (Controller meldet done,
-  timeout oder blocked). Gemessen wird dort, nicht bei Matchende.
+  timeout oder blocked). Gemessen wird dort und zusätzlich **in Ruhe** 0,5 s später (der Controller gibt nach done
+  0 V, der Roboter rollt aus). Bestanden richtet sich nach dem Fehler in Ruhe, denn der zählt am Feld.
+- Szenario-Art `chain` (z. B. `square_48x5`, 20 Fahrten ≈ 50 s): misst, wie der Schätzfehler über viele Bewegungen
+  wächst; Werte an der letzten Ecke, dazu das Maximum über alle Ecken.
 - Drei Fehler, immer getrennt ausgewiesen:
   - **gesamt** = wahre Pose − Ziel (das, was auf dem Feld zählt),
   - **Regelung** = geschätzte Pose − Ziel (was der Regler sieht und verantwortet),

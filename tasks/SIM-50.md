@@ -19,6 +19,9 @@ eigene `Rng`-Ströme (Seed + Kennzahl).
 ## Fertig, wenn …
 - Totzeit (ms) zwischen Steuertakt und wirksamer Spannung; Auflösung von Encoder/Tracking-Rad (Ticks) und IMU
 - Asymmetrie links/rechts (kV-Faktor je Seite, je Lauf gezogen); Akku-Spannung sinkt mit Strom; Drehschlupf/-reibung
+- Bremsmodus nach 0 V (coast/brake/hold wie `pros::v5::MotorBrake`): heute rollt der Roboter nach „done“ frei aus;
+  SIM-49 misst dadurch beim Stacker turn_180 1,6° bei „done“, aber 2,9° in Ruhe. Klären, welchen Bremsmodus der Antrieb
+  am Roboter hat (TODO(HW) in config/), und ob der MotionController nach done halten soll (dann ADR-017-Nachtrag)
 - Je Effekt ein roter Test zuerst (Fixture-Parameter, keine Schätzwerte)
 - Prüfstand (SIM-49) vorher/nachher mit allen Effekten an: Ergebnis im Ticket
 - ADR-008-Nachtrag; Laptop-Tests, beide Roboter, `board.py validate` grün
