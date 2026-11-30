@@ -365,5 +365,19 @@ class PerturbTest(unittest.TestCase):
         self.assertLess(bench.rank_key(robust), bench.rank_key(fragile))
 
 
+class BrakeSweepTest(unittest.TestCase):
+    def test_drive_brake_mode_values_are_text(self):
+        axes = bench.parse_sweep("stacker.drive.brake_mode=off,hold;stacker.angular.kp=0.2")
+        self.assertEqual(axes[0], (("stacker", "drive", "brake_mode"), ["off", "hold"]))
+        label, g = bench.candidates(axes, {})[1]
+        self.assertEqual(g["stacker"]["drive"], {"brake_mode": "hold"})
+        self.assertEqual(label, "stacker.drive.brake_mode=hold stacker.angular.kp=0.2")
+
+    def test_drive_brake_mode_errors(self):
+        for bad in ["stacker.drive.brake_mode=stop", "stacker.drive.mode=hold", "stacker.drive.brake_mode=1"]:
+            with self.assertRaises(bench.BenchError, msg=bad):
+                bench.parse_sweep(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

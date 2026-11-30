@@ -314,3 +314,16 @@ TEST_CASE(
     CHECK(h.filter(GuardCommand{.brake = true}, in).intervened == 0);
     CHECK(h.filter(GuardCommand{.brake = true, .arm_v = 1.0}, in).intervened != 0);  // nur der Arm bewegt sich
 }
+
+TEST_CASE("D-16: Antriebs-Bremswunsch geht unverändert durch, Matchende bremst weiter alles") {
+    RuleGuard g(cfg());
+    GuardCommand want;
+    want.drive_brake = true;
+    const GuardResult r = g.filter(want, ok_input());
+    CHECK(r.cmd.drive_brake);
+    CHECK_FALSE(r.cmd.brake);  // nur der Antrieb, nicht Lift/Arm/Greifer
+    GuardInput end = ok_input();
+    end.remaining_s = 0.0;
+    GuardCommand none;
+    CHECK(g.filter(none, end).cmd.brake);
+}

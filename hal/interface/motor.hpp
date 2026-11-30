@@ -10,7 +10,8 @@ public:
 
     // Wird auf den Spannungsbereich des Motors begrenzt (+-12 V).
     virtual void set_voltage_v(double volts) = 0;
-    // Spannung 0 und bremsen (Matchende 0:00, RuleGuard).
+    // Spannung 0 und bremsen mit dem Bremsmodus des Motors: Matchende 0:00 und Disabled (RuleGuard), und für den
+    // Antrieb nach einem Bremswunsch des MotionController (D-16, config::drive_brake != off; Verdrahtung in A-10).
     virtual void stop() = 0;
 
     virtual double position_deg() const = 0;

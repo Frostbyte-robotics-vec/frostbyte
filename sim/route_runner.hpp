@@ -39,6 +39,8 @@ struct RouteControl {
     PidGains lateral;
     PidGains angular;
     RoutePlayerConfig player;
+    DriveBrake drive_brake =
+        DriveBrake::off;  // D-16; frostbyte_sim setzt config::drive_brake, --gains drive.brake_mode
 };
 
 // Feldobjekte des Laufs für die Aufnahme vom Boden (SIM-34): field darf nullptr sein (dann wie SIM-22); Umrissmaße des
@@ -111,6 +113,9 @@ public:
     // Einmal je Steuertakt: Player, dann Bewegung mit der geschätzten Pose (est); truth ist die wahre Pose (nur für die
     // Reichweite von toggle). Rückgabe: Spannung links/rechts.
     std::pair<double, double> step(int t_ms, const Pose& est, const Pose& truth);
+    // D-16: Bremswunsch nach dem letzten step(): der MotionController steht in done/timeout/blocked (auch während
+    // intake/cycle/wait danach). Abgebrochene Bewegungen (cancel) melden keinen.
+    bool brake_requested() const { return brake_; }
 
     RouteStatus status() const { return player_.status(); }
     int failed_steps() const { return player_.failed_steps(); }
@@ -121,6 +126,7 @@ private:
     std::vector<RouteCmd> cmds_;
     Pid lat_;
     Pid ang_;
+    bool brake_ = false;
     MotionController motion_;
     SimRouteExecutor exec_;
     RoutePlayer player_;

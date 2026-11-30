@@ -134,7 +134,13 @@ struct RobotRun {
     double last_dist_in = 0.0;
     double last_measured_in = 0.0;
     std::pair<double, double> held_cmd{0.0, 0.0};  // letzte Ausgabe von closed_loop
-    std::vector<std::pair<double, double>> delay;  // SIM-50: Spannungen der letzten totzeit_ms (Ring), leer = keine
+    bool held_brake = false;  // D-16: Bremswunsch der Route beim letzten Steuertakt (closed_loop bremst nie)
+    struct Delayed {
+        double links_V = 0.0;
+        double rechts_V = 0.0;
+        bool brake = false;
+    };
+    std::vector<Delayed> delay;  // SIM-50: Befehle der letzten totzeit_ms (Ring), leer = keine
     std::size_t delay_pos = 0;
     std::string events;                  // seit dem letzten Log-Takt, mit ';' getrennt
     std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
@@ -343,7 +349,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         if (asym != 0.0)
             r.drive->set_side_gain(1.0 + asym, 1.0 - asym);
         if (s.faults.totzeit_ms > 0)
-            r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), {0.0, 0.0});
+            r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), RobotRun::Delayed{});
         OdometryParams odo_p = s.sensors.odometry;
         odo_p.resolution_in = s.faults.encoder_aufloesung_in;
         ImuParams imu_p = s.sensors.imu;
@@ -411,11 +417,13 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     r.held_cmd = r.setup.closed_loop(t_ms, *r.est);
                 } else if (r.route) {
                     r.held_cmd = r.route->step(t_ms, *r.est, r.drive->pose());
+                    r.held_brake = r.route->brake_requested();
                     r.route_step = r.route->step_text();
                 }
             }
         }
         double volts[2][2] = {{0.0, 0.0}, {0.0, 0.0}};  // ohne Regler und Handsteuerung 0 V (Haftreibung hält)
+        bool brake[2] = {false, false};                 // D-16: Bremswunsch (nur Route, nur wenn drive_brake != off)
         for (int i = 0; i < 2; ++i) {
             RobotRun& r = runs[i];
             if (!r.drive || (!r.setup.closed_loop && !r.route && !r.setup.open_loop))
@@ -423,6 +431,8 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             const auto cmd = (r.setup.closed_loop || r.route) ? r.held_cmd : r.setup.open_loop(t_ms);
             volts[i][0] = cmd.first;
             volts[i][1] = cmd.second;
+            brake[i] =
+                r.route && !r.setup.closed_loop && r.held_brake && r.setup.control.drive_brake != DriveBrake::off;
             if (t_ms >= match_ms) {  // Matchende 0:00: alle Motoren Halt, sonst Regelverstoß
                 if (!motors_stopped({cmd.first, cmd.second})) {
                     r.add_event("RULE:MOTORS_END");
@@ -435,14 +445,16 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         for (int i = 0; i < 2; ++i) {
             RobotRun& r = runs[i];
             if (!r.delay.empty()) {
-                const std::pair<double, double> now{volts[i][0], volts[i][1]};
-                volts[i][0] = r.delay[r.delay_pos].first;
-                volts[i][1] = r.delay[r.delay_pos].second;
+                const RobotRun::Delayed now{volts[i][0], volts[i][1], brake[i]};
+                volts[i][0] = r.delay[r.delay_pos].links_V;
+                volts[i][1] = r.delay[r.delay_pos].rechts_V;
+                brake[i] = r.delay[r.delay_pos].brake;
                 r.delay[r.delay_pos] = now;
                 r.delay_pos = (r.delay_pos + 1) % r.delay.size();
             }
             if (t_ms >= match_ms) {
                 volts[i][0] = volts[i][1] = 0.0;
+                brake[i] = false;  // 0:00 wie vor D-16: 0 V (RuleGuard bremst am Roboter ohnehin alles)
                 result.effective_volts_at_end =
                     std::max({result.effective_volts_at_end, std::abs(volts[i][0]), std::abs(volts[i][1])});
             }
@@ -497,7 +509,8 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
 
         for (int i = 0; i < 2; ++i)
             if (runs[i].drive)
-                runs[i].drive->step(dt_s, volts[i][0], volts[i][1]);
+                runs[i].drive->step(dt_s, volts[i][0], volts[i][1],
+                                    brake[i] ? runs[i].setup.control.drive_brake : DriveBrake::off);
 
         // Kollisionen: Roboter untereinander (je zur Hälfte auseinander), dann Feldrand.
         if (runs[0].drive && runs[1].drive) {

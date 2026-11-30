@@ -1,0 +1,4 @@
+# D-16: Drehung für den Bremstest (Startpose wie field_drive.json); nach done rollt der Roboter ohne Bremse nach.
+start  pose x=-39.37 y=0 h=0
+turn   179 timeout=3
+end    hold

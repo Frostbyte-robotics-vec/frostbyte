@@ -1,0 +1,1 @@
+{ "_hinweis": "D-16: Bremsmodus off = wie ohne --gains (byte-gleich).", "stacker": { "drive": { "brake_mode": "off" } }, "runner": { "drive": { "brake_mode": "off" } } }

@@ -51,6 +51,8 @@
   },
   "roboter": {
     "stacker": {
+      "bremse": { "coast_kv_anteil": 0.1, "hold_a_in_s2": 200.0,
+        "quelle": "schaetzung (D-16, ADR-017-Nachtrag; wirkt nur mit config::drive_brake != off oder --gains drive.brake_mode): coast_kv_anteil = Anteil von kV, der bei offenem Motor noch bremst (Lager, Getriebe), hold_a_in_s2 = Verzögerung des V5-Haltereglers bis zum Stillstand (begrenzt durch mu·g); beide nie gemessen, Hardware-Prüfung D-16: Auslaufweg je Modus)" },
       "fehlerquellen": { "aktiv": false, "totzeit_ms": 10, "asymmetrie": 0.02, "encoder_aufloesung_in": 0.0021, "imu_aufloesung_deg": 0.01,
         "quelle": "schaetzung (SIM-50, ADR-008-Nachtrag; aus = wie vorher, tools/bench.py --fehler schaltet ein): totzeit_ms = Steuertakt bis wirksame Spannung (V5-Motor übernimmt Befehle etwa alle 10 ms, nicht gemessen), asymmetrie = größter Unterschied der Seiten in der Motorkraft (je Lauf gezogen), encoder_aufloesung_in = Tracking-Rad 2,75 in mit Rotationssensor 4096 Schritte/U (Rad und Sensor TODO(HW)), imu_aufloesung_deg = Ausgabeschritt der IMU (nicht geprüft); echte Werte aus SIM-08)" },
       "antrieb": { "kS_V": 0.6, "kV_V_per_in_s": 0.205, "kA_V_per_in_s2": 0.05, "spurbreite_in": 14.0, "mu": 0.9, "motor_max_V": 12.0, "quelle": "schaetzung (motor_max_V: V5-Motor regelt auf hoechstens 12 V; 200 U/min Kassette, 84T->60T, 4-Zoll-Rad)" },
@@ -71,6 +73,8 @@
       }
     },
     "runner": {
+      "bremse": { "coast_kv_anteil": 0.1, "hold_a_in_s2": 200.0,
+        "quelle": "schaetzung (D-16, ADR-017-Nachtrag; wirkt nur mit config::drive_brake != off oder --gains drive.brake_mode): coast_kv_anteil = Anteil von kV, der bei offenem Motor noch bremst (Lager, Getriebe), hold_a_in_s2 = Verzögerung des V5-Haltereglers bis zum Stillstand (begrenzt durch mu·g); beide nie gemessen, Hardware-Prüfung D-16: Auslaufweg je Modus)" },
       "fehlerquellen": { "aktiv": false, "totzeit_ms": 10, "asymmetrie": 0.02, "encoder_aufloesung_in": 0.0021, "imu_aufloesung_deg": 0.01,
         "quelle": "schaetzung (SIM-50, ADR-008-Nachtrag; aus = wie vorher, tools/bench.py --fehler schaltet ein): totzeit_ms = Steuertakt bis wirksame Spannung (V5-Motor übernimmt Befehle etwa alle 10 ms, nicht gemessen), asymmetrie = größter Unterschied der Seiten in der Motorkraft (je Lauf gezogen), encoder_aufloesung_in = Tracking-Rad 2,75 in mit Rotationssensor 4096 Schritte/U (Rad und Sensor TODO(HW)), imu_aufloesung_deg = Ausgabeschritt der IMU (nicht geprüft); echte Werte aus SIM-08)" },
       "antrieb": { "kS_V": 0.6, "kV_V_per_in_s": 0.205, "kA_V_per_in_s2": 0.035, "spurbreite_in": 11.57, "spurbreite_quelle": "CAD-01 (Fusion), nicht gemessen", "mu": 0.9, "motor_max_V": 12.0, "quelle": "schaetzung" },

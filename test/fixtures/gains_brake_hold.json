@@ -1,0 +1,1 @@
+{ "_hinweis": "D-16: Bremsmodus hold, Logs müssen sich unterscheiden.", "stacker": { "drive": { "brake_mode": "hold" } }, "runner": { "drive": { "brake_mode": "hold" } } }

@@ -391,3 +391,47 @@ TEST_CASE("Toleranzen in config/ liegen mit Reserve unter den Grenzen der Antrie
         CHECK(c.turn_tol_deg > 0.0);
     }
 }
+
+// D-16: Bremswunsch. Nur in den Endzuständen; vor dem ersten Befehl, während der Fahrt und bei Pose-Ausfall nicht.
+TEST_CASE("Motion: Bremswunsch nur in done, timeout und blocked (D-16)") {
+    Pid lat(lateral_gains()), ang(angular_gains());
+    MotionController idle(test_config(), lat, ang);
+    CHECK_FALSE(idle.update(0.0, Pose{0.0, 0.0, 0.0}).brake);  // idle vor dem ersten Befehl
+
+    Rig done(sim::Pose{0.0, 0.0, 0.0});
+    REQUIRE(done.mc.request(MotionCommand::turn_to(90.0, 3.0), 0.0));
+    const MotionOutput first = done.mc.update(0.0, to_pose(done.model.pose()));
+    CHECK_FALSE(first.brake);  // running
+    done.run_until_finished(5.0);
+    REQUIRE(done.mc.state() == MotionState::done);
+    CHECK(done.out.brake);
+    CHECK(done.mc.update(done.now_s() + 0.01, to_pose(done.model.pose())).brake);  // bleibt bis zum nächsten Befehl
+    REQUIRE(done.mc.request(MotionCommand::turn_to(0.0, 3.0), done.now_s()));
+    CHECK_FALSE(done.mc.update(done.now_s() + 0.02, to_pose(done.model.pose())).brake);
+
+    Rig late(sim::Pose{0.0, 0.0, 0.0});
+    REQUIRE(late.mc.request(MotionCommand::move_to(200.0, 0.0, 1.0), 0.0));
+    late.run_until_finished(3.0);
+    REQUIRE(late.mc.state() == MotionState::timeout);
+    CHECK(late.out.brake);
+
+    Pid lat2(lateral_gains()), ang2(angular_gains());
+    MotionController stuck(test_config(), lat2, ang2);
+    REQUIRE(stuck.request(MotionCommand::move_to(24.0, 0.0, 5.0), 0.0));
+    MotionOutput o;
+    for (double t = 0.0; t < 5.0 && stuck.state() == MotionState::running; t += 0.01)
+        o = stuck.update(t, Pose{0.0, 0.0, 0.0});
+    REQUIRE(stuck.state() == MotionState::blocked);
+    CHECK(o.brake);
+}
+
+TEST_CASE("Motion: Pose-Ausfall mitten in der Fahrt ist kein Bremswunsch (D-16)") {
+    Pid lat(lateral_gains()), ang(angular_gains());
+    MotionController mc(test_config(), lat, ang);
+    REQUIRE(mc.request(MotionCommand::move_to(24.0, 0.0, 5.0), 0.0));
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const MotionOutput o = mc.update(0.01, Pose{nan, 0.0, 0.0});
+    CHECK(o.left_v == 0.0);
+    CHECK_FALSE(o.brake);
+    CHECK(mc.state() == MotionState::running);
+}

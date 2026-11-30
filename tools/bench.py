@@ -29,7 +29,7 @@ Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte la
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
   --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
-                              (block: lateral, angular, motion), z. B.
+                              (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold), z. B.
                               --robot stacker --sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1"
   Rangfolge: Anteil bestanden (alle Szenarien) ↓, dann schlechtestes P95 in Ruhe / Grenze ↑, dann mittlere Dauer ↑.
   Ausgabe: <out>/sweep.md, <out>/sweep.csv, je Kandidat <out>/cand_NN/ (gains.json, bench.md). Ergebnis ist ein
@@ -91,7 +91,7 @@ REST_S = 0.5  # „in Ruhe“: so lange nach dem Ende der Bewegung (MotionContro
 
 
 def _fmt(v):
-    return f"{v:g}"
+    return v if isinstance(v, str) else f"{v:g}"
 
 
 def wrap_deg(a):
@@ -462,7 +462,8 @@ def worst_variants(results, limit_in, limit_deg):
     return out
 
 
-GAIN_BLOCKS = ("lateral", "angular", "motion")
+GAIN_BLOCKS = ("lateral", "angular", "motion", "drive")
+BRAKE_MODES = ("off", "coast", "brake", "hold")  # drive.brake_mode (D-16), einziges Textfeld
 
 
 def parse_sweep(spec):
@@ -478,10 +479,15 @@ def parse_sweep(spec):
         if keys in seen:
             raise BenchError(f"--sweep: {'.'.join(keys)} doppelt")
         seen.add(keys)
-        try:
-            values = [float(v) for v in vals.split(",")]
-        except ValueError:
-            raise BenchError(f"--sweep: Werte von {'.'.join(keys)} sind keine Zahlen: '{vals}'")
+        if keys[1] == "drive":
+            values = [v.strip() for v in vals.split(",")]
+            if keys[2] != "brake_mode" or not values or any(v not in BRAKE_MODES for v in values):
+                raise BenchError(f"--sweep: drive kennt nur brake_mode={','.join(BRAKE_MODES)}: '{part}'")
+        else:
+            try:
+                values = [float(v) for v in vals.split(",")]
+            except ValueError:
+                raise BenchError(f"--sweep: Werte von {'.'.join(keys)} sind keine Zahlen: '{vals}'")
         axes.append((keys, values))
     if not axes:
         raise BenchError("--sweep ist leer")
