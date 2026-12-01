@@ -30,7 +30,8 @@ struct GameCycle {
     Source source = Source::loader;
 };
 
-// Midfield: Quadrat mit Kantenlänge side_in um (x, y), um 45° gedreht (field.json midfield).
+// Midfield: Quadrat mit Kantenlänge side_in um (x, y), um 45° gedreht (field.json midfield). side_in ist die Kante der Wertungsfläche,
+// also innerhalb der Innenkanten des Bands (SC6, SIM-54): 31,55 in, nicht 48 (das ist etwa die Diagonale).
 struct MidfieldSpec {
     bool present = false;
     double x_in = 0.0;
