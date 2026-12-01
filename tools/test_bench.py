@@ -217,5 +217,48 @@ class ChainTest(unittest.TestCase):
         self.assertTrue(bench.measure(bench.read_log(write_log(rows)), self.SC)["timeout"])
 
 
+class SweepTest(unittest.TestCase):
+    def test_parse_sweep(self):
+        axes = bench.parse_sweep("stacker.angular.kp=0.1,0.2; stacker.motion.turn_tol_deg=0.5")
+        self.assertEqual(axes, [(("stacker", "angular", "kp"), [0.1, 0.2]),
+                                (("stacker", "motion", "turn_tol_deg"), [0.5])])
+
+    def test_parse_sweep_errors(self):
+        for bad in ["", "stacker.angular=1", "x.angular.kp=1", "stacker.angluar.kp=1", "stacker.angular.kp=",
+                    "stacker.angular.kp=a", "stacker.angular.kp=1;stacker.angular.kp=2"]:
+            with self.assertRaises(bench.BenchError, msg=bad):
+                bench.parse_sweep(bad)
+
+    def test_candidates_are_product_merged_into_base(self):
+        base = {"stacker": {"lateral": {"kp": 1.0}, "angular": {"kd": 0.01}}}
+        axes = bench.parse_sweep("stacker.angular.kp=0.1,0.2;runner.lateral.ki=0,0.05")
+        cands = bench.candidates(axes, base)
+        self.assertEqual(len(cands), 4)
+        label, g = cands[1]
+        self.assertEqual(label, "stacker.angular.kp=0.1 runner.lateral.ki=0.05")
+        self.assertEqual(g["stacker"]["angular"], {"kd": 0.01, "kp": 0.1})
+        self.assertEqual(g["stacker"]["lateral"], {"kp": 1.0})
+        self.assertEqual(g["runner"]["lateral"], {"ki": 0.05})
+        self.assertEqual(base["stacker"]["angular"], {"kd": 0.01})  # Basis unverändert
+
+    def test_score_and_ranking(self):
+        def summ(pass_rate, p95_rest, dur):
+            return {("stacker", "turn_90"): {"unit": "deg", "pass_rate": pass_rate, "err_rest": {"p95": p95_rest},
+                                             "duration": {"mean": dur}}}
+        a = bench.score(summ(1.0, 1.0, 2.0), limit_in=0.8, limit_deg=2.0)
+        b = bench.score(summ(1.0, 0.5, 3.0), limit_in=0.8, limit_deg=2.0)
+        c = bench.score(summ(0.9, 0.1, 1.0), limit_in=0.8, limit_deg=2.0)
+        self.assertAlmostEqual(a["worst_p95_rel"], 0.5)
+        ranked = sorted([("a", a), ("b", b), ("c", c)], key=lambda x: bench.rank_key(x[1]))
+        self.assertEqual([n for n, _ in ranked], ["b", "a", "c"])  # bestanden zuerst, dann P95, dann Dauer
+
+    def test_sim_command_passes_gains(self):
+        cmd = bench.sim_command("sim", "p.json", "realistic", {"stacker": "s.route", "runner": "e.route"}, 3, 7,
+                                "out", "f.json", gains="g.json")
+        self.assertEqual(cmd[cmd.index("--gains") + 1], "g.json")
+        self.assertNotIn("--gains", bench.sim_command("sim", "p.json", "realistic",
+                                                       {"stacker": "s", "runner": "e"}, 3, 7, "out", "f.json"))
+
+
 if __name__ == "__main__":
     unittest.main()

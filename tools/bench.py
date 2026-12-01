@@ -15,10 +15,21 @@ Bestanden = kein Timeout/Blocked und Fehler in Ruhe ≤ Grenze (Standard wie D-0
 Der Prüfstand reiht Regler; absolute Zahlen gelten erst, wenn die Fahrwerte gemessen sind (SIM-08).
 
 Ausgabe: <out>/bench.csv (eine Zeile je Lauf), <out>/bench.md (Tabelle), Zusammenfassung auf stdout.
+
+Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
+  --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
+  --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
+                              (block: lateral, angular, motion), z. B.
+                              --robot stacker --sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1"
+  Rangfolge: Anteil bestanden (alle Szenarien) ↓, dann schlechtestes P95 in Ruhe / Grenze ↑, dann mittlere Dauer ↑.
+  Ausgabe: <out>/sweep.md, <out>/sweep.csv, je Kandidat <out>/cand_NN/ (gains.json, bench.md). Ergebnis ist ein
+  Vorschlag für config/<roboter>.hpp, nichts wird automatisch geändert.
 Ausgang: 0 ok (auch wenn Läufe nicht bestehen), 2 Eingabe- oder Simulationsfehler.
 """
 import argparse
+import copy
 import csv
+import itertools
 import json
 import math
 import os
@@ -292,7 +303,15 @@ def summarize(results, limit_in, limit_deg):
     return out
 
 
-def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir):
+def sim_command(sim, params, noise, routes, runs, seed, out_dir, field, gains=None):
+    cmd = [sim, "--stacker", routes["stacker"], "--runner", routes["runner"], "--runs", str(runs), "--seed",
+           str(seed), "--out", out_dir, "--params", params, "--field", field, "--noise", noise]
+    if gains:
+        cmd += ["--gains", gains]
+    return cmd
+
+
+def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir, gains=None):
     d = os.path.join(out_dir, robot, sc.name)
     os.makedirs(d, exist_ok=True)
     route, field = os.path.join(d, "scenario.route"), os.path.join(d, "field.json")
@@ -302,8 +321,7 @@ def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir):
         json.dump(bench_field(robot, sc), f, indent=2)
     empty = os.path.join(ROOT, "test", "fixtures", "empty.route")
     routes = {"stacker": empty, "runner": empty, robot: route}
-    cmd = [sim, "--stacker", routes["stacker"], "--runner", routes["runner"], "--runs", str(runs), "--seed",
-           str(seed), "--out", d, "--params", params, "--field", field, "--noise", noise]
+    cmd = sim_command(sim, params, noise, routes, runs, seed, d, field, gains)
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise BenchError(f"Simulation fehlgeschlagen ({robot}/{sc.name}): {p.stderr.strip()}")
@@ -313,6 +331,54 @@ def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir):
         m.update({"robot": robot, "scenario": sc.name, "kind": sc.kind, "seed": seed + i})
         results.append(m)
     return results
+
+
+GAIN_BLOCKS = ("lateral", "angular", "motion")
+
+
+def parse_sweep(spec):
+    """'stacker.angular.kp=0.1,0.2;…' → [((robot, block, feld), [werte]), …]. Feldnamen prüft frostbyte_sim."""
+    axes, seen = [], set()
+    for part in (p.strip() for p in spec.split(";")):
+        if not part:
+            continue
+        path, sep, vals = part.partition("=")
+        keys = tuple(k.strip() for k in path.split("."))
+        if not sep or len(keys) != 3 or keys[0] not in ("stacker", "runner") or keys[1] not in GAIN_BLOCKS or not keys[2]:
+            raise BenchError(f"--sweep: '{part}' ist nicht roboter.block.feld=w1,w2 (block: {', '.join(GAIN_BLOCKS)})")
+        if keys in seen:
+            raise BenchError(f"--sweep: {'.'.join(keys)} doppelt")
+        seen.add(keys)
+        try:
+            values = [float(v) for v in vals.split(",")]
+        except ValueError:
+            raise BenchError(f"--sweep: Werte von {'.'.join(keys)} sind keine Zahlen: '{vals}'")
+        axes.append((keys, values))
+    if not axes:
+        raise BenchError("--sweep ist leer")
+    return axes
+
+
+def candidates(axes, base):
+    """Alle Kombinationen; jede als (Beschriftung, Gains-Objekt = Basis + Kombination)."""
+    out = []
+    for combo in itertools.product(*(vals for _, vals in axes)):
+        g = copy.deepcopy(base)
+        for (robot, block, fld), v in zip((k for k, _ in axes), combo):
+            g.setdefault(robot, {}).setdefault(block, {})[fld] = v
+        out.append((" ".join(f"{'.'.join(k)}={_fmt(v)}" for (k, _), v in zip(axes, combo)), g))
+    return out
+
+
+def score(summary, limit_in, limit_deg):
+    rates = [s["pass_rate"] for s in summary.values()]
+    rel = [s["err_rest"]["p95"] / (limit_deg if s["unit"] == "deg" else limit_in) for s in summary.values()]
+    return {"pass_rate": sum(rates) / len(rates), "worst_p95_rel": max(rel),
+            "mean_duration": sum(s["duration"]["mean"] for s in summary.values()) / len(summary)}
+
+
+def rank_key(sc):
+    return (-sc["pass_rate"], sc["worst_p95_rel"], sc["mean_duration"])
 
 
 CSV_COLS = ["robot", "scenario", "kind", "seed", "timeout", "duration_s", "err_total_in", "err_ctrl_in", "err_est_in",
@@ -359,6 +425,67 @@ def render_md(summary, args):
     return "\n".join(lines) + "\n"
 
 
+def run_bench(args, robots, scenarios, out_dir, gains_path):
+    results = []
+    for robot in robots:
+        for sc in scenarios:
+            results += run_scenario(args.sim, args.params, args.noise, robot, sc, args.runs, args.seed, out_dir,
+                                    gains_path)
+    summary = summarize(results, args.limit_cm / CM_PER_IN, args.limit_deg)
+    write_csv(os.path.join(out_dir, "bench.csv"), results)
+    md = render_md(summary, args)
+    with open(os.path.join(out_dir, "bench.md"), "w", encoding="utf-8") as f:
+        f.write(md)
+    return md, summary
+
+
+def run_sweep(args, robots, scenarios, base):
+    cands = candidates(parse_sweep(args.sweep), base)
+    n_runs = len(cands) * len(robots) * len(scenarios) * args.runs
+    print(f"Sweep: {len(cands)} Kandidaten × {len(robots)} Roboter × {len(scenarios)} Szenarien × {args.runs} Läufe "
+          f"= {n_runs} Simulationen (~{n_runs * 0.15 / 60:.1f} min)", file=sys.stderr)
+    rows = []
+    for i, (label, g) in enumerate(cands):
+        d = os.path.join(os.path.abspath(args.out), f"cand_{i:02d}")
+        os.makedirs(d, exist_ok=True)
+        gp = os.path.join(d, "gains.json")
+        with open(gp, "w", encoding="utf-8") as f:
+            json.dump(g, f, indent=2)
+        _, summary = run_bench(args, robots, scenarios, d, gp)
+        sc = score(summary, args.limit_cm / CM_PER_IN, args.limit_deg)
+        sc["per_scenario"] = " ".join(f"{name}:{v['pass_rate'] * 100:.0f}" for (_, name), v in summary.items())
+        rows.append((f"cand_{i:02d}", label, sc))
+        print(f"  {i + 1}/{len(cands)} {label}: bestanden {sc['pass_rate'] * 100:.0f} %", file=sys.stderr)
+    rows.sort(key=lambda r: rank_key(r[2]))
+    with open(os.path.join(args.out, "sweep.csv"), "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["rank", "candidate", "settings", "pass_rate", "worst_p95_rel", "mean_duration_s"])
+        for k, (cid, label, sc) in enumerate(rows, 1):
+            w.writerow([k, cid, label, f"{sc['pass_rate']:.4f}", f"{sc['worst_p95_rel']:.4f}",
+                        f"{sc['mean_duration']:.3f}"])
+    lines = [
+        "# Gain-Sweep (SIM-52)", "",
+        f"Roboter: {', '.join(robots)} · Szenarien: {', '.join(s.name for s in scenarios)} · Läufe: {args.runs} "
+        f"(Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · Grenze: {args.limit_cm} cm / "
+        f"{args.limit_deg}°" + (f" · Basis: `{args.gains}`" if args.gains else ""), "",
+        "Rangfolge: bestanden ↓, dann schlechtestes P95 in Ruhe / Grenze ↑ (< 1 = alle P95 innerhalb der Grenze), "
+        "dann mittlere Dauer ↑. Details je Kandidat in `cand_NN/bench.md`.", "",
+        "| Rang | Kandidat | Werte | bestanden | P95/Grenze (schlechtestes) | Dauer s (Mittel) | bestanden je Szenario % |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for k, (cid, label, sc) in enumerate(rows, 1):
+        lines.append(f"| {k} | {cid} | `{label}` | {sc['pass_rate'] * 100:.0f} % | {sc['worst_p95_rel']:.2f} | "
+                     f"{sc['mean_duration']:.2f} | {sc['per_scenario']} |")
+    lines += ["", "Vorschlag für config/: Werte des ersten Rangs (Datei `" + rows[0][0] + "/gains.json`). "
+              "Fahrwerte in sim_params.json sind Schätzungen (SIM-08); vor dem Übernehmen mit "
+              "`--noise harsh` gegenprüfen und am Roboter bestätigen (D-10)."]
+    md = "\n".join(lines) + "\n"
+    with open(os.path.join(args.out, "sweep.md"), "w", encoding="utf-8") as f:
+        f.write(md)
+    print(md, end="")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--robot", choices=["stacker", "runner", "both"], default="both")
@@ -371,6 +498,8 @@ def main(argv=None):
     ap.add_argument("--sim", default=os.path.join(ROOT, "build-test", "frostbyte_sim"))
     ap.add_argument("--limit-cm", type=float, default=2.0)
     ap.add_argument("--limit-deg", type=float, default=2.0)
+    ap.add_argument("--gains", default="", help="JSON mit Reglerwerten (SIM-52), ersetzt Felder aus config/")
+    ap.add_argument("--sweep", default="", help="roboter.block.feld=w1,w2;… alle Kombinationen reihen (SIM-52)")
     args = ap.parse_args(argv)
     try:
         if args.runs < 1 or args.seed < 0:
@@ -384,16 +513,22 @@ def main(argv=None):
             raise BenchError(f"unbekannte Szenarien: {', '.join(unknown)} (bekannt: {', '.join(by_name)})")
         robots = ["stacker", "runner"] if args.robot == "both" else [args.robot]
         args.params = os.path.abspath(args.params)
-        results = []
-        for robot in robots:
-            for n in names:
-                results += run_scenario(args.sim, args.params, args.noise, robot, by_name[n], args.runs, args.seed,
-                                        args.out)
-        summary = summarize(results, args.limit_cm / CM_PER_IN, args.limit_deg)
-        write_csv(os.path.join(args.out, "bench.csv"), results)
-        md = render_md(summary, args)
-        with open(os.path.join(args.out, "bench.md"), "w", encoding="utf-8") as f:
-            f.write(md)
+        base = {}
+        if args.gains:
+            try:
+                with open(args.gains, encoding="utf-8") as f:
+                    base = json.load(f)
+            except (OSError, ValueError) as e:
+                raise BenchError(f"--gains nicht lesbar: {args.gains}: {e}")
+        if args.sweep:
+            return run_sweep(args, robots, [by_name[n] for n in names], base)
+        os.makedirs(args.out, exist_ok=True)
+        gains_path = None
+        if args.gains:
+            gains_path = os.path.join(os.path.abspath(args.out), "gains.json")
+            with open(gains_path, "w", encoding="utf-8") as f:
+                json.dump(base, f, indent=2)
+        md, _ = run_bench(args, robots, [by_name[n] for n in names], args.out, gains_path)
         print(md, end="")
     except BenchError as e:
         print(f"Fehler: {e}", file=sys.stderr)

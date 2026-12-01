@@ -1,0 +1,2 @@
+{ "_hinweis": "SIM-52: andere Drehregler-Werte, Logs müssen sich unterscheiden.",
+  "stacker": { "angular": { "kp": 0.05 } }, "runner": { "angular": { "kp": 0.05 } } }
