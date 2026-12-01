@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "control/drive_brake.hpp"
 #include "control/pid.hpp"
 #include "core/state_machine.hpp"
 #include "core/units.hpp"
@@ -116,6 +117,9 @@ enum class MotionState { idle, running, done, timeout, blocked };
 struct MotionOutput {
     double left_v = 0.0;
     double right_v = 0.0;
+    // D-16: Bremswunsch, nur in done/timeout/blocked (bis zum nächsten Befehl). Nicht vor dem ersten Befehl und nicht bei
+    // Pose-Ausfall mitten in der Fahrt. Die aufrufende Schicht bremst damit nur, wenn config::drive_brake != off.
+    bool brake = false;
 };
 
 class MotionController {
@@ -148,8 +152,11 @@ public:
     // Einmal je Steuertakt. Ungültige Pose (NaN/inf): 0 V in diesem Takt, Zeit und Timeout laufen weiter.
     MotionOutput update(double now_s, const Pose& pose) {
         sm_.update(now_s);
-        if (sm_.state() != MotionState::running)
-            return MotionOutput{};
+        if (sm_.state() != MotionState::running) {
+            MotionOutput end;
+            end.brake = sm_.state() != MotionState::idle;  // done, timeout, blocked
+            return end;
+        }
         if (!std::isfinite(pose.x_in) || !std::isfinite(pose.y_in) || !std::isfinite(pose.heading_deg)) {
             // Nach dem Ausfall neu beginnen: Blocked-Fenster und Beruhigung nicht über die Lücke vergleichen,
             // und kein riesiges dt für die Regler (I-Sprung).
@@ -180,7 +187,7 @@ public:
             }
             if (now_s - settle_since_s_ >= cfg_.settle_s) {
                 sm_.enter(MotionState::done, now_s);
-                return MotionOutput{};
+                return ended();
             }
         } else {
             settling_ = false;
@@ -188,12 +195,18 @@ public:
 
         if (stuck(pose, now_s, std::max(std::fabs(out.left_v), std::fabs(out.right_v)))) {
             sm_.enter(MotionState::blocked, now_s);
-            return MotionOutput{};
+            return ended();
         }
         return out;
     }
 
 private:
+    static MotionOutput ended() {
+        MotionOutput o;
+        o.brake = true;
+        return o;
+    }
+
     static bool valid(const MotionCommand& c) {
         if (!std::isfinite(c.timeout_s) || c.timeout_s <= 0.0)
             return false;

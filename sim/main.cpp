@@ -97,6 +97,8 @@ int main(int argc, char** argv) {
                                config::stacker::route_player};
         cfg.runner.control = {config::runner::motion, config::runner::lateral_pid, config::runner::angular_pid,
                               config::runner::route_player};
+        cfg.stacker.control.drive_brake = config::stacker::drive_brake;  // D-16
+        cfg.runner.control.drive_brake = config::runner::drive_brake;
         if (!gains.empty())
             frostbyte::sim::apply_gains_file(gains, cfg.stacker.control, cfg.runner.control);
         cfg.game.intake_cfg[0] =

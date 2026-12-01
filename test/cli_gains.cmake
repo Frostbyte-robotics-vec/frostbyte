@@ -42,6 +42,22 @@ endforeach()
 same(plain empty TRUE)
 same(plain turn FALSE)
 
+# D-16: Bremsmodus off = wie bisher, hold = andere Logs (sim_params_brake.json hat die Bremswerte).
+# Eine Drehung auf leerem Feld: nach done rollt der Roboter ohne Bremse nach (nach einer Fahrt steht er oft schon).
+set(ARGS --stacker "${FIXTURES}/turn_short.route" --runner "${FIXTURES}/empty.route"
+         --params "${FIXTURES}/sim_params_brake.json" --field "${FIXTURES}/field_drive.json" --noise realistic
+         --runs 2 --seed 3)
+run(bplain)
+run(boff --gains "${FIXTURES}/gains_brake_off.json")
+run(bhold --gains "${FIXTURES}/gains_brake_hold.json")
+foreach(n bplain boff bhold)
+    if(NOT rc_${n} EQUAL 0)
+        message(FATAL_ERROR "${n}: frostbyte_sim fehlgeschlagen (${rc_${n}})")
+    endif()
+endforeach()
+same(bplain boff TRUE)
+same(bplain bhold FALSE)
+
 file(WRITE "${OUT}/typo.json" "{\"stacker\": {\"angular\": {\"kP\": 1}}}")
 run(typo --gains "${OUT}/typo.json")
 if(rc_typo EQUAL 0)

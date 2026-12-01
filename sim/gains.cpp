@@ -67,6 +67,32 @@ void apply_motion(const Json& j, const std::string& path, MotionConfig& m) {
     apply_fields(j, path, fields);
 }
 
+// D-16: einziges Textfeld, Bremsmodus des Antriebs.
+void apply_drive(const Json& j, const std::string& path, RouteControl& c) {
+    require_object(j, path);
+    for (std::size_t i = 0; i < j.size(); ++i) {
+        const std::string& key = j.key(i);
+        if (comment(key))
+            continue;
+        const std::string where = path + "." + key;
+        if (key != "brake_mode")
+            throw std::runtime_error("--gains: unbekanntes Feld " + where + " (erlaubt: brake_mode)");
+        if (j[i].type() != Json::Type::String)
+            throw std::runtime_error("--gains: " + where + " muss Text sein (off, coast, brake, hold)");
+        const std::string& v = j[i].as_string();
+        if (v == "off")
+            c.drive_brake = DriveBrake::off;
+        else if (v == "coast")
+            c.drive_brake = DriveBrake::coast;
+        else if (v == "brake")
+            c.drive_brake = DriveBrake::brake;
+        else if (v == "hold")
+            c.drive_brake = DriveBrake::hold;
+        else
+            throw std::runtime_error("--gains: " + where + " = " + v + " ist unbekannt (off, coast, brake, hold)");
+    }
+}
+
 void apply_robot(const Json& j, const std::string& robot, RouteControl& c) {
     require_object(j, robot);
     for (std::size_t i = 0; i < j.size(); ++i) {
@@ -80,8 +106,11 @@ void apply_robot(const Json& j, const std::string& robot, RouteControl& c) {
             apply_pid(j[i], where, c.angular);
         else if (key == "motion")
             apply_motion(j[i], where, c.motion);
+        else if (key == "drive")
+            apply_drive(j[i], where, c);
         else
-            throw std::runtime_error("--gains: unbekannter Block " + where + " (erlaubt: lateral, angular, motion)");
+            throw std::runtime_error("--gains: unbekannter Block " + where +
+                                     " (erlaubt: lateral, angular, motion, drive)");
     }
 }
 

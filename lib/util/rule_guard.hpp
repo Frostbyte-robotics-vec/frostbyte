@@ -65,6 +65,9 @@ struct GuardCommand {
     double lift_v = 0.0;
     bool brake = false;  // true: Motoren bremsen (Hold)
     double arm_v = 0.0;  // hinter brake: bestehende Initialisierungen mit vier Werten bleiben gültig
+    // D-16: nur der Antrieb bremst (MotionOutput::brake), Lift/Arm/Greifer nicht. Am Ende: bestehende Initialisierungen
+    // bleiben gültig. Disabled und Matchende setzen weiter brake (alles).
+    bool drive_brake = false;
 };
 
 struct GuardResult {

@@ -1,0 +1,4 @@
+# D-16: kurze Fahrt für den Bremstest (Startpose wie field_drive.json).
+start  pose x=-39.37 y=0 h=0
+goto   pose x=-15 y=0 h=0 timeout=4
+end    hold

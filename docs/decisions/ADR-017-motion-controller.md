@@ -118,3 +118,21 @@ prüfen; LemLib-Adapter muss im Roboter-Build wirklich linken (geprüft: mit `mo
   dauerte so lange wie sein Timeout. D-12-Prüfungen (`test_sim_routes`) und alle 650 Laptop-Tests grün.
 - Am Roboter: bleibt er knapp vor dem Ziel stehen, `min_move_v` auf gemessenes kS plus Reserve setzen; auf Pendeln an der
   Toleranzgrenze achten (0,8 V kann nach dem Überfahren Vor und Zurück auslösen).
+
+## Nachtrag D-16 (30. Nov 2026): Bremswunsch nach dem Ende einer Bewegung
+- Anlass: SIM-49 misst, dass der Roboter nach „done“ ausrollt (Stacker turn_180: 1,6° bei done, 2,9° in Ruhe). Am
+  Roboter wirkt der Bremsmodus eines V5-Motors nur über `brake()`; `move_voltage(0)` (`set_voltage_v(0)`) löst ihn.
+- `MotionOutput::brake` (neues Feld am Ende): true in done, timeout und blocked, bis zum nächsten Befehl. Nicht vor dem
+  ersten Befehl (idle) und nicht bei Pose-Ausfall mitten in der Fahrt (0 V wie bisher, kein Bremsen ohne Wissen über
+  die Lage). Folgt eine Bewegung direkt auf die nächste, gilt der Wunsch höchstens einen Takt.
+- `DriveBrake` (`lib/control/drive_brake.hpp`): off, coast, brake, hold. `config::drive_brake` je Roboter, Standard
+  **off** = genau das Verhalten vor D-16 (kein `brake()`), TODO(HW) bis zur Hardware-Prüfung von D-16.
+- `GuardCommand::drive_brake` (neues Feld am Ende) trägt den Wunsch durch den RuleGuard; `brake` (alle Motoren) bleibt
+  für Disabled und Matchende. Verdrahtung bis `Motor::stop()` macht A-10 (Kriterium dort), denn heute schreibt noch kein
+  Roboter-Code die Antriebsmotoren.
+- Simulation: `RouteRunner::brake_requested()`; das Fahrmodell bremst je Modus mit Werten aus
+  `roboter.<name>.bremse` (optional, schaetzung): brake = wie 0 V an der Kennlinie, coast = Haftreibung +
+  `coast_kv_anteil`·kV, hold = `hold_a_in_s2` (≤ mu·g) bis zum Stillstand. Fehlt ein nötiger Wert: Fehler statt Raten.
+  Die Totzeit (SIM-50) verzögert den Bremswunsch wie die Spannung. `closed_loop`/`motion_adapter` bremst nie.
+  `off` ist byte-gleich zu vorher (Skills, `--demo`, Antriebsprüfungen; `test/cli_gains.cmake`).
+- Welcher V5-Modus `move_voltage(0)` entspricht, ist nicht gemessen; „brake = wie 0 V“ ist eine Annahme des Modells.
