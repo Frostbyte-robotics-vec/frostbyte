@@ -291,5 +291,79 @@ class FaultsTest(unittest.TestCase):
             self.assertFalse(data["roboter"][r]["fehlerquellen"]["aktiv"], r)
 
 
+class PerturbTest(unittest.TestCase):
+    DATA = {"roboter": {
+        "stacker": {"antrieb": {"kS_V": 1.0, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12.0,
+                                "mu": 1.0, "motor_max_V": 12.0, "quelle": "x"},
+                    "akku": {"spannung_V": 12.6}, "fehlerquellen": {"aktiv": True, "totzeit_ms": 10}},
+        "runner": {"antrieb": {"kS_V": 2.0, "kV_V_per_in_s": 0.3, "kA_V_per_in_s2": 0.05, "spurbreite_in": 10.0,
+                               "mu": 0.8, "motor_max_V": 12.0}, "akku": {"spannung_V": 12.6}}}}
+
+    def test_parse_ranges(self):
+        r = bench.parse_perturb_ranges("kS_V=0.3; spurbreite_in=0.05; akku=11.5:12.8")
+        self.assertEqual(r, {"kS_V": ("rel", 0.3), "spurbreite_in": ("rel", 0.05), "akku": ("abs", 11.5, 12.8)})
+        self.assertIn("kV_V_per_in_s", bench.parse_perturb_ranges(bench.PERTURB_DEFAULT))
+
+    def test_parse_ranges_errors(self):
+        for bad in ["", "motor_max_V=0.1", "kS_V=", "kS_V=x", "kS_V=0.95", "kS_V=-0.1", "akku=12.8:11.5",
+                    "akku=0.1", "kS_V=0.1;kS_V=0.2"]:
+            with self.assertRaises(bench.BenchError, msg=bad):
+                bench.parse_perturb_ranges(bad)
+
+    def test_perturb_within_ranges_deterministic_original_unchanged(self):
+        import random
+        ranges = bench.parse_perturb_ranges("kS_V=0.3;spurbreite_in=0.05;akku=11.5:12.8")
+        before = json.dumps(self.DATA, sort_keys=True)
+        a, desc = bench.perturb_params(self.DATA, random.Random(7), ranges)
+        b, _ = bench.perturb_params(self.DATA, random.Random(7), ranges)
+        self.assertEqual(a, b)
+        self.assertEqual(json.dumps(self.DATA, sort_keys=True), before)
+        for robot, ks, sp in (("stacker", 1.0, 12.0), ("runner", 2.0, 10.0)):
+            ant = a["roboter"][robot]["antrieb"]
+            self.assertTrue(0.7 * ks <= ant["kS_V"] <= 1.3 * ks)
+            self.assertTrue(0.95 * sp <= ant["spurbreite_in"] <= 1.05 * sp)
+            self.assertEqual(ant["kV_V_per_in_s"], self.DATA["roboter"][robot]["antrieb"]["kV_V_per_in_s"])
+            self.assertEqual(ant["motor_max_V"], 12.0)
+            self.assertTrue(11.5 <= a["roboter"][robot]["akku"]["spannung_V"] <= 12.8)
+        self.assertEqual(a["roboter"]["stacker"]["fehlerquellen"], self.DATA["roboter"]["stacker"]["fehlerquellen"])
+        self.assertNotEqual(a["roboter"]["stacker"]["antrieb"]["kS_V"] / 1.0,
+                            a["roboter"]["runner"]["antrieb"]["kS_V"] / 2.0)  # je Roboter eigener Zug
+        self.assertIn("stacker", desc)
+        self.assertIn("kS_V", desc)
+
+    def test_make_variants_first_is_nominal(self):
+        d = tempfile.mkdtemp()
+        src = os.path.join(d, "p.json")
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump(self.DATA, f)
+        v = bench.make_variants(src, 3, 5, bench.parse_perturb_ranges("kS_V=0.3"), os.path.join(d, "out"))
+        self.assertEqual(len(v), 4)
+        self.assertEqual(v[0][0], "nominal")
+        self.assertEqual(v[0][1], src)
+        self.assertEqual([x[0] for x in v[1:]], ["var_01", "var_02", "var_03"])
+        again = bench.make_variants(src, 3, 5, bench.parse_perturb_ranges("kS_V=0.3"), os.path.join(d, "out2"))
+        self.assertEqual(json.load(open(v[2][1])), json.load(open(again[2][1])))
+        self.assertEqual(bench.make_variants(src, 0, 5, {}, d), [("nominal", src, "Nennwerte")])
+
+    def _res(self, variant, scen, err, timeout=False):
+        return {"robot": "stacker", "scenario": scen, "kind": "move", "variant": variant, "timeout": timeout,
+                "err_total_in": err, "err_ctrl_in": err, "err_est_in": 0.0, "err_rest_in": err, "duration_s": 1.0}
+
+    def test_worst_variant_and_score(self):
+        res = [self._res("nominal", "a", 0.1), self._res("nominal", "a", 0.1), self._res("nominal", "b", 0.1),
+               self._res("var_01", "a", 0.1), self._res("var_01", "a", 2.0), self._res("var_01", "b", 0.1),
+               self._res("var_02", "a", 2.0), self._res("var_02", "a", 2.0), self._res("var_02", "b", 0.1)]
+        worst = bench.worst_variants(res, limit_in=0.8, limit_deg=2.0)
+        self.assertEqual(worst[("stacker", "a")], ("var_02", 0.0))
+        self.assertEqual(worst[("stacker", "b")][1], 1.0)
+        summary = bench.summarize(res, limit_in=0.8, limit_deg=2.0)
+        sc = bench.score(summary, 0.8, 2.0, res)
+        self.assertAlmostEqual(sc["min_variant_pass"], 0.5)  # var_02: a 0 %, b 100 %
+        self.assertAlmostEqual(sc["pass_rate"], (3 / 6 + 1.0) / 2)
+        robust = dict(sc, pass_rate=0.6, min_variant_pass=0.6)
+        fragile = dict(sc, pass_rate=0.9, min_variant_pass=0.2)
+        self.assertLess(bench.rank_key(robust), bench.rank_key(fragile))
+
+
 if __name__ == "__main__":
     unittest.main()
