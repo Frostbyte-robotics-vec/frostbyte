@@ -2,7 +2,7 @@
 id: SIM-50
 phase: "5"
 titel: Fehlerquellen im Fahrmodell: Totzeit Motorbefehl, Encoder-/IMU-Auflösung, Links/Rechts-Asymmetrie (schaltbar)
-status: in_progress
+status: done
 owner: Claude
 branch: claude/intelligent-tesla-j13pyc
 depends: [SIM-49]
