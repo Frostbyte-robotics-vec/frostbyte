@@ -65,8 +65,8 @@ void DriveModel::step_side(Side& s, double volts_V, double dt_s) const {
 
 void DriveModel::step(double dt_s, double links_V, double rechts_V) {
     const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
-    step_side(links_, std::clamp(links_V, -u_max_V, u_max_V), dt_s);
-    step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V), dt_s);
+    step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, dt_s);
+    step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, dt_s);
 
     // Halbimplizit wie die Seiten: neue Tempi, Heading in der Mitte des Schritts (keine Drift auf Kreisboegen).
     // Bogenmass nur hier fuer cos/sin; der Zustand bleibt in Grad.

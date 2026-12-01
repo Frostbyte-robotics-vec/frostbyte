@@ -260,5 +260,36 @@ class SweepTest(unittest.TestCase):
                                                        {"stacker": "s", "runner": "e"}, 3, 7, "out", "f.json"))
 
 
+class FaultsTest(unittest.TestCase):
+    def _params(self, robots):
+        d = tempfile.mkdtemp()
+        src = os.path.join(d, "p.json")
+        data = {"roboter": {r: {"antrieb": {}, **({"fehlerquellen": {"aktiv": False, "totzeit_ms": 10}} if has else {})}
+                            for r, has in robots.items()}}
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return d, src
+
+    def test_switches_on_copy_and_keeps_original(self):
+        d, src = self._params({"stacker": True, "runner": True})
+        dst = os.path.join(d, "out.json")
+        bench.params_with_faults(src, dst)
+        out = json.load(open(dst, encoding="utf-8"))
+        self.assertTrue(out["roboter"]["stacker"]["fehlerquellen"]["aktiv"])
+        self.assertTrue(out["roboter"]["runner"]["fehlerquellen"]["aktiv"])
+        self.assertEqual(out["roboter"]["runner"]["fehlerquellen"]["totzeit_ms"], 10)
+        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["stacker"]["fehlerquellen"]["aktiv"])
+
+    def test_missing_block_is_error(self):
+        d, src = self._params({"stacker": True, "runner": False})
+        with self.assertRaises(bench.BenchError):
+            bench.params_with_faults(src, os.path.join(d, "out.json"))
+
+    def test_repo_params_have_inactive_blocks(self):
+        data = json.load(open(os.path.join(bench.ROOT, "sim", "sim_params.json"), encoding="utf-8"))
+        for r in ("stacker", "runner"):
+            self.assertFalse(data["roboter"][r]["fehlerquellen"]["aktiv"], r)
+
+
 if __name__ == "__main__":
     unittest.main()

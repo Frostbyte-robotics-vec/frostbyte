@@ -10,6 +10,7 @@
 
 #include "sim/collision.hpp"
 #include "sim/drive.hpp"
+#include "sim/faults.hpp"
 #include "sim/field_objects.hpp"
 #include "sim/game.hpp"
 #include "sim/rng.hpp"
@@ -32,6 +33,7 @@ struct RobotSetup {
     RouteControl control;    // Regler und Standard-Timeouts; frostbyte_sim setzt sie aus config/<roboter>.hpp
     DriveParams drive;       // roboter.<name> aus sim_params.json (SIM-02)
     SensorParams sensors;    // roboter.<name>.sensoren, skaliert mit dem Rauschprofil (SIM-03)
+    FaultParams faults;      // roboter.<name>.fehlerquellen (SIM-50); leer/aus = alles 0
     double length_in = 0.0;  // roboter.<name>.umriss_in (Kollision, SG2)
     double width_in = 0.0;
     // Handsteuerung bis zum Routen-Ticket: Spannung links/rechts zur Zeit t_ms. Leer = 0 V.
@@ -65,6 +67,7 @@ struct RunResult {
     int object_topples = 0;  // umgestoßene Feldobjekte (SIM-30), beide Roboter zusammen
     int object_picks = 0;    // vom Boden aufgenommene Feldobjekte (SIM-34), beide Roboter zusammen
     int rule_violations = 0;
+    double effective_volts_at_end = 0.0;  // größter Betrag der wirksamen Spannung bei 0:00 (nach Totzeit, SIM-50)
 };
 
 // Liest welt und roboter.<name> (Fahrmodell) aus sim_params.json, Startposen aus field.json (posen START_STACKER/START_RUNNER) und die Routen.

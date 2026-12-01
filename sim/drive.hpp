@@ -37,6 +37,11 @@ public:
 
     // Zeit um dt_s weiterschalten. Die Spannungen werden auf +-min(motor_max_V, akku_V) begrenzt.
     void step(double dt_s, double links_V, double rechts_V);
+    // Asymmetrie (SIM-50): Faktor auf die wirksame Spannung je Seite (nach der Begrenzung). Standard 1,0 / 1,0.
+    void set_side_gain(double links, double rechts) {
+        gain_links_ = links;
+        gain_rechts_ = rechts;
+    }
 
     // Wahre Pose; h_deg in (-180, 180].
     Pose pose() const;
@@ -68,6 +73,8 @@ private:
     double x_in_;
     double y_in_;
     double h_deg_;  // immer in (-180, 180]
+    double gain_links_ = 1.0;
+    double gain_rechts_ = 1.0;
     Side links_;
     Side rechts_;
 };

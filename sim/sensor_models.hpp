@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -21,11 +22,13 @@ double gauss(Rng& rng);
 struct OdometryParams {
     double scale_error = 0.0;  // Betrag, Vorzeichen wird je Lauf gezogen (0.005 = 0,5 %)
     double sigma_in_per_tick = 0.0;
+    double resolution_in = 0.0;  // SIM-50: Weg je Tick, auf die Summe gerundet; 0 = stufenlos
 };
 
 struct ImuParams {
     double drift_deg_per_min = 0.0;  // Betrag, Vorzeichen wird je Lauf gezogen
     double sigma_deg = 0.0;          // Rauschen je Messung
+    double resolution_deg = 0.0;     // SIM-50: Stufe des Messwerts; 0 = stufenlos
 };
 
 struct GpsParams {
@@ -59,13 +62,17 @@ public:
 
     // Wahrer Weg dieses Takts (vorzeichenbehaftet) -> aufsummierte Messung.
     void step(double true_delta_in);
-    double measured_in() const { return measured_in_; }
+    // Mit Auflösung (SIM-50): die Summe wird auf ganze Ticks gerundet, nicht jeder Schritt (kein Driften).
+    double measured_in() const {
+        return resolution_ > 0.0 ? std::round(measured_in_ / resolution_) * resolution_ : measured_in_;
+    }
     double scale() const { return scale_; }  // 1 ± Skalierungsfehler dieses Laufs
 
 private:
     Rng rng_;
     double scale_;
     double sigma_;
+    double resolution_;
     double measured_in_ = 0.0;
 };
 
@@ -81,6 +88,7 @@ private:
     Rng rng_;
     double drift_deg_s_;
     double sigma_deg_;
+    double resolution_deg_;
 };
 
 struct GpsSample {

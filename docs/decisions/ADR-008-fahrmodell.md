@@ -17,3 +17,18 @@ Status: angenommen (1. Nov 2026), Ticket SIM-02. Der Advisor (Opus) hat den Entw
 - Beide Seiten sind unabhängig und benutzen dasselbe kA auch für die Drehung. Die Drehträgheit ist damit vereinfacht; SIM-08 kann ein eigenes kA für Drehung (`kA_dreh`) ergänzen, wenn die Systemidentifikation es zeigt.
 - Kopplung an `hal::Motor` (Regler sehen Motoren, nicht Seiten) kommt mit dem Regler- bzw. Routen-Ticket; dann braucht es Raddurchmesser und Übersetzung aus `config/`.
 - Schlupf greift mit den heutigen Schätzwerten nie (12 V aus dem Stand ≈ 228 bzw. 326 in/s² < mu·g ≈ 347 in/s²).
+
+## Nachtrag SIM-50 (30. Nov 2026): Fehlerquellen, schaltbar
+- Block `roboter.<name>.fehlerquellen` in `sim/sim_params.json`: `aktiv`, `totzeit_ms`, `asymmetrie`,
+  `encoder_aufloesung_in`, `imu_aufloesung_deg` (alle Schätzungen). Fehlt der Block oder ist `aktiv` false, sind alle
+  Werte 0 und die Logs byte-gleich wie vorher (`test/cli_faults.cmake`; Skills-Routen, `--demo` und Antriebsprüfungen
+  vorher/nachher verglichen). Im Repo steht er auf `false`, damit frühere Messungen vergleichbar bleiben;
+  `tools/bench.py --fehler` schaltet ihn in einer Kopie ein (keine zweite Parameterdatei mit Modellzahlen).
+- Totzeit: Ring der Spannungen je ms (`totzeit_ms` Vielfaches von `schritt_ms`). Bei 0:00 wirkt trotzdem 0 V
+  (Spielregel), geprüft über `RunResult::effective_volts_at_end`.
+- Auflösung: Encoder/Tracking-Rad auf die **Summe** gerundet (Schrittweite = Differenz zweier gerundeter Summen, kein
+  Driften durch Runden je Takt); IMU-Messwert in Stufen.
+- Asymmetrie: Faktor auf die wirksame Spannung je Seite (links 1 + x, rechts 1 − x), x je Lauf gleichverteilt in
+  [−a, a] aus eigenem Zufallsstrom (Kennzahl 4). Nicht mit dem Rauschprofil skaliert (ist ein Bauteil-, kein Rauschwert).
+- Nicht hier: Bremsmodus (D-16: braucht einen Bremswunsch vom Regler bis `brake()` in der HAL, sonst bremst nur die
+  Simulation), Akku-Einbruch und Drehschlupf (SIM-53). Browser-Livesim liest den Block nicht (Parität unverändert).
