@@ -2,7 +2,7 @@
 id: SIM-51
 phase: "5"
 titel: Robustheit im Prüfstand: Modellwerte streuen (kS, kV, kA, Spurbreite, Akku), Regler-Rangfolge über alle Varianten
-status: in_progress
+status: done
 owner: Claude
 branch: claude/intelligent-tesla-j13pyc
 depends: [SIM-49]
