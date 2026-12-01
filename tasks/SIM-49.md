@@ -2,7 +2,7 @@
 id: SIM-49
 phase: "5"
 titel: Regler-Prüfstand tools/bench.py: Standard-Manöver × Seeds, Fehler getrennt (gesamt/Regelung/Schätzung), Bericht
-status: in_progress
+status: done
 owner: Claude
 branch: claude/intelligent-tesla-j13pyc
 depends: [D-07, SIM-48]
