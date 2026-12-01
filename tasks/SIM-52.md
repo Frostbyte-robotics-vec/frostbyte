@@ -2,7 +2,7 @@
 id: SIM-52
 phase: "5"
 titel: Reglerwerte in frostbyte_sim zur Laufzeit überschreiben (--gains); Gain-Sweep im Prüfstand
-status: in_progress
+status: done
 owner: Claude
 branch: claude/intelligent-tesla-j13pyc
 depends: [SIM-49]
