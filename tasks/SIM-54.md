@@ -1,0 +1,37 @@
+---
+id: SIM-54
+phase: "5"
+titel: Midfield-Größe: Kantenlänge 34,05 in statt 48 in (Zeichnung S. 108), Simulation und Parkposen prüfen
+status: todo
+owner:
+branch:
+depends: []
+hw: nein
+---
+
+## Ziel
+Beim vollständigen Lesen des Game Manual v2.1 gefunden (docs/rules_vexu_skills.md, 6.2): Die Bemaßung 34,05 in (864,8 mm) in der Zeichnung Tape Line Specifications (S. 108) liegt entlang einer
+**Kante** der um 45° gedrehten Midfield-Raute (grobe Nachmessung am Bild: etwa 33 in), die Diagonale ist etwa 48,15 in. field/field.json (midfield.seite_in = 48) und sim/game.cpp
+(Box mit Kantenlänge side_in, 45° gedreht) benutzen 48 als **Kante**: die Ecken lägen 33,9 in von der Mitte statt 24,1 in, die Fläche ist etwa doppelt so groß. Das macht
+"Roboter im Midfield" (8 Punkte je Roboter, SC6) und die Parkposen MIDFIELD_S/MIDFIELD_R zu großzügig. SIM-33 (blockiert, DAVIDCOPCOP) nennt 34,05 "Diagonale"; das stimmt nach der Zeichnung nicht.
+Nicht in SIM-33 ändern, solange es dort in Arbeit ist: Hinweis dort an den Besitzer geben.
+
+## Fertig, wenn …
+- Entscheidung mit Mensch: ob 34,05 in zwischen den Bandmitten oder den Außenkanten gemessen ist (SC6 zählt die **Innenkante** des 2,5 in breiten Bands, Zeichnung S. 108); daraus die Kantenlänge (oder Ecken-Abstand) der Wertungsfläche; Quelle mit Seite in field.json
+- Roter Test zuerst (Fixture-Werte, nicht die Platzhalter): Mittelpunkt, Ecken und eine Teilüberlappung gegen die Raute
+- field.json und sim/game.cpp angepasst (Feldname bleibt oder wird eindeutig, z. B. kante_in); test_field_json.cpp (Midfield-Parkposen, Zeile mit seite_in / sqrt(2)) angepasst
+- Parkposen MIDFIELD_S/R weiterhin teilweise im Midfield, sonst Posen anpassen (Mensch, A-09); Skills-Routen vorher/nachher
+- Laptop-Tests, beide Roboter, `board.py validate` grün
+
+## Kontext
+docs/rules_vexu_skills.md (Abschnitt 6.2), SIM-33, A-13, A-09, field/field.json, sim/game.cpp, sim/scorer.*.
+
+## Hardware-Prüfung
+Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit der Zeichnung vergleichen.
+
+## Übergabe
+—
+
+## Verlauf
+<!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
+2026-11-30 · Claude (KI) · Ticket angelegt (Befund aus dem vollständigen Lesen des Game Manual v2.1) · –
