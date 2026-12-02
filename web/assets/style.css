@@ -388,6 +388,7 @@ footer .wrap{padding-block:56px 34px;display:grid;gap:40px}
 .plogo-mid img{max-width:300px}
 .plogo-sup img{max-width:300px}
 .plogo-sup img[src$="vacuumschmelze.svg"]{max-width:150px}
+.plogo-sup img[src$="monte3d.png"]{max-width:170px}
 .plogos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:clamp(16px,2vw,24px)}
 .plogo{text-decoration:none}
 .plogo:hover{border-color:var(--slate)}
