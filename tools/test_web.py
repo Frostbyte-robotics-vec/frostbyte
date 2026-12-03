@@ -124,6 +124,18 @@ class WebTest(unittest.TestCase):
             for url in ("https://www.instagram.com/frostbyte.robotics/", "https://www.linkedin.com/company/frostbyterobotics"):
                 self.assertRegex(social.group(1), r'<a href="' + re.escape(url) + r'" target="_blank" rel="noopener" aria-label="[^"]+"><svg', name)
 
+    def test_hero_hat_spenden_button_zum_formular(self):  # W-28
+        for name, h in HTML.items():
+            en = name.startswith("en/")
+            hero = re.search(r'<header class="hero[^"]*".*?</header>', h, re.S).group(0)
+            ctas = re.search(r'<div class="hero-ctas">(.*?)</div>', hero, re.S).group(1)
+            self.assertRegex(ctas, r'<a class="btn[^"]*" href="#partner-werden">' + ("Donate" if en else "Spenden"), name)
+            self.assertIn('id="partner-werden"', h, name)
+            # Formular auch fuer Privatpersonen
+            form = h[h.index('id="partner-werden"'):h.index('id="kontakt"')]
+            self.assertIn("private individuals" if en else "Privatpersonen", form, name)
+            self.assertIn("your name" if en else "Ihr Name", form, name)
+
     def test_freie_fotos_haben_bildnachweis(self):
         h = HTML["index.html"]
         for datei in ("worlds-match.jpg",):  # W-21: Ziel-Foto: ziel-worlds-2027.jpg (W-22)
