@@ -221,7 +221,6 @@ class WebTest(unittest.TestCase):
         for datei in ("mate", "david", "arved", "prof"):
             self.assertNotIn(f"assets/{datei}.jpg", h)
             self.assertFalse((WEB / "assets" / f"{datei}.jpg").exists(), datei)
-        self.assertIn('id="teamfoto"', h)  # freier Platz, kein erfundenes Bild
         self.assertIn("Stefan Leutenegger", h)
         # Teamfoto-Tag: keine Namen der Gründer und keine "drei Ingenieure" auf den Hauptseiten
         for name, seite in HTML.items():
@@ -230,27 +229,20 @@ class WebTest(unittest.TestCase):
             for verboten in ("Máté", "Lechner", "David", "Arved", "Janssen", "Drei Ingenieure", "Three engineers", "drei Maschinenbau", "three mechanical"):
                 self.assertNotIn(verboten, seite, name)
 
-    def test_teamfoto_eingesetzt(self):
-        # W-19: echtes Foto statt Platzhalter, DE und EN
-        self.assertTrue((WEB / "assets" / "team.jpg").exists())
-        for name, pfad in (("index.html", "assets/team.jpg"), ("en/index.html", "../assets/team.jpg")):
+    def test_kein_teamfoto(self):
+        # W-29: Teamfoto auf Wunsch entfernt, DE und EN; Rest des Team-Abschnitts bleibt
+        self.assertFalse((WEB / "assets" / "team.jpg").exists())
+        for name in ("index.html", "en/index.html"):
             h = HTML[name]
-            fig = h[h.index('id="teamfoto"'):]
-            fig = fig[: fig.index("</figure>")]
-            self.assertIn(f'src="{pfad}"', fig, name)
-            self.assertRegex(fig, r'alt="[^"]{10,}"', name)
-            self.assertIn("width=", fig, name)
-            self.assertIn("height=", fig, name)
-            self.assertNotIn("dashed", fig, name)
-
-    def test_teamfoto_volle_breite_mit_abstand(self):
-        # W-20: Foto nutzt die Inhaltsbreite und klebt nicht an Professor-Karte und Fusszeile
-        css = (WEB / "assets" / "style.css").read_text(encoding="utf-8")
-        regel = css[css.index(".teamfoto.filled img{"):]
-        regel = regel[: regel.index("}")]
-        self.assertIn("max-width:1100px", regel)
-        self.assertIn("box-shadow", regel)
-        self.assertRegex(css, r"\.teamfoto\.filled\{[^}]*margin-bottom:\s*(3[2-9]|[4-9]\d)px")
+            self.assertNotIn("team.jpg", h, name)
+            self.assertNotIn("teamfoto", h, name)
+            team = h[h.index('id="team"'):]
+            team = team[: team.index("</section>")]
+            self.assertNotIn("<img src=\"assets/team", team, name)
+            self.assertNotIn("<figure", team, name)
+            self.assertIn("Stefan Leutenegger", team, name)
+            self.assertIn('class="sig"', team, name)
+        self.assertNotIn(".teamfoto", (WEB / "assets" / "style.css").read_text(encoding="utf-8"))
 
     def test_partnerwand_gross_auf_hauptseite_vor_dem_ziel(self):
         for name, h in HTML.items():
