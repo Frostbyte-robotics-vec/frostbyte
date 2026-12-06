@@ -2,7 +2,7 @@
 id: DOC-03
 phase: "5"
 titel: Fragen ans offizielle VEX-Q&A stellen und Regelstand nach Manual v2.2 prüfen
-status: todo
+status: blocked
 owner:
 branch:
 depends: []
@@ -26,8 +26,49 @@ docs/rules_vexu_skills.md, DOC-02 (offene Fragen an den Menschen), docs/rules_sc
 —
 
 ## Übergabe
-—
+**Blockiert: wartet auf den Menschen (erwachsener Team-Vertreter postet im Q&A).** Der v2.2-Abgleich ist nach DOC-04 abgetrennt (Rat des Advisors), dort auch die Q&A-Suche.
+Stand 6. Dez 2026 (DAVIDCOPCOP/Claude): Im öffentlichen Q&A beantwortet: nur Teile von Frage 1 (Q&A 3196: Match Loads auch im Autonomous Coding Skills). Neu gefunden und
+damit erledigt: SG9/SG10 gelten in Skills nicht (Q&A 3270), SG12 gilt in Skills nicht (Q&A 3242). Alles in docs/rules_vexu_skills.md, Abschnitt 8 (nach Merge von DOC-04).
+
+**Nächster Schritt (Mensch):** Die Posts unten einzeln posten (je Frage ein Post, Regel zitiert, Q&A-Leitlinien S. 16). Vorher das Zitat gegen die Webversion v2.2
+(https://manuals.vex.com/v5/override/v2.2/) prüfen, die lokale PDF-Kopie ist am Rand abgeschnitten. Fragen zu VURS/VEX-U-Feld ins VEX-U-Q&A (https://events.vex.com/VURC/2026-2027/QA),
+die übrigen ins V5RC-Q&A (https://events.vex.com/V5RC/2026-2027/QA). Antwort-Link danach in docs/rules_vexu_skills.md Abschnitt 8 eintragen, dann Status todo.
+
+Post 1 (V5RC-Q&A) – Title: "GG12 and Match Loads a Robot waits for in Autonomous Coding Skills"
+> Q&A 3196 confirms that Match Loads may be introduced through the red Alliance Loaders at any time during an Autonomous Coding Skills Match (RSC2e).
+> <GG12> says: "During the Autonomous Period, Drive Team Members are not permitted to interact with the Robots in any way" and lists "Manually triggering sensors
+> (including the Vision Sensor) in any way, even without touching them." If a Robot in an Autonomous Coding Skills Match waits at a Loader until a sensor on the
+> Robot detects a newly introduced Match Load, and then continues its routine, is introducing that Match Load a violation of GG12? Does the answer change if the
+> Robot does not wait but simply collects whatever is in the Loader when it arrives?
+
+Post 2 (VEX-U-Q&A) – Title: "VEX U Robot Skills: does the Midfield Goal start with a yellow/yellow Pin?"
+> The VEX U Field modifications say: "Only the Midfield Goal should begin the Match with a yellow/yellow Pin Placed in it." <RSC4c> says: "All Goals start the
+> Match empty with no Placed Pins." <VURS1> only modifies the Match Loads for VEX U Robot Skills Matches. In a VEX U Robot Skills Match, does the Midfield Goal
+> start empty (RSC4c) or with a yellow/yellow Pin Placed (VEX U Field modification)?
+
+Post 3 (VEX-U-Q&A) – Title: "VEX U Robot Skills: starting Quadrants for two Robots"
+> <VURS3> says: "Both Robots must start the Robot Skills Match in legal starting positions for the red Alliance. All other portions of rule SG1 apply."
+> <SG1d> says: "Not contacting any other Robots, and not sharing a Quadrant with another Robot." <RSC2a> places "the Robot" in "the Quadrant adjacent to the red
+> Alliance Station". Is it legal in a VEX U Robot Skills Match for one Robot to start in Red 1 (the Quadrant adjacent to the red Alliance Station) and the other
+> Robot to start in Red 2, each meeting all other parts of SG1 (including SG1f, contacting the Field Perimeter on the red side of the Autonomous Line)?
+
+Post 4 (V5RC-Q&A) – Title: "Does SG7 apply in Autonomous Coding Skills Matches?"
+> <SG7> says Robots may not contact the foam tiles, Scoring Objects, or Field Elements on the opposing Alliance's side of the Autonomous Line during the
+> Autonomous Period. <RSC2f> says: "Robots may move freely about the Field after the start of the Match." <RSC1> says all rules apply unless otherwise specified.
+> Q&A 3270 and Q&A 3242 state that SG9, SG10 and SG12 do not apply in Robot Skills Matches. In an Autonomous Coding Skills Match (no opponent), may a Robot
+> cross the Autonomous Line and contact tiles, Scoring Objects and Field Elements on the blue side?
+
+Post 5 (V5RC-Q&A) – Title: "SC6: which edge of the Midfield tape counts?"
+> <SC6> says: "A Robot counts as ending in the Midfield if the Robot is at least partially within the Midfield at the end of the Match (i.e., any part of the Robot
+> [...] volume of the Midfield)." The Tape Line Specifications drawing in Appendix A gives the Midfield as 34.05 in (864.8 mm) with 2.5 in wide tape.
+> Is the volume of the Midfield bounded by the inner edge, the centre or the outer edge of the tape? Does a Robot that only breaks the plane of the tape count as
+> being in the Midfield? Is the 34.05 in dimension measured to the inner edge, the centre or the outer edge of the tape?
+
+Post 6 (V5RC-Q&A, redaktionell) – Title: "Pin diameter: Appendix B 1.6 in vs. Appendix A drawing"
+> Appendix B defines a Pin as "approximately 1.6" (40mm) in diameter and 6.5" (165mm) tall". The Pin drawing in Appendix A shows 3.16 in at the widest
+> point. Which diameter does the 1.6 in refer to, and is the definition intended to describe the widest diameter of the Pin?
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (aus dem vollständigen Lesen des Game Manual v2.1) · –
+2026-12-06 · DAVIDCOPCOP (Claude) · v2.2-Teil nach DOC-04 abgetrennt, Q&A durchsucht, Post-Entwürfe in die Übergabe, Status blocked (Q&A nur durch Menschen) · –
