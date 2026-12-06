@@ -297,3 +297,15 @@ TEST_CASE("Simulation mit zwei IMUs ohne Rauschen: Schätzpose = Wahrheit, kein 
     CHECK(count(log, "IMU:SINGLE") == 0);
     CHECK(count(log, "ODO:FALLBACK") == 0);
 }
+
+TEST_CASE("sim_localization_config: imu2 folgt nur der Simulation (config/ mit zwei IMUs, Simulation mit einer)") {
+    frostbyte::LocalizationConfig two = robot_config();
+    two.imu2.enabled = true;  // wie config/ mit imu_count = 2
+    two.scale.imu2_sign = 0;  // dort noch nicht gemessen
+    const frostbyte::LocalizationConfig c = sim_localization_config(two, sim_params(), 12.0, false, 0.01);
+    CHECK_FALSE(c.imu2.enabled);
+    CHECK(frostbyte::Localization(c).ready());
+    const frostbyte::LocalizationConfig d = sim_localization_config(two, with_imu2(0, 0), 12.0, false, 0.01);
+    CHECK(d.imu2.enabled);
+    CHECK(frostbyte::Localization(d).ready());
+}

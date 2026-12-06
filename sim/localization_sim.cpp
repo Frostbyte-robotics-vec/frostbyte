@@ -84,17 +84,16 @@ LocalizationConfig sim_localization_config(const LocalizationConfig& robot, cons
                           .drive_wheel_per_motor_rev = 1.0,
                           .parallel_sign = 1,
                           .perpendicular_sign = 1,
-                          .imu_sign = 1};
+                          .imu_sign = 1,
+                          .imu2_sign = 1};
     c.odometry.geometry.parallel_y_in = finite_or(robot.odometry.geometry.parallel_y_in, p.mount.parallel_y_in);
     c.odometry.geometry.perpendicular_x_in =
         finite_or(robot.odometry.geometry.perpendicular_x_in, p.mount.perpendicular_x_in);
     c.odometry.drive.track_width_in = finite_or(robot.odometry.drive.track_width_in, track_width_in);
     c.gps.enabled = gps_enabled;
     c.gps.mount = GpsMount{};
-    if (p.imu2.enabled) {  // D-19: zweite IMU nur in der Simulation eingeschaltet; Schwelle aus config/
-        c.imu2.enabled = true;
-        c.scale.imu2_sign = 1;
-    }
+    // D-19: zweite IMU an/aus nur über die Simulation (wie GPS über fusion.aktiv); Vorzeichen neutral, Schwelle aus config/.
+    c.imu2.enabled = p.imu2.enabled;
     return c;
 }
 

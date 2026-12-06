@@ -22,7 +22,7 @@ LocalizationSimParams load_localization_params(const Json& sensoren);
 // LocalizationConfig für die Simulation: Schwellen und Fusionswerte aus config/ (wie am Roboter). Nicht endliche Felder
 // (nicht gemessen, TODO(HW)) ersetzt die Simulation durch ihre Modellwerte (Einbaulage, Spurbreite): die Software kennt die
 // Einbaulage dann genau. Endliche Werte aus config/ bleiben. Die Umrechnung Grad -> Zoll braucht die Simulation nicht (sie
-// liefert Zoll), deshalb neutral (1, Vorzeichen +1). GPS am Drehmittelpunkt (Einbaulage 0), an/aus wie fusion.aktiv.
+// liefert Zoll), deshalb neutral (1, Vorzeichen +1). GPS am Drehmittelpunkt (Einbaulage 0), an/aus wie fusion.aktiv. Zweite IMU an/aus wie lokalisierung.imu2.aktiv (D-19).
 // Wirft, wenn cycle_s nicht zum Steuertakt der Simulation passt.
 LocalizationConfig sim_localization_config(const LocalizationConfig& robot, const LocalizationSimParams& p,
                                            double track_width_in, bool gps_enabled, double cycle_s);

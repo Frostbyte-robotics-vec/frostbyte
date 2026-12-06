@@ -21,10 +21,13 @@ entscheidet die Hardware; der Code soll beides können. Mit `imu_count = 1` muss
 - **Widerspruch**: |Abstand| der IMUs (Einbau-Nullpunkt herausgerechnet) > `imu2.disagree_deg` (config/, Startwert 4°). Welche
   bleibt, entscheidet die Drehung seit dem **Anker** (letzter Takt mit |Abstand| ≤ disagree_deg/2) im Vergleich mit der
   Encoder-Drehung seit demselben Takt. Gleichstand: IMU 1 bleibt.
-- **Abweichung vom Fertig-Kriterium** („gegen die Drehung aus den Tracking-Rädern“): Mit einem Parallel- und einem Querrad gibt es
-  keine Drehung aus den Tracking-Rädern. Das Querrad misst Drehung × Hebelarm plus Seitenschlupf, beides ist nicht zu trennen.
-  Deshalb die Antriebsencoder. Seit dem Anker statt seit dem Reset, weil die Encoder-Drehung über ein Match durch Schlupf und
-  Skalierungsfehler weiter wegläuft als die Schwelle (Test „gegen den Anker, nicht seit dem Reset“: Encoder 5 % zu kurz).
+- **Abweichung vom Fertig-Kriterium** („gegen die Drehung aus den Tracking-Rädern“): Referenz sind die Antriebsencoder. Mit einem
+  Parallel- und einem Querrad käme die Drehung nur aus dem Querrad (Δquer ≈ dθ · perpendicular_x_in, bei Tankantrieb wenig
+  Seitenschlupf). Dagegen spricht: der Hebelarm ist nicht gemessen (NaN in config/) und klein (Simulation −2 in), eine kleine
+  Drehung gibt dort kaum Weg; das Parallelrad sitzt beim Stacker auf y = 0 und sieht keine Drehung. Die Antriebsencoder sind
+  immer da (die Wächter brauchen sie ohnehin), und der Anker fängt ihren Skalierungsfehler ab. Seit dem Anker statt seit dem Reset,
+  weil die Encoder-Drehung über ein Match durch Schlupf und Skalierungsfehler weiter wegläuft als die Schwelle (Test „gegen den
+  Anker, nicht seit dem Reset“: Encoder 5 % zu kurz). Rat des Advisors (Opus) beim Review: diese Begründung, nicht „nicht trennbar“.
 - **Endgültig bis reset**, wie der Rückfall der Odometrie (ADR-018). Fallen beide im selben Takt aus, gibt es kein IMU:SINGLE;
   das Heading ist ungültig und die FallbackOdometry meldet `ODO:FALLBACK:IMU`.
 - **Log: Token `IMU:SINGLE:IMU<1|2>_<INVALID|JUMP|FROZEN|DRIFT>`**, eigener Platz in Localization (`pending_imu_event()`), in
@@ -57,4 +60,8 @@ Byte-gleich: mit `lokalisierung.aktiv = true` auf main (vor D-19) und auf dem Br
 ## Folgen
 - Am Roboter: zweite IMU verbauen → `imu_count = 2`, Port in `LocalizationDevices.imu2` (D-13), `imu2_sign` bestimmen, Schwelle
   aus Logs beider IMUs (D-24). Kabel ziehen → IMU:SINGLE, kein ODO:FALLBACK.
+- Skalierungsfehler zwischen den IMUs kennt das Sim-Modell nicht (nur Drift); die 4° sind an der Drift bemessen und „kein
+  Fehlalarm“ gilt nur für das Modell. 0,1 % Unterschied ergeben nach 10 Umdrehungen schon 3,6°. Die Hardware-Prüfung (10
+  Drehungen) misst genau das; danach die Schwelle neu setzen (D-24).
+- Simulation: `imu2.enabled` folgt nur `lokalisierung.imu2.aktiv` (auch wenn config/ später zwei IMUs hat), Vorzeichen neutral.
 - Eine IMU, die zurückkommt, bleibt bis zum nächsten Lauf draußen (einfach, wie ADR-018). Wiederaufnahme wäre ein eigenes Ticket.
