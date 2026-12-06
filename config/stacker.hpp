@@ -54,6 +54,9 @@ inline constexpr frostbyte::LocalizationConfig localization{
                  .still_wheel_in = 0.01,
                  .still_drive_in = 0.1,
                  .still_cycles = 10},
+    // Software-Entscheidung (Startwert): 2 s auf gueltige Rohwerte warten, danach Start auf den Antriebsencodern.
+    // TODO(HW): gegen die IMU-Kalibrierzeit am Roboter pruefen (D-13).
+    .reset_wait_cycles = 200,
 };
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.

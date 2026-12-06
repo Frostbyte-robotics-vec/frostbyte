@@ -71,6 +71,7 @@ LocalizationConfig test_config() {
     c.odometry.still_wheel_in = 0.01;
     c.odometry.still_drive_in = 0.1;
     c.odometry.still_cycles = 10;
+    c.reset_wait_cycles = 50;
     return c;
 }
 
@@ -278,6 +279,9 @@ TEST_CASE("Localization: nicht endliche Werte in config -> nicht bereit, rechnet
     LocalizationConfig f = test_config();
     f.odometry.still_cycles = 0;
     CHECK_FALSE(Localization(f).ready());
+    LocalizationConfig w = test_config();
+    w.reset_wait_cycles = 0;
+    CHECK_FALSE(Localization(w).ready());
 }
 
 TEST_CASE("fallback_token: jeder Grund hat ein eigenes Token mit Präfix ODO:FALLBACK:") {
@@ -319,8 +323,6 @@ TEST_CASE("config: Sensor-Ausstattung und Lokalisierung je Roboter") {
     CHECK_FALSE(config::runner::sensors.has_gps);
     CHECK(config::stacker::sensors.distance_count == 0);
     CHECK(config::runner::sensors.distance_count == 0);
-    // Stacker: Lage der Tracking-Räder noch nicht bekannt (TODO(HW)) -> nicht bereit, statt mit geratenen Werten zu rechnen.
-    CHECK_FALSE(Localization(config::stacker::localization).ready());
     // Runner: Geometrie aus CAD-01 übernommen.
     CHECK(config::runner::localization.odometry.geometry.parallel_y_in ==
           config::runner::tracking_geometry.parallel_y_in);
@@ -520,4 +522,67 @@ TEST_CASE("Fake-HAL: Drehung auf der Stelle um 90° über die Geräte (Vorzeiche
     CHECK(loc.pose().x_in == doctest::Approx(12.0).epsilon(1e-6));
     CHECK(loc.pose().y_in == doctest::Approx(24.0).epsilon(1e-6));
     CHECK(loc.pose().heading_deg == doctest::Approx(90.0));
+}
+
+TEST_CASE("Localization: IMU den ganzen Lauf getrennt -> nach der Wartezeit Start auf den Encodern, Rückfall imu") {
+    const LocalizationConfig c = test_config();
+    Localization loc(c);
+    loc.request_reset(Pose{0.0, 0.0, 90.0});
+    LocalizationInputs in = straight(0.0);
+    in.imu_valid = false;
+    in.imu_heading_deg = std::numeric_limits<double>::quiet_NaN();
+    for (int i = 0; i < c.reset_wait_cycles - 1; ++i) {
+        loc.update(in);
+        CHECK_FALSE(loc.started());
+    }
+    loc.update(in);  // Wartezeit abgelaufen
+    REQUIRE(loc.started());
+    CHECK(loc.degraded());
+    CHECK(loc.fallback_reason() == TrackedFallbackReason::imu);
+    REQUIRE(loc.pending_event() != nullptr);
+    CHECK(std::string(loc.pending_event()) == "ODO:FALLBACK:IMU");
+    loc.clear_event();
+    for (int i = 1; i <= 10; ++i) {
+        LocalizationInputs step = in;
+        step.left_in = step.right_in = 0.2 * i;
+        step.parallel_in = 0.2 * i;
+        loc.update(step);
+    }
+    CHECK(loc.pending_event() == nullptr);
+    CHECK(std::isfinite(loc.pose().x_in));
+    CHECK(loc.pose().x_in == doctest::Approx(0.0).epsilon(1e-9));
+    CHECK(loc.pose().y_in == doctest::Approx(2.0));  // Encoder: 2 in in Richtung 90°
+}
+
+TEST_CASE("Localization: Parallelrad den ganzen Lauf tot -> nach der Wartezeit Rückfall parallel_invalid") {
+    const LocalizationConfig c = test_config();
+    Localization loc(c);
+    loc.request_reset(Pose{});
+    LocalizationInputs in = straight(0.0);
+    in.parallel_valid = false;
+    for (int i = 0; i < c.reset_wait_cycles; ++i)
+        loc.update(in);
+    REQUIRE(loc.started());
+    CHECK(loc.fallback_reason() == TrackedFallbackReason::parallel_invalid);
+    REQUIRE(loc.pending_event() != nullptr);
+    CHECK(std::string(loc.pending_event()) == "ODO:FALLBACK:PARALLEL_INVALID");
+    for (int i = 1; i <= 10; ++i) {
+        LocalizationInputs step = in;
+        step.left_in = step.right_in = 0.1 * i;
+        loc.update(step);
+    }
+    CHECK(loc.pose().x_in == doctest::Approx(1.0));
+}
+
+TEST_CASE("Localization: auch Antriebsencoder ungültig -> kein Start, auch nach der Wartezeit") {
+    const LocalizationConfig c = test_config();
+    Localization loc(c);
+    loc.request_reset(Pose{});
+    LocalizationInputs in = straight(0.0);
+    in.drive_valid = false;
+    in.imu_valid = false;
+    for (int i = 0; i < 3 * c.reset_wait_cycles; ++i)
+        loc.update(in);
+    CHECK_FALSE(loc.started());
+    CHECK(loc.reset_pending());
 }

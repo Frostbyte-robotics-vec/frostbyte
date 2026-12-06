@@ -27,6 +27,12 @@ nicht benutzt. D-19 (zweite IMU), D-20 (GPS) und D-21/D-22 (Distanzsensoren) bra
 
 - Reset nur mit gültigen, endlichen Rohwerten aller Quellen (`reset()` gibt sonst false zurück). Ein Bezugswert 0 bei noch
   kalibrierendem IMU oder kurz getrenntem Rad wäre im nächsten Takt ein Sprung und damit ein Rückfall für den ganzen Lauf.
+- Timeout des Reset-Wunschs (`reset_wait_cycles`, Startwert 200 Takte = 2 s, TODO(HW) gegen die IMU-Kalibrierzeit): Ist eine
+  Quelle beim Laufbeginn dauerhaft kaputt, würde ein Warten ohne Ende die Lokalisierung für den ganzen Lauf abschalten – genau
+  dafür gibt es aber den Rückfall (ADR-018), und jeder Befehl braucht ein Timeout (CLAUDE.md). Nach Ablauf genügen gültige
+  Antriebsencoder: Start mit neutralen Bezugswerten für die ungültigen Quellen, das sofort folgende update() mit denselben Flags
+  löst den Rückfall mit Token aus (`ODO:FALLBACK:IMU` bzw. `…_INVALID`). Ohne gültige Encoder wird weiter gewartet (darunter gibt
+  es keinen Rückfall). Rat des Advisors (Opus) beim Review vor dem PR.
 - Jeder Lauf beginnt neu: Laut ADR-047 ist jede Phase (Autonomie, Fahrer) ein eigener Lauf mit eigener Log-Datei. Der Steuer-Task
   ruft beim Eintritt in Autonomie oder Fahrer `request_reset(pose)`; `update()` erfüllt den Wunsch im ersten Takt mit gültigen
   Rohwerten. Pose, Rückfall und ein noch offenes Token des alten Laufs entfallen (das Token gehört nicht in die neue Datei).

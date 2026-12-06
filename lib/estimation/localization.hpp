@@ -57,6 +57,9 @@ struct SensorScale {
 struct LocalizationConfig {
     SensorScale scale;
     FallbackOdometryParams odometry;
+    // Timeout des Reset-Wunschs in Steuertakten: so lange wird auf gültige Rohwerte aller Quellen gewartet (z. B. IMU-
+    // Kalibrierung); danach genügen gültige Antriebsencoder, die übrigen Quellen gelten als ausgefallen (Rückfall).
+    int reset_wait_cycles = 0;
 };
 
 // Geräte der Lokalisierung; nullptr = noch nicht angelegt (Port offen). Antrieb: je Seite ein Motor als Encoder.
@@ -108,7 +111,8 @@ inline const char* fallback_token(TrackedFallbackReason r) {
 
 class Localization {
 public:
-    explicit Localization(const LocalizationConfig& c) : ready_(valid(c)), odo_(c.odometry) {}
+    explicit Localization(const LocalizationConfig& c)
+        : ready_(valid(c)), wait_cycles_(c.reset_wait_cycles), odo_(c.odometry) {}
 
     // Alle Werte aus config/ endlich und sinnvoll? Sonst bleiben reset() und update() ohne Wirkung.
     bool ready() const { return ready_; }
@@ -132,12 +136,14 @@ public:
     }
 
     // Beginn eines Laufs (Steuer-Task, ADR-053): die alte Pose gilt nicht mehr; update() setzt im ersten Takt mit gültigen
-    // Rohwerten zurück. Ein offenes Token des alten Laufs entfällt (es gehört nicht in die neue Log-Datei).
+    // Rohwerten zurück, nach reset_wait_cycles Takten auch nur mit gültigen Antriebsencodern (dann sofort Rückfall mit
+    // Token). Ein offenes Token des alten Laufs entfällt (es gehört nicht in die neue Log-Datei).
     void request_reset(const Pose& pose) {
         if (!ready_)
             return;
         reset_pose_ = pose;
         reset_pending_ = true;
+        reset_waited_ = 0;
         started_ = false;
         event_ = nullptr;
     }
@@ -147,7 +153,8 @@ public:
     // FallbackOdometry selbst.
     void update(const LocalizationInputs& in) {
         if (reset_pending_) {
-            reset(reset_pose_, in);
+            if (!reset(reset_pose_, in) && ++reset_waited_ >= wait_cycles_)
+                start_degraded(in);
             return;
         }
         if (!started_)
@@ -171,6 +178,28 @@ public:
     void clear_event() { event_ = nullptr; }
 
 private:
+    // Wartezeit abgelaufen: Start auf den Antriebsencodern. Ungültige Quellen bekommen einen neutralen Bezugswert; das
+    // folgende update() mit denselben Rohwerten sieht ihre Flags und schaltet die FallbackOdometry in den Rückfall.
+    void start_degraded(const LocalizationInputs& in) {
+        if (!in.drive_valid || !std::isfinite(in.left_in) || !std::isfinite(in.right_in))
+            return;  // ohne Encoder gibt es keinen Rückfall darunter: weiter warten
+        const bool par_ok = in.parallel_valid && std::isfinite(in.parallel_in);
+        const bool perp_ok = in.perpendicular_valid && std::isfinite(in.perpendicular_in);
+        const bool imu_ok = in.imu_valid && std::isfinite(in.imu_heading_deg);
+        last_left_in_ = in.left_in;
+        last_right_in_ = in.right_in;
+        odo_.reset(reset_pose_, in.left_in, in.right_in, par_ok ? in.parallel_in : 0.0,
+                   perp_ok ? in.perpendicular_in : 0.0, imu_ok ? in.imu_heading_deg : 0.0);
+        started_ = true;
+        reset_pending_ = false;
+        event_ = nullptr;
+        LocalizationInputs same = in;
+        same.parallel_valid = par_ok;
+        same.perpendicular_valid = perp_ok;
+        same.imu_valid = imu_ok;
+        update(same);
+    }
+
     static bool all_valid(const LocalizationInputs& in) {
         return in.drive_valid && in.parallel_valid && in.perpendicular_valid && in.imu_valid &&
                std::isfinite(in.left_in) && std::isfinite(in.right_in) && std::isfinite(in.parallel_in) &&
@@ -187,12 +216,15 @@ private:
                sign(s.imu_sign) && std::isfinite(o.geometry.parallel_y_in) &&
                std::isfinite(o.geometry.perpendicular_x_in) && pos(o.drive.track_width_in) && pos(o.drive.jump_deg) &&
                pos(o.drive.still_imu_deg) && pos(o.drive.still_encoder_deg) && o.drive.still_cycles > 0 &&
-               pos(o.jump_in) && pos(o.still_wheel_in) && pos(o.still_drive_in) && o.still_cycles > 0;
+               pos(o.jump_in) && pos(o.still_wheel_in) && pos(o.still_drive_in) && o.still_cycles > 0 &&
+               c.reset_wait_cycles > 0;
     }
 
     bool ready_;
+    int wait_cycles_;
     bool started_ = false;
     bool reset_pending_ = false;
+    int reset_waited_ = 0;
     Pose reset_pose_;
     FallbackOdometry odo_;
     double last_left_in_ = 0.0;
