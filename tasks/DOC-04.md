@@ -2,7 +2,7 @@
 id: DOC-04
 phase: "5"
 titel: Regelstand nach Game Manual v2.2 abgleichen (Änderungen gegen v2.1, Regel-Dokumente, RuleGuard, Scorer)
-status: in_progress
+status: review
 owner: DAVIDCOPCOP
 branch: ticket/doc-04
 depends: []
