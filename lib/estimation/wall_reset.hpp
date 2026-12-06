@@ -62,7 +62,18 @@ struct DistanceConfig {
 
 enum class WallSide { none, plus_x, minus_x, plus_y, minus_y };
 enum class WallAxis { none, x, y };
-enum class WallResult { accepted, invalid, low_confidence, out_of_range, angle, jump, corner };
+// no_sensor / no_localization: nur WallResetStep (Routen-Befehl ohne verbauten Sensor bzw. ohne laufende Lokalisierung).
+enum class WallResult {
+    accepted,
+    invalid,
+    low_confidence,
+    out_of_range,
+    angle,
+    jump,
+    corner,
+    no_sensor,
+    no_localization
+};
 
 struct WallFix {
     WallResult result = WallResult::invalid;
@@ -167,6 +178,8 @@ void wall_fix_token(const WallFix& f, char (&buf)[N]) {
         case WallResult::angle: why = "ANGLE"; break;
         case WallResult::jump: why = "JUMP"; break;
         case WallResult::corner: why = "CORNER"; break;
+        case WallResult::no_sensor: why = "NO_SENSOR"; break;
+        case WallResult::no_localization: why = "NO_LOCALIZATION"; break;
     }
     std::snprintf(buf, N, "WALL:REJECTED:%s", why);
 }

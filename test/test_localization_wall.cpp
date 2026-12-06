@@ -9,6 +9,7 @@
 #include "estimation/localization.hpp"
 #include "estimation/odometry.hpp"
 #include "estimation/wall_reset.hpp"
+#include "estimation/wall_reset_step.hpp"
 
 // D-21: Wand-Reset setzt eine Koordinate der Pose, ohne Bezugswerte, Rückfall oder GPS-Korrektur anzufassen.
 // Alle Zahlen sind Testwerte, nicht aus config/.
@@ -151,4 +152,82 @@ TEST_CASE("config: Distanzsensoren je Roboter (Einbaulage nicht gemessen, Schwel
     }
     CHECK(config::stacker::sensors.distance_count == 0);
     CHECK(config::runner::sensors.distance_count == 0);
+}
+
+namespace {
+// Rechter Sensor 6 in neben der Mitte, blickt nach rechts; synthetisches Feld ±50 in.
+DistanceConfig step_config() {
+    DistanceConfig d;
+    const double nan_v = std::numeric_limits<double>::quiet_NaN();
+    d.mount[0] = DistanceMount{nan_v, nan_v, 0.0};
+    d.mount[1] = DistanceMount{nan_v, nan_v, 180.0};
+    d.mount[2] = DistanceMount{nan_v, nan_v, 90.0};
+    d.mount[3] = DistanceMount{0.0, -6.0, -90.0};
+    d.wall = WallResetParams{.min_range_in = 1.0,
+                             .max_range_in = 60.0,
+                             .max_angle_deg = 15.0,
+                             .max_jump_in = 3.0,
+                             .corner_margin_in = 4.0,
+                             .min_confidence = 20};
+    d.samples = 5;
+    return d;
+}
+hal::DistanceReading dist(double d_in) { return hal::DistanceReading{true, d_in, 50}; }
+}  // namespace
+
+TEST_CASE("WallResetStep: Median aus 5 gültigen Messungen, Ausreißer und Aussetzer stören nicht, Pose rückt nach") {
+    Localization loc(base_config());
+    REQUIRE(loc.reset(Pose{0.0, 0.0, 0.0}, straight(0.0)));  // Wand bei y = -50, Sensor bei y = -6
+    WallResetStep step;
+    step.begin(step_config(), 50.0, DistanceSide::right, true, loc);
+    CHECK(step.state() == WallStepState::running);
+    const hal::DistanceReading seq[] = {
+        dist(45.0), hal::DistanceReading{}, dist(10.0) /* Ausreißer */, dist(45.2), dist(44.8), dist(45.0)};
+    WallStepState st = WallStepState::running;
+    for (const hal::DistanceReading& r : seq)
+        st = step.update(r, loc);
+    REQUIRE(st == WallStepState::accepted);  // Median von 45, 10, 45.2, 44.8, 45 = 45 -> y = -50 + 45 + 6 = 1
+    CHECK(loc.pose().y_in == doctest::Approx(1.0));
+    CHECK(std::string(step.token()) == "WALL:ACCEPTED:Y:+1.00");
+    CHECK(step.update(dist(30.0), loc) == WallStepState::accepted);  // entschieden ist entschieden
+    CHECK(loc.pose().y_in == doctest::Approx(1.0));
+}
+
+TEST_CASE("WallResetStep: Timeout entscheidet mit den bisherigen Messungen; keine Messung -> INVALID") {
+    Localization loc(base_config());
+    REQUIRE(loc.reset(Pose{}, straight(0.0)));
+    WallResetStep step;
+    step.begin(step_config(), 50.0, DistanceSide::right, true, loc);
+    step.update(dist(44.0), loc);
+    step.update(dist(44.4), loc);
+    CHECK(step.finish(loc) == WallStepState::accepted);
+    CHECK(loc.pose().y_in == doctest::Approx(0.2));  // Median 44,2 in: 0,2 in weiter von der Wand (y = -50)
+
+    step.begin(step_config(), 50.0, DistanceSide::right, true, loc);
+    step.update(hal::DistanceReading{}, loc);
+    CHECK(step.finish(loc) == WallStepState::rejected);
+    CHECK(std::string(step.token()) == "WALL:REJECTED:INVALID");
+}
+
+TEST_CASE("WallResetStep: verdeckter Sensor -> JUMP, Pose bleibt; kein Sensor / keine Lokalisierung sofort abgelehnt") {
+    Localization loc(base_config());
+    REQUIRE(loc.reset(Pose{}, straight(0.0)));
+    WallResetStep step;
+    step.begin(step_config(), 50.0, DistanceSide::right, true, loc);
+    for (int i = 0; i < 5; ++i)
+        step.update(dist(20.0), loc);  // Objekt 24 in vor der Wand
+    CHECK(step.state() == WallStepState::rejected);
+    CHECK(std::string(step.token()) == "WALL:REJECTED:JUMP");
+    CHECK(loc.pose().y_in == 0.0);
+
+    step.begin(step_config(), 50.0, DistanceSide::left, true, loc);  // Einbaulage links nicht gemessen
+    CHECK(step.state() == WallStepState::rejected);
+    CHECK(std::string(step.token()) == "WALL:REJECTED:NO_SENSOR");
+    step.begin(step_config(), 50.0, DistanceSide::right, false, loc);  // kein Gerät
+    CHECK(std::string(step.token()) == "WALL:REJECTED:NO_SENSOR");
+
+    Localization idle(base_config());
+    step.begin(step_config(), 50.0, DistanceSide::right, true, idle);
+    CHECK(step.state() == WallStepState::rejected);
+    CHECK(std::string(step.token()) == "WALL:REJECTED:NO_LOCALIZATION");
 }
