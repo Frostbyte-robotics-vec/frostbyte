@@ -97,11 +97,37 @@ void DriveModel::brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) 
     s.dist_in += v_next * dt_s;
 }
 
+// Drehanteil d in [−1, 1] aus den Tempi, im Stand aus den Spannungen; 0/0 = 0 (kein NaN).
+double DriveModel::turn_share(double links_V, double rechts_V) const {
+    double l = links_.v_in_s, r = rechts_.v_in_s;
+    if (l == 0.0 && r == 0.0) {
+        l = links_V;
+        r = rechts_V;
+    }
+    const double sum = std::abs(l) + std::abs(r);
+    return sum > 0.0 ? std::clamp((r - l) / sum, -1.0, 1.0) : 0.0;
+}
+
 void DriveModel::step(double dt_s, double links_V, double rechts_V, ::frostbyte::DriveBrake brake) {
-    if (brake == ::frostbyte::DriveBrake::off) {
+    if (brake == ::frostbyte::DriveBrake::off && sag_v_pro_v_ <= 0.0 && turn_friction_V_ <= 0.0) {
         const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
         step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, dt_s);
         step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, dt_s);
+    } else if (brake == ::frostbyte::DriveBrake::off) {
+        // SIM-53: beides einmal je Schritt vor beiden Seiten berechnen (Reihenfolge links/rechts egal).
+        double akku_V = p_.akku_V;
+        if (sag_v_pro_v_ > 0.0) {
+            const double ml = std::clamp(links_V, -p_.motor_max_V, p_.motor_max_V);
+            const double mr = std::clamp(rechts_V, -p_.motor_max_V, p_.motor_max_V);
+            const double moment_V =
+                std::abs(ml - p_.kV_V_per_in_s * links_.v_in_s) + std::abs(mr - p_.kV_V_per_in_s * rechts_.v_in_s);
+            akku_V = std::max(0.0, p_.akku_V - sag_v_pro_v_ * moment_V);
+        }
+        // Schrubben: Gegenspannung auf den Drehanteil, nach Begrenzung und Asymmetrie (wirkt am Boden, nicht im Motor).
+        const double scrub_V = turn_friction_V_ > 0.0 ? turn_friction_V_ * turn_share(links_V, rechts_V) : 0.0;
+        const double u_max_V = std::min(p_.motor_max_V, akku_V);
+        step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_ + scrub_V, dt_s);
+        step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_ - scrub_V, dt_s);
     } else {
         brake_side(links_, brake, dt_s);
         brake_side(rechts_, brake, dt_s);

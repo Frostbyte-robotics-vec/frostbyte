@@ -38,6 +38,8 @@ FaultParams load_fault_params(const Json& params, const std::string& robot, int 
         throw std::runtime_error("sim_params " + where + ".asymmetrie muss kleiner als 0,5 sein");
     out.encoder_aufloesung_in = non_negative(*f, "encoder_aufloesung_in", where);
     out.imu_aufloesung_deg = non_negative(*f, "imu_aufloesung_deg", where);
+    out.akku_einbruch_V_pro_V = non_negative(*f, "akku_einbruch_V_pro_V", where);
+    out.dreh_reibung_V = non_negative(*f, "dreh_reibung_V", where);
     return out;
 }
 

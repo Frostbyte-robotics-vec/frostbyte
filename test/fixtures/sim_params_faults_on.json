@@ -55,7 +55,9 @@
         "totzeit_ms": 30,
         "asymmetrie": 0.05,
         "encoder_aufloesung_in": 0.05,
-        "imu_aufloesung_deg": 0.5
+        "imu_aufloesung_deg": 0.5,
+        "akku_einbruch_V_pro_V": 0,
+        "dreh_reibung_V": 0
       }
     },
     "runner": {
@@ -95,7 +97,9 @@
         "totzeit_ms": 30,
         "asymmetrie": 0.05,
         "encoder_aufloesung_in": 0.05,
-        "imu_aufloesung_deg": 0.5
+        "imu_aufloesung_deg": 0.5,
+        "akku_einbruch_V_pro_V": 0,
+        "dreh_reibung_V": 0
       }
     }
   },

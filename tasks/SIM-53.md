@@ -27,7 +27,10 @@ ADR-052, ADR-008, SIM-50, sim/drive.*, `motoren.v5` in sim_params.json.
 —
 
 ## Übergabe
-—
+Stand: Akku-Einbruch (`DriveModel::set_battery_sag`) und Drehreibung (`set_turn_friction`, Gegenspannung auf den
+Drehanteil) mit Tests in test/test_sim_faults.cpp; Felder `akku_einbruch_V_pro_V`, `dreh_reibung_V` Pflicht bei aktiv
+(Fixtures mit 0, sim_params.json mit Schätzung 0,05 / 0,5). Byte-gleich geprüft: aus, --demo, und aktiv mit neuen Feldern 0.
+Nächster Schritt: Prüfstand --fehler nachher (vorher liegt nur lokal vor; neu: `git stash`-frei mit main bauen), ADR-008-Nachtrag.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->

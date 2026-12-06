@@ -70,26 +70,46 @@ TEST_CASE("Fehlerquellen: fehlender Block oder aktiv=false heißt alles aus") {
 
 TEST_CASE("Fehlerquellen: aktiv=true liest alle Werte, Fehler werden gemeldet") {
     const FaultParams f = load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 30,
-        "asymmetrie": 0.02, "encoder_aufloesung_in": 0.01, "imu_aufloesung_deg": 0.1, "quelle": "test"})"),
+        "asymmetrie": 0.02, "encoder_aufloesung_in": 0.01, "imu_aufloesung_deg": 0.1, "akku_einbruch_V_pro_V": 0.04,
+        "dreh_reibung_V": 0.5, "quelle": "test"})"),
                                             "stacker", 1);
     CHECK(f.totzeit_ms == 30);
+    CHECK(f.akku_einbruch_V_pro_V == doctest::Approx(0.04));
+    CHECK(f.dreh_reibung_V == doctest::Approx(0.5));
     CHECK(f.asymmetrie == doctest::Approx(0.02));
     CHECK(f.encoder_aufloesung_in == doctest::Approx(0.01));
     CHECK(f.imu_aufloesung_deg == doctest::Approx(0.1));
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": -1,
-        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0})"),
+        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
+        "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
                                       "stacker", 1),
                     std::runtime_error);
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 15,
-        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0})"),
+        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
+        "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
                                       "stacker", 10),
                     std::runtime_error);  // kein Vielfaches von schritt_ms
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
-        "asymmetrie": 0.6, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0})"),
+        "asymmetrie": 0.6, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
+        "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
                                       "stacker", 1),
                     std::runtime_error);  // Asymmetrie >= 0,5 ergibt keinen sinnvollen Antrieb
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true})"), "stacker", 1),
                     std::runtime_error);  // aktiv braucht alle Werte
+    // SIM-53: die neuen Felder sind bei aktiv Pflicht und nicht negativ
+    CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
+        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "dreh_reibung_V": 0})"),
+                                      "stacker", 1),
+                    std::runtime_error);  // akku_einbruch_V_pro_V fehlt
+    CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
+        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "akku_einbruch_V_pro_V": 0})"),
+                                      "stacker", 1),
+                    std::runtime_error);  // dreh_reibung_V fehlt
+    CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
+        "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "akku_einbruch_V_pro_V": -0.1,
+        "dreh_reibung_V": 0})"),
+                                      "stacker", 1),
+                    std::runtime_error);
 }
 
 TEST_CASE("Auflösung Encoder: auf die Summe gerundet, kleine Schritte gehen nicht verloren") {
@@ -178,4 +198,113 @@ TEST_CASE("Totzeit: bei Matchende 0:00 wirkt trotzdem 0 V (kein Nachlaufen aus d
     const RunResult res = run_match(cfg, 1, s, r);
     CHECK(res.rule_violations == 0);
     CHECK(res.effective_volts_at_end == 0.0);
+}
+
+// ---- SIM-53: Akku-Einbruch (ein Akku für beide Seiten) und Drehreibung ----
+
+TEST_CASE("Akku-Einbruch: erster Schritt aus dem Stand, beide Seiten 12 V, von Hand nachgerechnet") {
+    // akku 12,0 V, motor_max 12 V: ohne Einbruch wirken 12 V. Mit 0,05 V je V Momentanspannung (Summe beider Seiten):
+    // Momentanspannung je Seite = |12 − kV·0| = 12 → Einbruch 0,05·24 = 1,2 V → wirksam 10,8 V.
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.0, 386.1};  // mu groß: kein Schlupf
+    DriveModel plain(p, Pose{0, 0, 0});
+    DriveModel sag(p, Pose{0, 0, 0});
+    sag.set_battery_sag(0.05);
+    plain.step(0.001, 12.0, 12.0);
+    sag.step(0.001, 12.0, 12.0);
+    CHECK(plain.links_in_s() == doctest::Approx((12.0 - 1.0) / 0.04 * 0.001));
+    CHECK(sag.links_in_s() == doctest::Approx((10.8 - 1.0) / 0.04 * 0.001));
+    CHECK(sag.rechts_in_s() == doctest::Approx(sag.links_in_s()));
+}
+
+TEST_CASE("Akku-Einbruch: ein gemeinsamer Akku – beide Seiten voll beschleunigen je Seite schwächer als eine") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.0, 386.1};
+    DriveModel both(p, Pose{0, 0, 0});
+    DriveModel one(p, Pose{0, 0, 0});
+    both.set_battery_sag(0.05);
+    one.set_battery_sag(0.05);
+    both.step(0.001, 12.0, 12.0);
+    one.step(0.001, 12.0, 0.0);
+    CHECK(one.links_in_s() > both.links_in_s() + 1e-6);
+    CHECK(one.links_in_s() == doctest::Approx((12.0 - 0.05 * 12.0 - 1.0) / 0.04 * 0.001));
+}
+
+TEST_CASE("Akku-Einbruch: nie über den Nennwert (Bremsen/Gegenlenken), 0 = wie bisher") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.6, 11.0, 386.1};  // Akku 11 V unter motor_max: Grenze ist der Akku
+    DriveModel a(p, Pose{0, 0, 0});
+    DriveModel b(p, Pose{0, 0, 0});
+    b.set_battery_sag(0.05);
+    for (int i = 0; i < 500; ++i) {  // auf Tempo bringen, dann voll gegen die Fahrtrichtung
+        a.step(0.001, 12.0, 12.0);
+        b.step(0.001, 12.0, 12.0);
+    }
+    CHECK(b.links_in_s() < a.links_in_s());  // mit Einbruch langsamer
+    // Gegenspannung: Strom sehr hoch, die Grenze darf trotzdem nur sinken, nie über 11 V steigen
+    DriveModel c(p, Pose{0, 0, 0});
+    c.set_battery_sag(0.05);
+    for (int i = 0; i < 500; ++i)
+        c.step(0.001, 12.0, 12.0);
+    const double v0 = c.links_in_s();
+    c.step(0.001, -12.0, -12.0);
+    const double decel_with = (v0 - c.links_in_s()) / 0.001;
+    const double decel_max = (11.0 + 1.0 + 0.2 * v0) / 0.04;  // Kennlinie mit vollen 11 V
+    CHECK(decel_with <= decel_max + 1e-6);
+    // 0 = byte-gleich wie ohne Setter
+    DriveModel d(p, Pose{0, 0, 0});
+    DriveModel e(p, Pose{0, 0, 0});
+    e.set_battery_sag(0.0);
+    for (int i = 0; i < 300; ++i) {
+        d.step(0.001, 9.0, -4.0);
+        e.step(0.001, 9.0, -4.0);
+    }
+    CHECK(d.pose().x_in == e.pose().x_in);
+    CHECK(d.pose().h_deg == e.pose().h_deg);
+}
+
+TEST_CASE("Drehreibung: Punktdrehung erreicht nur (V − kS − f)/kV, geradeaus unverändert") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.6, 386.1};
+    DriveModel turn(p, Pose{0, 0, 0});
+    turn.set_turn_friction(0.5);
+    for (int i = 0; i < 5000; ++i)
+        turn.step(0.001, -6.0, 6.0);
+    CHECK(turn.rechts_in_s() == doctest::Approx((6.0 - 1.0 - 0.5) / 0.2).epsilon(1e-3));
+    CHECK(turn.links_in_s() == doctest::Approx(-(6.0 - 1.0 - 0.5) / 0.2).epsilon(1e-3));
+
+    DriveModel straight(p, Pose{0, 0, 0});
+    DriveModel plain(p, Pose{0, 0, 0});
+    straight.set_turn_friction(0.5);
+    for (int i = 0; i < 2000; ++i) {
+        straight.step(0.001, 6.0, 6.0);
+        plain.step(0.001, 6.0, 6.0);
+    }
+    CHECK(straight.pose().x_in == plain.pose().x_in);
+    CHECK(straight.pose().y_in == plain.pose().y_in);
+    CHECK(straight.links_in_s() == plain.links_in_s());
+}
+
+TEST_CASE("Drehreibung: im Stand hält sie wie Haftreibung; Bogen liegt zwischen gerade und Punktdrehung") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.6, 386.1};
+    DriveModel still(p, Pose{0, 0, 0});
+    still.set_turn_friction(0.5);
+    for (int i = 0; i < 100; ++i)
+        still.step(0.001, -1.3, 1.3);  // kS < 1,3 < kS + f
+    CHECK(still.links_in_s() == 0.0);
+    CHECK(still.rechts_in_s() == 0.0);
+    CHECK(std::isfinite(still.pose().h_deg));
+    // Bogen: links 3 V, rechts 6 V. Drehrate mit Drehreibung kleiner als ohne, aber größer als null; die
+    // Vorwärtsgeschwindigkeit (Mittel der Seiten) bleibt, Schrubben bremst nur die Drehung.
+    DriveModel arc(p, Pose{0, 0, 0});
+    DriveModel arc0(p, Pose{0, 0, 0});
+    arc.set_turn_friction(0.5);
+    for (int i = 0; i < 3000; ++i) {
+        arc.step(0.001, 3.0, 6.0);
+        arc0.step(0.001, 3.0, 6.0);
+    }
+    CHECK(arc.heading_rate_deg_s() > 0.0);
+    CHECK(arc.heading_rate_deg_s() < arc0.heading_rate_deg_s());
+    CHECK(arc.links_in_s() + arc.rechts_in_s() == doctest::Approx(arc0.links_in_s() + arc0.rechts_in_s()));
+    // 0/0: alles steht, keine Spannung → kein NaN
+    DriveModel zero(p, Pose{0, 0, 0});
+    zero.set_turn_friction(0.5);
+    zero.step(0.001, 0.0, 0.0);
+    CHECK(std::isfinite(zero.pose().x_in));
 }
