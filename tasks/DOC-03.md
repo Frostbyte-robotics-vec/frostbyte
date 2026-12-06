@@ -58,11 +58,10 @@ Post 4 (V5RC-Q&A) – Title: "Does SG7 apply in Autonomous Coding Skills Matches
 > Q&A 3270 and Q&A 3242 state that SG9, SG10 and SG12 do not apply in Robot Skills Matches. In an Autonomous Coding Skills Match (no opponent), may a Robot
 > cross the Autonomous Line and contact tiles, Scoring Objects and Field Elements on the blue side?
 
-Post 5 (V5RC-Q&A) – Title: "SC6: which edge of the Midfield tape counts?"
-> <SC6> says: "A Robot counts as ending in the Midfield if the Robot is at least partially within the Midfield at the end of the Match (i.e., any part of the Robot
-> [...] volume of the Midfield)." The Tape Line Specifications drawing in Appendix A gives the Midfield as 34.05 in (864.8 mm) with 2.5 in wide tape.
-> Is the volume of the Midfield bounded by the inner edge, the centre or the outer edge of the tape? Does a Robot that only breaks the plane of the tape count as
-> being in the Midfield? Is the 34.05 in dimension measured to the inner edge, the centre or the outer edge of the tape?
+Post 5 (V5RC-Q&A) – Title: "Appendix A Tape Line Specifications: which tape edge does the 34.05 in Midfield dimension refer to?"
+> Appendix B defines the Midfield as "bounded by the inner edges of the white tape line square". The Tape Line Specifications drawing in Appendix A dimensions
+> the diagonal tape segment of the Midfield at 34.05 in (864.8 mm), with 2.5 in wide tape. Is the 34.05 in measured along the inner edge, the centre line or the
+> outer edge of the tape? (We need the size of the volume bounded by the inner edges to check <SC6> for Robots ending in the Midfield.)
 
 Post 6 (V5RC-Q&A, redaktionell) – Title: "Pin diameter: Appendix B 1.6 in vs. Appendix A drawing"
 > Appendix B defines a Pin as "approximately 1.6" (40mm) in diameter and 6.5" (165mm) tall". The Pin drawing in Appendix A shows 3.16 in at the widest
