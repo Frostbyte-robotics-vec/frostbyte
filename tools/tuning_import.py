@@ -39,8 +39,10 @@ CYCLE_S = 0.010  # Steuertakt 10 ms (CLAUDE.md); das Rauschen der Tracking-Räde
 STILL_MIN_S = 20.0
 STILL_MAX_POSE_IN = 0.5  # größte Spanne von x bzw. y im Stillstand-Fenster
 MOVE_MIN_IN = 0.05  # Kalibrierfahrt: ab dieser Abweichung von Start- bzw. Endpose zählt eine Zeile als bewegt
-DISTANCE_NOTE = ("Distanz-Sigma: nicht bestimmbar, Log v1 hat keine Spalte für Distanzsensoren und sim_params.json kein "
-                 "Distanzmodell; kommt mit D-21")
+DISTANCE_COLUMNS = (("vorn", "d_front_in"), ("hinten", "d_back_in"), ("links", "d_left_in"), ("rechts", "d_right_in"))
+DISTANCE_MIN_SAMPLES = 100  # gültige Messwerte je Sensor im Fenster (bei 50 Hz Log etwa 2 s)
+DISTANCE_NOTE = ("Distanz-Sigma: nicht bestimmt, im Fenster stehen keine ausreichenden d_*_in-Werte (Log v1, kein Sensor "
+                 "verbaut oder zu wenige gültige Messungen; Log v2, D-27)")
 PID_FIELDS = (("kp", "kp"), ("ki", "ki"), ("kd", "kd"), ("iz", "i_zone"))
 PID_BLOCKS = (("lat", "lateral_pid"), ("ang", "angular_pid"))
 _NUMBER = re.compile(r"\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
@@ -153,7 +155,7 @@ def _refuse_fallback(rows, what):
 
 
 def estimate_still(rows, t0, t1):
-    """Stillstand-Fenster -> {"imu": {...}, "gps": {...} (falls GPS im Log)}."""
+    """Stillstand-Fenster -> {"imu": {...}, "gps": {...} (falls GPS im Log), "distanz": {...} (falls Distanzwerte im Log)}."""
     _refuse_fallback(rows, "Stillstand")
     win = [r for r in rows if r.get("t_s") is not None and t0 <= r.get("t_s") <= t1]
     if len(win) < 2 or win[-1]["t_s"] - win[0]["t_s"] < STILL_MIN_S:
@@ -178,6 +180,38 @@ def estimate_still(rows, t0, t1):
             "sigma_deg": statistics.stdev([wrap_deg(r.get("gh_deg") - mean_h) for r in gps]),
             "aussetzer_anteil": 1.0 - len(gps) / len(win),
         }
+    dist = estimate_distance(win)
+    if dist:
+        out["distanz"] = dist
+    return out
+
+
+def estimate_distance(win):
+    """Zeilen eines Stillstand-Fensters (Roboter steht vor einer Wand) -> {"sigma_in", "aussetzer_anteil"} oder None.
+    sim_params.json hat nur ein sigma_in für alle Sensoren: es wird der quadratische Mittelwert der Streuungen der
+    Sensoren mit genug gültigen Werten (Standardabweichung je Sensor). Ein Sensor ohne gültige Zelle gilt als nicht verbaut
+    und zählt nicht zum Aussetzeranteil. Je Sensor steht die Streuung zusätzlich in der Ausgabe (print_distance)."""
+    sigmas, total, valid_total = [], 0, 0
+    for _, col in DISTANCE_COLUMNS:
+        vals = [r.get(col) for r in win if r.get(col) is not None]
+        if not vals:
+            continue
+        total += len(win)
+        valid_total += len(vals)
+        if len(vals) >= DISTANCE_MIN_SAMPLES:
+            sigmas.append(statistics.stdev(vals))
+    if not sigmas:
+        return None
+    return {"sigma_in": math.sqrt(statistics.fmean(s * s for s in sigmas)), "aussetzer_anteil": 1.0 - valid_total / total}
+
+
+def distance_sigmas(win):
+    """{Seitenname: Standardabweichung in} für die Ausgabe je Sensor (nur Sensoren mit genug gültigen Werten)."""
+    out = {}
+    for name, col in DISTANCE_COLUMNS:
+        vals = [r.get(col) for r in win if r.get(col) is not None]
+        if len(vals) >= DISTANCE_MIN_SAMPLES:
+            out[name] = statistics.stdev(vals)
     return out
 
 
@@ -360,7 +394,11 @@ def cmd_modell(a):
     for group in sorted(est):
         for key, v in sorted(est[group].items()):
             print("%-9s %-24s %s" % (group, key, _fmt(v)))
-    print(DISTANCE_NOTE)
+    if "distanz" in est:
+        win = [r for r in _read_robot_log(a.still, a.robot) if a.von <= (r.get("t_s") or 0.0) <= a.bis]
+        print("Distanz je Sensor (Streuung in): " + ", ".join("%s %s" % (n, _fmt(s)) for n, s in distance_sigmas(win).items()))
+    else:
+        print(DISTANCE_NOTE)
     with open(a.params, encoding="utf-8", newline="") as f:
         old = f.read()
     new = patch_params(old, a.robot, est, a.datum, a.ticket)

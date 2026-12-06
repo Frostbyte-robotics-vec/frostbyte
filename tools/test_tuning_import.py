@@ -35,7 +35,8 @@ PARAMS_SNIPPET = """{
       "sensoren": {
         "tracking": { "skalierung_fehler": 0.005, "sigma_in_pro_takt": 0.01 },
         "imu": { "drift_deg_pro_min": 1.0, "sigma_deg": 0.05 },
-        "gps": { "sigma_in": 0.5, "sigma_deg": 1.0, "aussetzer_anteil": 0.02, "guete_verlust_pro_in_s": 0.02, "quelle": "schaetzung" }
+        "gps": { "sigma_in": 0.5, "sigma_deg": 1.0, "aussetzer_anteil": 0.02, "guete_verlust_pro_in_s": 0.02, "quelle": "schaetzung" },
+        "distanz": { "aktiv": false, "reichweite_in": 78.0, "sigma_in": 0.3, "aussetzer_anteil": 0.02, "quelle": "schaetzung" }
       }
     },
     "runner": {
@@ -50,7 +51,7 @@ PARAMS_SNIPPET = """{
 
 def log_text(robot, rows):
     """rows: Liste von Dicts {spalte: wert}; fehlende Spalten leer."""
-    out = ["# frostbyte-log v1 robot=%s source=robot seed=- build=test\n" % robot, ",".join(log_plot.COLUMNS) + "\n"]
+    out = ["# frostbyte-log v2 robot=%s source=robot seed=- build=test\n" % robot, ",".join(log_plot.COLUMNS) + "\n"]
     for r in rows:
         cells = []
         for c in log_plot.COLUMNS:
@@ -161,6 +162,55 @@ def still_rows(rng, seconds=60.0, dt=0.02, drift_deg_min=1.5, imu_sigma=0.05, gp
                       "gh_deg": ti.wrap_deg(179.0 + rng.gauss(0.0, gps_sigma_deg)), "g_err_in": 0.5})
         rows.append(r)
     return rows
+
+
+def with_distance(rows, rng, sigma, true_in=(30.0, None, 41.0, None), dropout=0.0, valid_only=None):
+    """Distanzspalten (v2) in Stillstand-Zeilen: true_in = Wandabstand vorn, hinten, links, rechts; None = nicht verbaut."""
+    for r in rows:
+        for col, d in zip(("d_front_in", "d_back_in", "d_left_in", "d_right_in"), true_in):
+            if d is not None and rng.random() >= dropout:
+                r[col] = d + rng.gauss(0.0, sigma)
+    return rows
+
+
+class DistanceEstimateTest(unittest.TestCase):
+    def test_sigma_aus_stillstand_je_sensor_und_quadratischer_mittelwert(self):
+        rng = random.Random(21)
+        rows = with_distance(still_rows(rng, with_gps=False), rng, 0.25, true_in=(30.0, None, 41.0, 12.0), dropout=0.04)
+        est = ti.estimate_still(rows, 0.0, 60.0)["distanz"]
+        # 3 Sensoren mit je ~2900 Werten: Standardfehler der Streuung ~0,2 %
+        self.assertAlmostEqual(est["sigma_in"], 0.25, delta=0.01)
+        self.assertAlmostEqual(est["aussetzer_anteil"], 0.04, delta=0.01)  # nur verbaute Sensoren zählen
+        per = ti.distance_sigmas(rows)
+        self.assertEqual(sorted(per), ["links", "rechts", "vorn"])
+        for v in per.values():
+            self.assertAlmostEqual(v, 0.25, delta=0.02)
+
+    def test_unterschiedliche_sensoren_ergeben_rms(self):
+        rng = random.Random(22)
+        rows = still_rows(rng, with_gps=False)
+        for r in rows:
+            r["d_front_in"] = 30.0 + rng.gauss(0.0, 0.1)
+            r["d_right_in"] = 12.0 + rng.gauss(0.0, 0.5)
+        est = ti.estimate_still(rows, 0.0, 60.0)["distanz"]
+        self.assertAlmostEqual(est["sigma_in"], math.sqrt((0.1 ** 2 + 0.5 ** 2) / 2), delta=0.01)
+
+    def test_v1_log_oder_zu_wenige_werte_ergeben_keinen_distanzwert(self):
+        rng = random.Random(23)
+        self.assertNotIn("distanz", ti.estimate_still(still_rows(rng, with_gps=False), 0.0, 60.0))
+        rows = still_rows(rng, with_gps=False)
+        for r in rows[:ti.DISTANCE_MIN_SAMPLES - 1]:
+            r["d_front_in"] = 30.0
+        self.assertNotIn("distanz", ti.estimate_still(rows, 0.0, 60.0))
+        self.assertIn("D-27", ti.DISTANCE_NOTE)
+
+    def test_fahrender_roboter_wird_vor_der_distanz_abgelehnt(self):
+        rng = random.Random(24)
+        rows = with_distance(still_rows(rng, with_gps=False), rng, 0.25)
+        for i, r in enumerate(rows):
+            r["x_in"] = 10.0 + i * 0.01
+        with self.assertRaises(ti.DataError):
+            ti.estimate_still(rows, 0.0, 60.0)
 
 
 class StillEstimateTest(unittest.TestCase):
@@ -331,8 +381,34 @@ class ModelCliTest(Tmp):
         self.assertEqual(ti.main(["modell", "--robot", "stacker", "--params", params, "--ticket", "D-24",
                                   "--still", still, "--von", "0", "--bis", "60"]), 1)
 
-    def test_distanz_meldet_fehlende_spalte(self):
-        self.assertIn("D-21", ti.DISTANCE_NOTE)
+    def test_distanz_ende_zu_ende_nur_mit_apply_und_quelle(self):
+        rng = random.Random(25)
+        params = self.write("sim_params.json", PARAMS_SNIPPET)
+        still = self.write("still.csv", log_text("stacker", with_distance(still_rows(rng, with_gps=False), rng, 0.4)))
+        args = ["modell", "--robot", "stacker", "--params", params, "--ticket", "D-27", "--datum", "2027-01-10",
+                "--still", still, "--von", "0", "--bis", "60"]
+        self.assertEqual(ti.main(args), 0)
+        with open(params, encoding="utf-8") as f:
+            self.assertEqual(f.read(), PARAMS_SNIPPET)  # ohne --apply nichts geschrieben
+        self.assertEqual(ti.main(args + ["--apply"]), 0)
+        with open(params, encoding="utf-8") as f:
+            d = json.load(f)["roboter"]["stacker"]["sensoren"]["distanz"]
+        self.assertAlmostEqual(d["sigma_in"], 0.4, delta=0.02)
+        self.assertEqual(d["aktiv"], False)  # nur Messwerte werden ersetzt
+        self.assertIn("gemessen 2027-01-10, D-27", d["quelle"])
+
+    def test_v1_log_wird_gelesen_und_meldet_keine_distanz(self):
+        params = self.write("sim_params.json", PARAMS_SNIPPET)
+        text = log_text("stacker", still_rows(random.Random(26), with_gps=False))
+        lines = text.split("\n")
+        lines[0] = lines[0].replace("v2", "v1")
+        lines[1] = ",".join(log_plot.COLUMNS_V1)
+        v1 = "\n".join(lines[:2] + [ln.rsplit(",", 4)[0] for ln in lines[2:-1]]) + "\n"
+        still = self.write("v1.csv", v1)
+        self.assertEqual(ti.main(["modell", "--robot", "stacker", "--params", params, "--ticket", "D-27", "--still", still,
+                                  "--von", "0", "--bis", "60", "--apply"]), 0)
+        with open(params, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["roboter"]["stacker"]["sensoren"]["distanz"]["sigma_in"], 0.3)
 
 
 if __name__ == "__main__":
