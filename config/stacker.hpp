@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include "control/motion_controller.hpp"
+#include "estimation/localization.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
 #include "subsystems/claw.hpp"
@@ -25,6 +27,34 @@ inline constexpr double footprint_in = 24.0;  // SG2
 // TODO(HW): Ports, Drehrichtungen, Uebersetzungen, Radgroessen folgen mit dem Antriebs-Ticket
 // TODO(HW): Rueckfall auf Antriebsencoder (FallbackOdometry, ADR-015/-018): track_width_in und Erkennungsschwellen,
 //   sobald die Odometrie verdrahtet wird (Ticket D-13).
+
+// Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
+// sensors: heute nur 2 Tracking-Raeder + 1 IMU umgesetzt; zweite IMU D-19, GPS D-20, Distanzsensoren D-21.
+inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
+static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-20/D-21)");
+// NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
+// TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
+//   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
+//   Roboter aus Logs nachstellen (D-24).
+inline constexpr frostbyte::LocalizationConfig localization{
+    .scale = {.tracking_wheel_diameter_in = std::numeric_limits<double>::quiet_NaN(),
+              .drive_wheel_diameter_in = std::numeric_limits<double>::quiet_NaN(),
+              .drive_wheel_per_motor_rev = std::numeric_limits<double>::quiet_NaN(),
+              .parallel_sign = 0,
+              .perpendicular_sign = 0,
+              .imu_sign = 0},
+    .odometry = {.geometry = {.parallel_y_in = std::numeric_limits<double>::quiet_NaN(),
+                              .perpendicular_x_in = std::numeric_limits<double>::quiet_NaN()},
+                 .drive = {.track_width_in = std::numeric_limits<double>::quiet_NaN(),
+                           .jump_deg = 10.0,
+                           .still_imu_deg = 0.05,
+                           .still_encoder_deg = 0.2,
+                           .still_cycles = 20},
+                 .jump_in = 1.0,
+                 .still_wheel_in = 0.01,
+                 .still_drive_in = 0.1,
+                 .still_cycles = 10},
+};
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
 inline constexpr frostbyte::Binding bindings[] = {

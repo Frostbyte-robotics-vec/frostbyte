@@ -5,6 +5,7 @@
 #include "control/tuning_store.hpp"
 #include "core/control_loop.hpp"
 #include "core/logger.hpp"                      // Log v1: Schlange Steuer-Task -> Logger-Task -> SD (F-05, ADR-047)
+#include "estimation/localization.hpp"          // Pose je Takt (D-18)
 #include "hal/pros/pros_controller_output.hpp"  // Vibration und Anzeige am Controller (C-04)
 #include "hal/pros/pros_devices.hpp"  // prueft nur, dass die PROS-Wrapper kompilieren; instanziert wird erst mit den Ports (TODO(HW))
 #include "hal/pros/pros_log_sink.hpp"  // Log-Datei auf der SD-Karte (F-05)
@@ -81,6 +82,12 @@ frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 // Restzeit/Besitz/Lift-Zustand hinein. Disabled -> Halt bleibt Sache dieses Aufrufs (siehe TODO im Steuer-Task).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 
+// Lokalisierung (D-18, ADR-053): Pose einmal je Takt aus FallbackOdometry. Die Geraete legt D-13 an, sobald Ports (F-09)
+// und Getriebe/Bremsmodus feststehen (TODO(HW)); bis dahin sind alle Zeiger leer und es wird nicht gerechnet. Ebenso, solange
+// config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
+frostbyte::Localization g_localization(config::localization);
+frostbyte::LocalizationDevices g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU
+
 // Release-Stand (L-03): Defines kommen aus dem Makefile; fehlen sie (z. B. IDE-Build), steht "?" bzw. "-" da.
 #ifndef FB_VERSION
 #define FB_VERSION "?"
@@ -116,14 +123,26 @@ void control_task(void*) {
         const std::uint32_t begin_us = micros_u32();
         loop.begin(begin_us);
         const frostbyte::Phase phase = g_phase.get();
-        if (phase != last_phase) {
+        const bool phase_entered = phase != last_phase;  // nur in diesem Takt wahr (phase_changed wartet auf das Log)
+        if (phase_entered) {
             phase_start_ms = pros::millis();
             phase_changed = true;
             // Maxima je Phase: Ausreisser beim Start (initialize, LCD) sollen den Fahrbetrieb nicht ueberdecken.
             loop.reset_stats();
             last_phase = phase;
         }
-        // TODO: Sensoren lesen, Odometrie, Logik, Regler, Motoren schreiben (je nach phase).
+        // Odometrie (D-18): neu setzen zu Beginn der Autonomie bzw. beim ersten Lauf, sonst fortschreiben.
+        if (g_localization.ready() && g_loc_devices.complete()) {
+            const frostbyte::LocalizationInputs in =
+                frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale);
+            const bool run_start = phase == frostbyte::Phase::Autonomous ||
+                                   (phase == frostbyte::Phase::Driver && !g_localization.started());
+            if (phase_entered && run_start)
+                g_localization.reset(frostbyte::Pose{}, in);  // TODO(A-12): Startpose aus der gewaehlten Route
+            else
+                g_localization.update(in);
+        }
+        // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
             // Nur kopieren (ADR-047): kein Schreiben, kein Blockieren. cpu_ms ist die Rechenzeit des Vortakts.
@@ -134,8 +153,19 @@ void control_task(void*) {
             if (phase_changed)
                 frostbyte::LogRecord::set_text(
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
-            if (g_log.record(rec))
+            if (g_localization.started()) {
+                rec.x_in = g_localization.pose().x_in;
+                rec.y_in = g_localization.pose().y_in;
+                rec.h_deg = g_localization.pose().heading_deg;
+            }
+            // Rueckfall-Token bleibt offen, bis eine Zeile es wirklich aufgezeichnet hat (ADR-053).
+            const char* odo_event = g_localization.pending_event();
+            frostbyte::LogRecord::append_event(rec.event, odo_event);
+            if (g_log.record(rec)) {
                 phase_changed = false;
+                if (odo_event)
+                    g_localization.clear_event();
+            }
         }
         ++cycle_index;
         loop.end(pros::millis(), micros_u32());

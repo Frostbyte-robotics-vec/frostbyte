@@ -56,6 +56,24 @@ struct LogRecord {
                 dst[i] = s[i];
         dst[i] = '\0';
     }
+
+    // Hängt ein Ereignis-Token an (mit ";" getrennt, docs/log_format.md); bei Überlänge abgeschnitten; nullptr = nichts.
+    template <std::size_t N>
+    static void append_event(char (&dst)[N], const char* token) {
+        if (!token || !token[0])
+            return;
+        std::size_t i = 0;
+        while (i < N && dst[i])
+            ++i;
+        if (i > 0 && i + 1 < N)
+            dst[i++] = ';';
+        for (std::size_t k = 0; i + 1 < N && token[k]; ++k)
+            dst[i++] = token[k];
+        if (i < N)
+            dst[i] = '\0';
+        else
+            dst[N - 1] = '\0';
+    }
 };
 
 template <std::size_t N>
