@@ -39,3 +39,4 @@ Stand 6. Dez 2026 (DAVIDCOPCOP/Claude): Inhalt fertig, Ergebnis in docs/rules_ve
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-12-06 · DAVIDCOPCOP (Claude) · Ticket angelegt (v2.2-Teil aus DOC-03 abgetrennt, Rat des Advisors) · –
+2026-12-06 · DAVIDCOPCOP (Claude) · v2.2 gegen v2.1 über die Vergleichsseiten abgeglichen (keine Änderung an Wertung/RuleGuard), Q&A durchsucht, Dokumente und notes.md ergänzt · 3d70c74, fd4bc96
