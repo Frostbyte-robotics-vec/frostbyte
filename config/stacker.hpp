@@ -187,7 +187,8 @@ inline constexpr frostbyte::RoutePlayerConfig route_player{.goto_s = 8.0,
                                                            .cycle_s = 12.0,
                                                            .toggle_s = 4.0,
                                                            .wait_for_s = 10.0,
-                                                           .other_s = 1.0};
+                                                           .other_s = 1.0,
+                                                           .wall_reset_s = 1.0};
 
 // Claw (M-03, ADR-038; ob dieser Roboter einen Greifer hat, ist offen): Startwerte (Software-Entscheidung), am Roboter pruefen.
 // TODO(HW): empty_travel_deg (Weg offen -> ganz zu ohne Objekt) und plateau_a je Modus (aus Logs von 50 Griffen) sind absichtlich

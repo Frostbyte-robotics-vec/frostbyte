@@ -16,6 +16,7 @@ Namen (Goals, Loader, Toggles, Posen) müssen in field/field.json existieren, so
 | `signal <name>` | Ereignis an den anderen Roboter senden |
 | `wait_for <robot>.<name> [timeout=]` | auf Ereignis warten |
 | `wait <s>` | warten |
+| `wall_reset <front\|back\|left\|right> [timeout=]` | Wand-Reset mit dem Distanzsensor dieser Seite (D-21, ADR-056): Messwerte sammeln (Median), Koordinate quer zur gesehenen Wand neu; Heading bleibt. Abgelehnt (schräg, Ecke, verdeckt, …) → Schritt gescheitert, Pose unverändert. Ergebnis als Token `WALL:…` im Log |
 | `parallel { … }` | Anweisungen gleichzeitig; fertig, wenn alle fertig sind |
 | `repeat <n> { … }` | Block n-mal |
 | `at <t>s <anweisung>` | Zeitwächter: ab Matchzeit t wird die laufende Anweisung abgebrochen und diese ausgeführt |

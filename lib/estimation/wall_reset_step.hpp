@@ -37,6 +37,12 @@ public:
             decide_rejected(WallResult::no_localization);
     }
 
+    // Sofort abgelehnt, ohne zu messen (z. B. keine Lokalisierung angelegt).
+    void reject(WallResult why) {
+        state_ = WallStepState::running;
+        decide_rejected(why);
+    }
+
     // Einmal je Steuertakt mit dem Messwert dieses Takts.
     WallStepState update(const hal::DistanceReading& r, Localization& loc) {
         if (state_ != WallStepState::running)
