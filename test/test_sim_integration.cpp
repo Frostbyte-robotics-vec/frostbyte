@@ -53,7 +53,7 @@ TEST_CASE("Integration: Profil none liefert perfekte Sensoren (Odometrie, GPS = 
     std::ostringstream s, r;
     run_match(cfg, 3, s, r);
     const auto c = cells(last_line(s.str()));
-    REQUIRE(c.size() == 27);
+    REQUIRE(c.size() == 31);
     CHECK(std::stod(c[col_x]) == doctest::Approx(-60.0));
     CHECK(std::stod(c[col_y]) == doctest::Approx(12.5));
     CHECK(std::stod(c[col_h]) == doctest::Approx(90.0));
@@ -66,7 +66,7 @@ TEST_CASE("Integration: Roboter ohne Startpose bekommt keine Sensorwerte") {
     std::ostringstream s, r;
     run_match(cfg, 3, s, r);
     const auto c = cells(last_line(r.str()));
-    REQUIRE(c.size() == 27);
+    REQUIRE(c.size() == 31);
     CHECK(c[col_x].empty());
     CHECK(c[col_gx].empty());
     CHECK(c[col_tx].empty());

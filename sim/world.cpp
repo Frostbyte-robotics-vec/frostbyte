@@ -52,6 +52,11 @@ std::optional<Pose> start_pose(const Json& field, const std::string& id) {
     throw std::runtime_error("field.json: Pose " + id + " fehlt");
 }
 
+// Distanzmessungen eines Logtakts (D-27); NaN = leer (kein Sensor oder ungültig).
+struct DistanceCols {
+    double d_in[4] = {logfmt::none, logfmt::none, logfmt::none, logfmt::none};  // vorn, hinten, links, rechts
+};
+
 struct GameCols {
     int score;
     int has_cup;
@@ -77,7 +82,8 @@ public:
     // game: Punktestand des Teams aus dem Scorer und Besitz dieses Roboters; leer, solange die Simulation keinen
     // Spielzustand führt.
     void row(int t_ms, const std::optional<Pose>& truth, const std::optional<Pose>& est, const GpsSample* gps,
-             const std::string& event, const std::string& route_step, const std::optional<GameCols>& game) {
+             const std::string& event, const std::string& route_step, const std::optional<GameCols>& game,
+             const DistanceCols& dist) {
         logfmt::Row r;
         r.t_s = t_ms / 1000.0;
         r.robot = robot_.name.c_str();
@@ -104,6 +110,10 @@ public:
             r.lift_deg = game->lift_deg;
             r.lift_set_deg = game->lift_set_deg;
         }
+        r.d_front_in = dist.d_in[0];
+        r.d_back_in = dist.d_in[1];
+        r.d_left_in = dist.d_in[2];
+        r.d_right_in = dist.d_in[3];
         if (!route_step.empty())
             r.route_step = route_step.c_str();
         if (!event.empty())
@@ -156,7 +166,10 @@ struct RobotRun {
     std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
     WallResetHook wall;                  // D-21: Routen-Befehl wall_reset (Localization, Distanzsensoren)
     std::optional<DistanceModel> dist;   // D-21: nur mit sensoren.distanz.aktiv
-    std::string route_step;              // Stand beim letzten Steuertakt
+    // D-27: eigenes Modell nur für die Logspalten d_*_in, mit eigenem Zufallsstrom. Würde das Log aus `dist` lesen, ändert
+    // jede Zeile dessen Strom, und wall_reset (und damit alle v1-Spalten) bekäme andere Messwerte.
+    std::optional<DistanceModel> log_dist;
+    std::string route_step;  // Stand beim letzten Steuertakt
     bool wall_contact = false;
     bool robot_contact = false;
     bool height_over = false;  // SG3 gerade überschritten (SIM-32)
@@ -244,6 +257,18 @@ void add_route_goals(const Json& params, const Json& field, GameSetup& g) {
     }
     if (g.goals.empty())
         throw std::runtime_error("field.json: Routen mit cycle/intake brauchen Goals");
+}
+
+// Hindernisse für den Strahl eines Distanzsensors: stehende Feldobjekte und der andere Roboter (wahre Lage).
+void distance_scene(const ObjectField& objects, const RobotRun& other, std::vector<Circle>& circles,
+                    std::vector<Box>& boxes) {
+    for (const FieldObject& o : objects.objects())
+        if (o.standing && !o.taken)
+            circles.push_back(Circle{o.x_in, o.y_in, o.r_in});
+    if (other.drive) {
+        const Pose op = other.drive->pose();
+        boxes.push_back(Box{op.x_in, op.y_in, other.setup.length_in, other.setup.width_in, op.h_deg});
+    }
 }
 
 }  // namespace
@@ -427,19 +452,17 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                 r.wall.present = [self](DistanceSide side) { return self->dist->present(side); };
                 r.wall.read = [self, other, half_in, &objects](DistanceSide side) {
                     std::vector<Circle> circles;
-                    for (const FieldObject& o : objects.objects())
-                        if (o.standing && !o.taken)
-                            circles.push_back(Circle{o.x_in, o.y_in, o.r_in});
                     std::vector<Box> boxes;
-                    if (other->drive) {
-                        const Pose op = other->drive->pose();
-                        boxes.push_back(Box{op.x_in, op.y_in, other->setup.length_in, other->setup.width_in, op.h_deg});
-                    }
+                    distance_scene(objects, *other, circles, boxes);
                     return self->dist->measure(side, self->drive->pose(), half_in, circles, boxes);
                 };
             }
             r.route->set_wall_hook(&r.wall);
         }
+    // D-27: Log-Messungen der Distanzsensoren, eigener Zufallsstrom (Salt), damit wall_reset unverändert bleibt.
+    for (RobotRun& r : runs)
+        if (r.drive && r.setup.sensors.distance.enabled)
+            r.log_dist.emplace(r.setup.sensors.distance, r.setup.sensors.noise_scale, r.sensor_seed ^ 0x27D0A11CE5ull);
     const double dt_s = cfg.schritt_ms / 1000.0;
     const auto truth_of = [](const RobotRun& r) {
         return r.drive ? std::optional<Pose>(r.drive->pose()) : std::nullopt;
@@ -598,10 +621,26 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     r.add_event(gps_token);
                     r.gps_events.clear();
                 }
+                DistanceCols dist_cols;
+                if (r.log_dist) {
+                    std::vector<Circle> circles;
+                    std::vector<Box> boxes;
+                    distance_scene(objects, runs[1 - i], circles, boxes);
+                    for (int side = 0; side < kDistanceSides; ++side) {
+                        const auto side_id = static_cast<DistanceSide>(side);
+                        if (!r.log_dist->present(side_id))
+                            continue;
+                        const hal::DistanceReading m =
+                            r.log_dist->measure(side_id, r.drive->pose(), cfg.field_in / 2.0, circles, boxes);
+                        if (m.valid)
+                            dist_cols.d_in[side] = m.distance_in;
+                    }
+                }
                 logs[i]->row(t_ms, truth_of(r), r.est, r.drive ? &r.gps_sample : nullptr, r.events, r.route_step,
                              game ? std::optional<GameCols>(GameCols{game->score(mid), game->cups(i), game->pins(i),
                                                                      game->lift_deg(i), game->lift_set_deg(i)})
-                                  : std::nullopt);
+                                  : std::nullopt,
+                             dist_cols);
                 r.events.clear();
             }
             ++result.log_rows;

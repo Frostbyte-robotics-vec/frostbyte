@@ -70,7 +70,7 @@ TEST_CASE("Welt: mit Startpose laeuft das Fahrmodell, ohne Regler (0 V) bleibt d
     CHECK(r.str().find(",-60.000,") == std::string::npos);  // Runner ohne Startpose: Zellen leer
 }
 
-TEST_CASE("Welt: Kopfzeile und erste Zeile nach Log v1") {
+TEST_CASE("Welt: Kopfzeile und erste Zeile nach Log v2") {
     // Profil none: Schätzpose und GPS sind exakt die Wahrheit (Sensoren: SIM-03/SIM-09).
     SimConfig cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
                                 fixtures + "/empty.route", fixtures + "/empty.route", "none");
@@ -82,15 +82,15 @@ TEST_CASE("Welt: Kopfzeile und erste Zeile nach Log v1") {
     std::getline(in, head);
     std::getline(in, cols);
     std::getline(in, first);
-    CHECK(head == "# frostbyte-log v1 robot=stacker source=sim seed=42 build=abc123");
+    CHECK(head == "# frostbyte-log v2 robot=stacker source=sim seed=42 build=abc123");
     CHECK(cols.rfind("t_s,robot,", 0) == 0);
     CHECK(first ==
-          "0.000,stacker,-60.000,12.500,90.000,-60.000,12.500,90.000,0.000,-60.000,12.500,90.000,,,,,,,,,,,,,,,");
+          "0.000,stacker,-60.000,12.500,90.000,-60.000,12.500,90.000,0.000,-60.000,12.500,90.000,,,,,,,,,,,,,,,,,,,");
     std::istringstream rin(r.str());
     std::getline(rin, head);
     std::getline(rin, cols);
     std::getline(rin, first);
-    CHECK(first == "0.000,runner,,,,,,,,,,,,,,,,,,,,,,,,,");
+    CHECK(first == "0.000,runner,,,,,,,,,,,,,,,,,,,,,,,,,,,,,");
 }
 
 TEST_CASE("Welt: gleicher Seed -> byte-gleiche CSV, anderer Seed -> andere Kopfzeile") {
