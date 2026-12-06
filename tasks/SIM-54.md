@@ -4,7 +4,7 @@ phase: "5"
 titel: Midfield-Größe: Kantenlänge 34,05 in statt 48 in (Zeichnung S. 108), Simulation und Parkposen prüfen
 status: in_progress
 owner: Claude
-branch: claude/intelligent-tesla-j13pyc
+branch: ticket/sim-54
 depends: []
 hw: nein
 ---
@@ -30,7 +30,12 @@ docs/rules_vexu_skills.md (Abschnitt 6.2), SIM-33, A-13, A-09, field/field.json,
 Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit der Zeichnung vergleichen.
 
 ## Übergabe
-Stand: Software fertig, Branch claude/intelligent-tesla-j13pyc. Kein PR. **Offen (Mensch):** Messung am echten Feld, siehe unten. Die Entscheidung Bandmitte/Innenkante ist als Annahme umgesetzt, nicht bestätigt.
+**PR #143 (Entwurf, tivonlim89), Branch ticket/sim-54: nicht neu anfangen.** KI-Review 2026-12-06: Empfehlung ändern.
+- Offen (Mensch): Lesart der 34,05 in (31,55 / 30,8 / 34,05) durch Messung am Feld oder VEX-Q&A (DOC-03).
+- Punkte: Ticket auf main übernehmen und `branch` korrigieren (auf dem Branch steht claude/intelligent-tesla-j13pyc);
+  test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen;
+  Kommentar in sim/game.hpp:33-34 ohne festen Wert. Details im PR-Kommentar.
+Stand: Software fertig, Branch ticket/sim-54, **PR #143 (Entwurf, nicht mergen, bis die Lesart der 34,05 in entschieden ist)**. **Offen (Mensch):** Messung am echten Feld, siehe unten. Die Entscheidung Bandmitte/Innenkante ist als Annahme umgesetzt, nicht bestätigt.
 - field/field.json midfield: `seite_in` 31,55 (vorher 48) = Kante der **Wertungsfläche** (Innenkante des Bands, SC6); neu `kante_bandmitte_in` 34,05 (Zeichnung S. 108), `band_in` 2,5, `quelle` mit der Annahme.
   Annahme: die 34,05 in gelten zwischen den Bandmitten (die Zeichnung bezieht sich auf die Bandmitte), Innenkante = 34,05 − 2,5. Andere Lesarten: 30,8 (Kachel-Kreuzungen 33,3 − 2,5) oder 34,05 (schon Innenkante).
   `seite_in` blieb als Schlüssel und Wert der Wertungsfläche, damit sim/game.cpp, der Viewer (zeichnet den Umriss) und die Tests ohne Umbenennung weiterlaufen; livesim.js liest den Block nicht (Parität unberührt).
@@ -46,3 +51,4 @@ Am echten Roboter: Raute am Feld nachmessen (Maßband: Kante zwischen den Bandmi
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (Befund aus dem vollständigen Lesen des Game Manual v2.1) · –
 2026-12-01 · Claude (KI) · Midfield-Kante 31,55 statt 48 (Annahme Bandmitte), Tests zuerst, Skills vorher/nachher, Eindringtiefe gemessen, Doku · –
+2026-12-06 · arjanssen (Claude) · KI-Review PR #143: Empfehlung ändern, Punkte in der Übergabe · –

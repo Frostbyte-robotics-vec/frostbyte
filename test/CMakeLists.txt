@@ -76,3 +76,9 @@ add_test(NAME unit COMMAND frostbyte_tests)
 add_test(NAME sim_cli_determinism
          COMMAND ${CMAKE_COMMAND} -DSIM=$<TARGET_FILE:frostbyte_sim> -DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/fixtures
                  -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_determinism -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_determinism.cmake)
+add_test(NAME sim_cli_gains
+         COMMAND ${CMAKE_COMMAND} -DSIM=$<TARGET_FILE:frostbyte_sim> -DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/fixtures
+                 -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_gains -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_gains.cmake)
+add_test(NAME sim_cli_faults
+         COMMAND ${CMAKE_COMMAND} -DSIM=$<TARGET_FILE:frostbyte_sim> -DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/fixtures
+                 -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_faults -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_faults.cmake)

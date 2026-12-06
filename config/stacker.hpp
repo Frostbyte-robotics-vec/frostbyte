@@ -63,6 +63,19 @@ inline constexpr frostbyte::MotionConfig motion{
     .blocked_min_effort_v = 2.0,
     .blocked_min_motion_in = 0.5,
     .blocked_min_motion_deg = 2.0,
+    // D-15 Profilmodus (ADR-017 Nachtrag D-15). Standard pid, bis Pruefstand und D-10 am Roboter den Vorteil zeigen.
+    .mode = frostbyte::MotionMode::pid,
+    // TODO(HW): kS/kV/kA je Rad am Testchassis messen (SIM-08/D-10). Bis dahin die Schaetzungen aus sim_params.json.
+    .ff_ks_v = 0.6,
+    .ff_kv_v_per_in_s = 0.205,
+    .ff_ka_v_per_in_s2 = 0.05,
+    // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
+    // test_motion_controller.cpp). Stacker 14 in Spur: 0,6 + 0,205*35 + 0,05*40 = 9,8 V; Drehung 0,6 + 0,205*24,4 + 0,05*48,9 = 8,0 V.
+    // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
+    .profile_v_max_in_s = 35.0,
+    .profile_a_max_in_s2 = 40.0,
+    .profile_turn_v_max_deg_s = 200.0,
+    .profile_turn_a_max_deg_s2 = 400.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{
@@ -71,6 +84,9 @@ inline constexpr frostbyte::PidGains angular_pid{
     .kp = 0.15, .ki = 0.5, .kd = 0.01, .i_zone = 10.0, .i_max_v = 2.0, .out_max_v = 12.0};
 // false: eigener Pid (wie in der Simulation). true: lemlib::PID ueber src/lemlib_regulator.hpp, nur zum Vergleich in D-07.
 inline constexpr bool motion_uses_lemlib_pid = false;
+// D-16: Bremsmodus des Antriebs nach „done“/Timeout/Blocked. off = nur 0 V wie bisher (kein brake()); coast/brake/hold =
+// Motor::stop() mit diesem Modus. TODO(HW): Auslaufweg je Modus messen (Hardware-Prüfung D-16), dann wählen.
+inline constexpr frostbyte::DriveBrake drive_brake = frostbyte::DriveBrake::off;
 // Tuning-Modus (D-06, ADR-020): PID-Werte per Controller aendern und auf der SD-Karte speichern. Nur am Testchassis
 // einschalten (Tasten A/B/X und das Steuerkreuz gehoeren dann dem Tuning, nicht dem Fahrer); im Match immer false.
 // Gilt nur mit dem eigenen Pid (motion_uses_lemlib_pid = false). Uebernahme ins Repo: Werte hier eintragen (D-07).

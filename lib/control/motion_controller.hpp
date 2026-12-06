@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 
+#include "control/drive_brake.hpp"
+#include "control/motion_profile.hpp"
 #include "control/pid.hpp"
 #include "core/state_machine.hpp"
 #include "core/units.hpp"
@@ -16,6 +18,10 @@
 // Jeder Befehl endet in genau einem Endzustand: done (Ziel erreicht und gehalten), timeout (Zeit um) oder
 // blocked (Spannung liegt an, aber der Roboter bewegt sich ein ganzes Fenster lang nicht). In allen Endzuständen 0 V.
 namespace frostbyte {
+
+// D-15: pid = PID auf den ganzen Fehler (wie vor D-15). profile = move_to/turn_to folgen einem Trapezprofil mit
+// Vorsteuerung kS/kV/kA; der PID regelt nur den Abstand zur Profil-Referenz. follow bleibt in beiden Modi gleich.
+enum class MotionMode { pid, profile };
 
 struct MotionConfig {
     double max_volts = 12.0;
@@ -34,6 +40,15 @@ struct MotionConfig {
     double blocked_min_effort_v = 2.0;    // blocked nur, wenn die Spannung im ganzen Fenster mindestens so hoch war
     double blocked_min_motion_in = 0.5;   // und der Roboter weniger als das gefahren ist
     double blocked_min_motion_deg = 2.0;  // und sich weniger als das gedreht hat
+    // D-15 (ADR-017 Nachtrag): Profilmodus. Felder am Ende, damit bestehende Initialisierungen gültig bleiben.
+    MotionMode mode = MotionMode::pid;
+    double ff_ks_v = 0.0;             // Vorsteuerung je Rad: Haftreibung
+    double ff_kv_v_per_in_s = 0.0;    // Volt je Zoll/s Radgeschwindigkeit
+    double ff_ka_v_per_in_s2 = 0.0;   // Volt je Zoll/s² Radbeschleunigung
+    double profile_v_max_in_s = 0.0;  // move_to: Grenzen des Profils
+    double profile_a_max_in_s2 = 0.0;
+    double profile_turn_v_max_deg_s = 0.0;   // turn_to: Grenzen des Profils (Drehung des Roboters)
+    double profile_turn_a_max_deg_s2 = 0.0;  // ungültige Grenzen (<= 0, NaN): der Befehl fährt wie im Modus pid
 };
 
 struct PathPoint {
@@ -116,6 +131,9 @@ enum class MotionState { idle, running, done, timeout, blocked };
 struct MotionOutput {
     double left_v = 0.0;
     double right_v = 0.0;
+    // D-16: Bremswunsch, nur in done/timeout/blocked (bis zum nächsten Befehl). Nicht vor dem ersten Befehl und nicht bei
+    // Pose-Ausfall mitten in der Fahrt. Die aufrufende Schicht bremst damit nur, wenn config::drive_brake != off.
+    bool brake = false;
 };
 
 class MotionController {
@@ -139,6 +157,8 @@ public:
         has_last_ = false;
         settling_ = false;
         window_open_ = false;
+        profile_planned_ = false;
+        profile_active_ = false;
         sm_.enter(MotionState::running, now_s, cmd.timeout_s, MotionState::timeout);
         return true;
     }
@@ -148,8 +168,11 @@ public:
     // Einmal je Steuertakt. Ungültige Pose (NaN/inf): 0 V in diesem Takt, Zeit und Timeout laufen weiter.
     MotionOutput update(double now_s, const Pose& pose) {
         sm_.update(now_s);
-        if (sm_.state() != MotionState::running)
-            return MotionOutput{};
+        if (sm_.state() != MotionState::running) {
+            MotionOutput end;
+            end.brake = sm_.state() != MotionState::idle;  // done, timeout, blocked
+            return end;
+        }
         if (!std::isfinite(pose.x_in) || !std::isfinite(pose.y_in) || !std::isfinite(pose.heading_deg)) {
             // Nach dem Ausfall neu beginnen: Blocked-Fenster und Beruhigung nicht über die Lücke vergleichen,
             // und kein riesiges dt für die Regler (I-Sprung).
@@ -160,6 +183,7 @@ public:
         }
         const double dt_s = has_last_ ? now_s - last_s_ : 0.0;
         last_s_ = now_s;
+        now_s_ = now_s;
         has_last_ = true;
 
         MotionOutput out;
@@ -173,6 +197,10 @@ public:
             case MotionKind::follow: in_tol = follow(pose, dt_s, out); break;
         }
 
+        // D-15: im Profilmodus erst beruhigen, wenn die Referenz am Ziel steht; sonst endet die Fahrt mit Restgeschwindigkeit
+        // und der Roboter rollt nach done weiter (Prüfstand: Fehler in Ruhe größer als bei done).
+        if (in_tol && profile_active_ && now_s - profile_start_s_ < profile_.duration_s())
+            in_tol = false;
         if (in_tol) {
             if (!settling_) {
                 settling_ = true;
@@ -180,7 +208,7 @@ public:
             }
             if (now_s - settle_since_s_ >= cfg_.settle_s) {
                 sm_.enter(MotionState::done, now_s);
-                return MotionOutput{};
+                return ended();
             }
         } else {
             settling_ = false;
@@ -188,12 +216,18 @@ public:
 
         if (stuck(pose, now_s, std::max(std::fabs(out.left_v), std::fabs(out.right_v)))) {
             sm_.enter(MotionState::blocked, now_s);
-            return MotionOutput{};
+            return ended();
         }
         return out;
     }
 
 private:
+    static MotionOutput ended() {
+        MotionOutput o;
+        o.brake = true;
+        return o;
+    }
+
     static bool valid(const MotionCommand& c) {
         if (!std::isfinite(c.timeout_s) || c.timeout_s <= 0.0)
             return false;
@@ -216,9 +250,38 @@ private:
         out.right_v = lin + a;
     }
 
+    // D-15: Profil beim ersten gültigen Pose-Takt planen (request() kennt die Pose nicht); Startwert 0 (aus dem Stand).
+    void plan_profile(double dist, double v_max, double a_max) {
+        if (profile_planned_)
+            return;
+        profile_planned_ = true;
+        profile_active_ = cfg_.mode == MotionMode::profile && profile_.plan(dist, v_max, a_max);
+        profile_start_s_ = now_s_;
+    }
+
+    ProfileSample profile_now() const {
+        return profile_active_ ? profile_.sample(now_s_ - profile_start_s_) : ProfileSample{};
+    }
+
+    // Zoll Radweg je Grad Drehung des Roboters (Punktdrehung).
+    double wheel_in_per_deg() const { return deg_to_rad(1.0) * cfg_.track_width_in / 2.0; }
+
+    Feedforward feedforward() const { return Feedforward{cfg_.ff_ks_v, cfg_.ff_kv_v_per_in_s, cfg_.ff_ka_v_per_in_s2}; }
+
     bool turn(const Pose& p, double dt_s, MotionOutput& out) {
         const double err = wrap_deg(cmd_.heading_deg - p.heading_deg);
-        mix(0.0, ang_.update(err, dt_s), cfg_.max_volts, out);
+        plan_profile(err, cfg_.profile_turn_v_max_deg_s, cfg_.profile_turn_a_max_deg_s2);
+        double a = 0.0;
+        if (profile_active_) {
+            // Referenz-Restfehler = Startfehler − Profilweg; PID nur auf die Abweichung davon, Vorsteuerung je Rad.
+            const ProfileSample s = profile_now();
+            const double ref_err = profile_.distance() - s.pos;
+            const double k = wheel_in_per_deg();
+            a = ang_.update(err - ref_err, dt_s) + feedforward().volts(s.vel * k, s.acc * k);
+        } else {
+            a = ang_.update(err, dt_s);
+        }
+        mix(0.0, a, cfg_.max_volts, out);
         return std::fabs(err) <= cfg_.turn_tol_deg;
     }
 
@@ -229,7 +292,23 @@ private:
         const double facing_deg = reverse ? p.heading_deg + 180.0 : p.heading_deg;
         const double he = wrap_deg(rad_to_deg(std::atan2(dy, dx)) - facing_deg);
         // Abstand längs der Blickrichtung: nach dem Überfahren negativ, also fährt der Roboter zurück.
-        double lin = lat_.update(d * std::cos(deg_to_rad(he)), dt_s);
+        const double along = d * std::cos(deg_to_rad(he));
+        double lin = 0.0;
+        if (cmd_.kind == MotionKind::move_to)
+            plan_profile(d, cfg_.profile_v_max_in_s, cfg_.profile_a_max_in_s2);
+        if (cmd_.kind == MotionKind::move_to && profile_active_) {
+            // D-15: Referenz-Restweg = Startabstand − Profilweg. Die Vorsteuerung zählt nur, soweit der Roboter zum
+            // Ziel zeigt (cos des Lenkfehlers, nicht negativ): quer oder abgewandt schiebt sie nicht in die falsche Richtung.
+            // Die Planabweichung wird wie `along` auf die Blickrichtung projiziert: (d − Referenz-Restweg)·cos. Sonst
+            // ergäbe schon ein schräger Start einen negativen Fehler d₀·(cos − 1), und der Roboter führe beim Eindrehen
+            // rückwärts. Bei he = 0 und nach Profilende (Referenz 0) identisch zum Modus pid.
+            const ProfileSample s = profile_now();
+            const double ref_rem = profile_.distance() - s.pos;
+            const double cos_he = std::cos(deg_to_rad(he));
+            lin = lat_.update((d - ref_rem) * cos_he, dt_s) + std::max(0.0, cos_he) * feedforward().volts(s.vel, s.acc);
+        } else {
+            lin = lat_.update(along, dt_s);
+        }
         // Kurz vor dem Ziel ist der P-Anteil kleiner als die Haftreibung: ohne Mindestspannung bliebe der Roboter
         // knapp außerhalb der Toleranz stehen (SIM-48).
         const bool aligned = std::fabs(he) <= cfg_.near_turn_deg || std::fabs(he) >= 180.0 - cfg_.near_turn_deg;
@@ -338,6 +417,11 @@ private:
     MotionCommand cmd_;
     int seg_ = 0;
     bool approached_ = false;  // move_to: Ziel schon einmal näher als near_in
+    TrapezProfile profile_;    // D-15
+    bool profile_planned_ = false;
+    bool profile_active_ = false;
+    double profile_start_s_ = 0.0;
+    double now_s_ = 0.0;
     double last_s_ = 0.0;
     bool has_last_ = false;
     bool settling_ = false;

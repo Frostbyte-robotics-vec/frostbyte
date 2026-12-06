@@ -1,5 +1,6 @@
 #include "sim/world.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <memory>
@@ -133,9 +134,17 @@ struct RobotRun {
     double last_dist_in = 0.0;
     double last_measured_in = 0.0;
     std::pair<double, double> held_cmd{0.0, 0.0};  // letzte Ausgabe von closed_loop
-    std::string events;                            // seit dem letzten Log-Takt, mit ';' getrennt
-    std::unique_ptr<RouteRunner> route;            // nur mit Route (A-04) und Startpose
-    std::string route_step;                        // Stand beim letzten Steuertakt
+    bool held_brake = false;  // D-16: Bremswunsch der Route beim letzten Steuertakt (closed_loop bremst nie)
+    struct Delayed {
+        double links_V = 0.0;
+        double rechts_V = 0.0;
+        bool brake = false;
+    };
+    std::vector<Delayed> delay;  // SIM-50: Befehle der letzten totzeit_ms (Ring), leer = keine
+    std::size_t delay_pos = 0;
+    std::string events;                  // seit dem letzten Log-Takt, mit ';' getrennt
+    std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
+    std::string route_step;              // Stand beim letzten Steuertakt
     bool wall_contact = false;
     bool robot_contact = false;
     bool height_over = false;  // SG3 gerade überschritten (SIM-32)
@@ -273,6 +282,7 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
         }
         r.drive = load_drive_params(params, name);
         r.sensors = load_sensor_params(params, name, cfg.noise_profile);
+        r.faults = load_fault_params(params, name, cfg.schritt_ms);
         const Json& umriss = params.at("roboter").at(name).at("umriss_in");
         r.length_in = umriss.at("laenge").as_number();
         r.width_in = umriss.at("breite").as_number();
@@ -334,8 +344,18 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         if (!s.start)
             continue;
         r.drive.emplace(s.drive, *s.start);
-        r.odo.emplace(s.sensors.odometry, s.sensors.noise_scale, r.sensor_seed);
-        r.imu.emplace(s.sensors.imu, s.sensors.noise_scale, r.sensor_seed);
+        // Fehlerquellen (SIM-50): alle 0 = aus, dann ändert sich nichts (kein Zufall gezogen, keine Warteschlange).
+        const double asym = draw_asymmetry(s.faults.asymmetrie, r.sensor_seed);
+        if (asym != 0.0)
+            r.drive->set_side_gain(1.0 + asym, 1.0 - asym);
+        if (s.faults.totzeit_ms > 0)
+            r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), RobotRun::Delayed{});
+        OdometryParams odo_p = s.sensors.odometry;
+        odo_p.resolution_in = s.faults.encoder_aufloesung_in;
+        ImuParams imu_p = s.sensors.imu;
+        imu_p.resolution_deg = s.faults.imu_aufloesung_deg;
+        r.odo.emplace(odo_p, s.sensors.noise_scale, r.sensor_seed);
+        r.imu.emplace(imu_p, s.sensors.noise_scale, r.sensor_seed);
         r.gps.emplace(s.sensors.gps, s.sensors.noise_scale, r.sensor_seed);
         r.est = *s.start;  // der Roboter kennt seine Startpose
         r.odo_pose = *s.start;
@@ -397,11 +417,13 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     r.held_cmd = r.setup.closed_loop(t_ms, *r.est);
                 } else if (r.route) {
                     r.held_cmd = r.route->step(t_ms, *r.est, r.drive->pose());
+                    r.held_brake = r.route->brake_requested();
                     r.route_step = r.route->step_text();
                 }
             }
         }
         double volts[2][2] = {{0.0, 0.0}, {0.0, 0.0}};  // ohne Regler und Handsteuerung 0 V (Haftreibung hält)
+        bool brake[2] = {false, false};                 // D-16: Bremswunsch (nur Route, nur wenn drive_brake != off)
         for (int i = 0; i < 2; ++i) {
             RobotRun& r = runs[i];
             if (!r.drive || (!r.setup.closed_loop && !r.route && !r.setup.open_loop))
@@ -409,12 +431,32 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             const auto cmd = (r.setup.closed_loop || r.route) ? r.held_cmd : r.setup.open_loop(t_ms);
             volts[i][0] = cmd.first;
             volts[i][1] = cmd.second;
+            brake[i] =
+                r.route && !r.setup.closed_loop && r.held_brake && r.setup.control.drive_brake != DriveBrake::off;
             if (t_ms >= match_ms) {  // Matchende 0:00: alle Motoren Halt, sonst Regelverstoß
                 if (!motors_stopped({cmd.first, cmd.second})) {
                     r.add_event("RULE:MOTORS_END");
                     ++result.rule_violations;
                 }
                 volts[i][0] = volts[i][1] = 0.0;
+            }
+        }
+        // Totzeit (SIM-50): wirksam ist die Spannung von vor totzeit_ms. Bei 0:00 trotzdem 0 V (Spielregel).
+        for (int i = 0; i < 2; ++i) {
+            RobotRun& r = runs[i];
+            if (!r.delay.empty()) {
+                const RobotRun::Delayed now{volts[i][0], volts[i][1], brake[i]};
+                volts[i][0] = r.delay[r.delay_pos].links_V;
+                volts[i][1] = r.delay[r.delay_pos].rechts_V;
+                brake[i] = r.delay[r.delay_pos].brake;
+                r.delay[r.delay_pos] = now;
+                r.delay_pos = (r.delay_pos + 1) % r.delay.size();
+            }
+            if (t_ms >= match_ms) {
+                volts[i][0] = volts[i][1] = 0.0;
+                brake[i] = false;  // 0:00 wie vor D-16: 0 V (RuleGuard bremst am Roboter ohnehin alles)
+                result.effective_volts_at_end =
+                    std::max({result.effective_volts_at_end, std::abs(volts[i][0]), std::abs(volts[i][1])});
             }
         }
 
@@ -467,7 +509,8 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
 
         for (int i = 0; i < 2; ++i)
             if (runs[i].drive)
-                runs[i].drive->step(dt_s, volts[i][0], volts[i][1]);
+                runs[i].drive->step(dt_s, volts[i][0], volts[i][1],
+                                    brake[i] ? runs[i].setup.control.drive_brake : DriveBrake::off);
 
         // Kollisionen: Roboter untereinander (je zur Hälfte auseinander), dann Feldrand.
         if (runs[0].drive && runs[1].drive) {

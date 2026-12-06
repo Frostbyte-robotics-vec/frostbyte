@@ -144,10 +144,12 @@ TEST_CASE("Midfield: Quadrat ist um 45 Grad gedreht, Berühren eines Teils genü
     CHECK(robots_in_midfield(m, {box(0, 0)}) == 0);
 }
 
-// SIM-54: mit den echten Maßen aus field/field.json liegt die Spitze der Raute bei etwa 22,3 in von der Mitte (Kante 31,55 in), nicht bei 33,9 in.
-TEST_CASE("Midfield aus field/field.json: Spitze der Raute bei etwa 22 in") {
-    const MidfieldSpec m = load_midfield(load_json_file(std::string(FB_ROOT_DIR) + "/field/field.json"));
-    REQUIRE(m.present);
+// SIM-54: Fixture-Wert, nicht der Wert aus field/field.json (der beruht auf einer Annahme und kann sich nach der Entscheidung ändern; die
+// Übereinstimmung von field.json mit der Bemaßung prüft test_field_json.cpp). Bei Kante 31,55 in liegt die Spitze der Raute 22,3 in von der Mitte.
+TEST_CASE("Midfield: Spitze der Raute liegt bei Kante 31,55 in etwa 22 in von der Mitte") {
+    MidfieldSpec m;
+    m.present = true;
+    m.side_in = 31.55;
     const auto runner = [](double x, double y) { return Box{x, y, 15.0, 15.0, 0.0}; };
     CHECK(robots_in_midfield(m, {runner(0, -29)}) == 1);  // Vorderkante bei y = -21,5 liegt hinter der Spitze (22,3)
     CHECK(robots_in_midfield(m, {runner(0, -30)}) ==

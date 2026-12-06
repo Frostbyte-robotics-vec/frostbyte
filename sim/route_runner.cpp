@@ -221,9 +221,13 @@ std::pair<double, double> RouteRunner::step(int t_ms, const Pose& est, const Pos
         begun_ = true;
     }
     player_.update(t_s, t_s);  // Matchzeit = Simulationszeit
-    if (!exec_.motion_active())
+    if (!exec_.motion_active()) {
+        const MotionState m = motion_.state();
+        brake_ = m == MotionState::done || m == MotionState::timeout || m == MotionState::blocked;
         return {0.0, 0.0};
+    }
     const MotionOutput o = motion_.update(t_s, ::frostbyte::Pose{est.x_in, est.y_in, est.h_deg});
+    brake_ = o.brake;
     return {o.left_v, o.right_v};
 }
 

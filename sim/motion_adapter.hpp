@@ -8,6 +8,8 @@
 
 // Sim-Adapter (D-05, ADR-017): hängt einen MotionController als RobotSetup::closed_loop in run_match ein.
 // Er bekommt je Steuertakt die geschätzte Pose (Sensormodelle + Odometrie der Simulation), nicht die Wahrheit.
+// D-16: dieser Weg gibt nur Spannungen weiter und bremst nie (MotionOutput::brake wird ignoriert); gebremst wird nur
+// über Routen (RouteRunner::brake_requested).
 // Der Controller muss den Match überleben (Referenz).
 namespace frostbyte::sim {
 

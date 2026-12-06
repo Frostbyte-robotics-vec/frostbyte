@@ -43,6 +43,12 @@ DriveParams load_drive_params(const Json& params, const std::string& robot) {
     p.motor_max_V = number(a, "motor_max_V", where + ".antrieb", false);
     p.akku_V = number(r.at("akku"), "spannung_V", where + ".akku", false);
     p.g_in_s2 = number(params.at("welt"), "g_in_s2", "welt", false);
+    if (const Json* b = r.find("bremse")) {  // D-16, optional
+        if (b->find("coast_kv_anteil"))
+            p.coast_kv_anteil = number(*b, "coast_kv_anteil", where + ".bremse", true);
+        if (b->find("hold_a_in_s2"))
+            p.hold_a_in_s2 = number(*b, "hold_a_in_s2", where + ".bremse", false);
+    }
     return p;
 }
 
@@ -63,10 +69,43 @@ void DriveModel::step_side(Side& s, double volts_V, double dt_s) const {
     s.dist_in += v_next_in_s * dt_s;
 }
 
-void DriveModel::step(double dt_s, double links_V, double rechts_V) {
-    const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
-    step_side(links_, std::clamp(links_V, -u_max_V, u_max_V), dt_s);
-    step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V), dt_s);
+void DriveModel::brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) const {
+    using ::frostbyte::DriveBrake;
+    if (mode == DriveBrake::brake) {
+        step_side(s, 0.0, dt_s);  // Wicklung kurzgeschlossen: wie 0 V an der Kennlinie
+        return;
+    }
+    if (s.v_in_s == 0.0)
+        return;
+    const double dir = sign(s.v_in_s);
+    const double a_max_in_s2 = p_.mu * p_.g_in_s2;
+    double a_in_s2 = 0.0;
+    if (mode == DriveBrake::coast) {
+        if (std::isnan(p_.coast_kv_anteil))
+            throw std::runtime_error("sim_params bremse.coast_kv_anteil fehlt (Bremsmodus coast, D-16)");
+        a_in_s2 = std::clamp((-p_.kS_V * dir - p_.coast_kv_anteil * p_.kV_V_per_in_s * s.v_in_s) / p_.kA_V_per_in_s2,
+                             -a_max_in_s2, a_max_in_s2);
+    } else {  // hold
+        if (std::isnan(p_.hold_a_in_s2))
+            throw std::runtime_error("sim_params bremse.hold_a_in_s2 fehlt (Bremsmodus hold, D-16)");
+        a_in_s2 = -dir * std::min(p_.hold_a_in_s2, a_max_in_s2);
+    }
+    double v_next = s.v_in_s + a_in_s2 * dt_s;
+    if (v_next * s.v_in_s <= 0.0)
+        v_next = 0.0;  // Stillstand, kein Zurückrollen
+    s.v_in_s = v_next;
+    s.dist_in += v_next * dt_s;
+}
+
+void DriveModel::step(double dt_s, double links_V, double rechts_V, ::frostbyte::DriveBrake brake) {
+    if (brake == ::frostbyte::DriveBrake::off) {
+        const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
+        step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, dt_s);
+        step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, dt_s);
+    } else {
+        brake_side(links_, brake, dt_s);
+        brake_side(rechts_, brake, dt_s);
+    }
 
     // Halbimplizit wie die Seiten: neue Tempi, Heading in der Mitte des Schritts (keine Drift auf Kreisboegen).
     // Bogenmass nur hier fuer cos/sin; der Zustand bleibt in Grad.

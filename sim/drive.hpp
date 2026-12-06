@@ -1,7 +1,9 @@
 #pragma once
 
+#include <limits>
 #include <string>
 
+#include "control/drive_brake.hpp"
 #include "sim/json.hpp"
 
 // Fahrmodell der Simulation (SIM-02, ADR-008): Differentialantrieb, jede Seite mit der Kennlinie
@@ -25,6 +27,9 @@ struct DriveParams {
     double motor_max_V = 0.0;  // hoechste Motorspannung, auch bei vollem Akku
     double akku_V = 0.0;
     double g_in_s2 = 0.0;
+    // D-16, roboter.<name>.bremse (optional, schaetzung); NaN = fehlt (nur coast bzw. hold brauchen ihn).
+    double coast_kv_anteil = std::numeric_limits<double>::quiet_NaN();  // Anteil von kV, der im Leerlauf bremst
+    double hold_a_in_s2 = std::numeric_limits<double>::quiet_NaN();     // Verzögerung bis zum Stillstand (≤ mu·g)
 };
 
 // Liest roboter.<robot>.antrieb, roboter.<robot>.akku.spannung_V und welt.g_in_s2. Fehlt etwas oder ist es nicht positiv
@@ -36,7 +41,16 @@ public:
     DriveModel(const DriveParams& p, const Pose& start);
 
     // Zeit um dt_s weiterschalten. Die Spannungen werden auf +-min(motor_max_V, akku_V) begrenzt.
-    void step(double dt_s, double links_V, double rechts_V);
+    // brake (D-16): off = Spannungen wie gegeben (0 V = Kennlinie mit Gegen-EMK, wie vor D-16); brake = wie 0 V;
+    // coast = nur Haftreibung und coast_kv_anteil·kV; hold = Verzögerung hold_a_in_s2 (≤ mu·g) bis 0, dann Stillstand.
+    // Mit Bremsmodus werden die Spannungen ignoriert. Fehlt der nötige Wert: std::runtime_error.
+    void step(double dt_s, double links_V, double rechts_V,
+              ::frostbyte::DriveBrake brake = ::frostbyte::DriveBrake::off);
+    // Asymmetrie (SIM-50): Faktor auf die wirksame Spannung je Seite (nach der Begrenzung). Standard 1,0 / 1,0.
+    void set_side_gain(double links, double rechts) {
+        gain_links_ = links;
+        gain_rechts_ = rechts;
+    }
 
     // Wahre Pose; h_deg in (-180, 180].
     Pose pose() const;
@@ -63,11 +77,14 @@ private:
     };
 
     void step_side(Side& s, double volts, double dt_s) const;
+    void brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) const;
 
     DriveParams p_;
     double x_in_;
     double y_in_;
     double h_deg_;  // immer in (-180, 180]
+    double gain_links_ = 1.0;
+    double gain_rechts_ = 1.0;
     Side links_;
     Side rechts_;
 };
