@@ -96,27 +96,24 @@ inline const char* gps_token(GpsResult r) {
     return nullptr;
 }
 
-// Merkt Wechsel des GPS-Ergebnisses fürs Log (Roboter und Simulation, D-20). Takte ohne Messung (no_data) zählen nicht,
-// sonst stünde bei seltenen Messungen in fast jeder Zeile ein Token. Offen bleibt der letzte Wechsel, bis clear().
+// GPS-Ergebnis fürs Log (Roboter und Simulation, D-20): ein Token, wenn sich das Ergebnis seit der zuletzt aufgezeichneten
+// Zeile geändert hat. Takte ohne Messung (no_data) zählen nicht, sonst stünde bei seltenen Messungen in fast jeder Zeile ein
+// Token; ein Hin und Zurück zwischen zwei Zeilen ergibt keins (das Log zeigt Zustände je Zeile, nicht jeden Takt).
 class GpsEventTracker {
 public:
     void observe(GpsResult r) {
-        if (r == GpsResult::no_data || r == last_)
-            return;
-        last_ = r;
-        pending_ = gps_token(r);
+        if (r != GpsResult::no_data)
+            current_ = r;
     }
-    const char* pending() const { return pending_; }
-    void clear() { pending_ = nullptr; }
+    const char* pending() const { return current_ != logged_ ? gps_token(current_) : nullptr; }
+    // Die Zeile mit dem Token ist aufgezeichnet.
+    void clear() { logged_ = current_; }
     // Neuer Lauf: das erste echte Ergebnis wird wieder gemeldet.
-    void reset() {
-        last_ = GpsResult::no_data;
-        pending_ = nullptr;
-    }
+    void reset() { current_ = logged_ = GpsResult::no_data; }
 
 private:
-    GpsResult last_ = GpsResult::no_data;
-    const char* pending_ = nullptr;
+    GpsResult current_ = GpsResult::no_data;
+    GpsResult logged_ = GpsResult::no_data;
 };
 
 }  // namespace frostbyte

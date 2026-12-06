@@ -272,10 +272,16 @@ TEST_CASE("gps_token und GpsEventTracker") {
     CHECK(t.pending() == nullptr);
     t.observe(GpsResult::accepted);
     t.observe(GpsResult::no_data);
-    t.observe(GpsResult::outlier);  // überschreibt: offen ist immer der letzte Wechsel
+    t.observe(GpsResult::outlier);  // offen ist der Stand seit der letzten aufgezeichneten Zeile
+    CHECK(std::string(t.pending()) == "GPS:OUTLIER");
+    t.observe(GpsResult::accepted);
+    t.observe(GpsResult::outlier);  // hin und zurück vor der nächsten Zeile: weiter OUTLIER, kein doppeltes Token
     CHECK(std::string(t.pending()) == "GPS:OUTLIER");
     t.clear();
     t.observe(GpsResult::outlier);
+    CHECK(t.pending() == nullptr);
+    t.observe(GpsResult::accepted);
+    t.observe(GpsResult::outlier);  // zwischen zwei Zeilen weg und zurück: nichts zu melden
     CHECK(t.pending() == nullptr);
     t.reset();
     t.observe(GpsResult::outlier);

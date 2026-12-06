@@ -132,6 +132,7 @@ struct RobotRun {
     std::optional<Pose> est;          // Pose, die Regler und Route sehen (mit Fusion: Odometrie plus GPS-Korrektur)
     Pose odo_pose;                    // reine Odometrie (Wegmesser + IMU), Eingang der Fusion
     std::optional<GpsFusion> fusion;  // SIM-44, nur wenn sensoren.fusion.aktiv
+    GpsEventTracker gps_events;       // D-20: GPS-Token bei Wechsel des Ergebnisses, wie am Roboter
     GpsSample gps_sample;
     double last_dist_in = 0.0;
     double last_measured_in = 0.0;
@@ -415,6 +416,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     const frostbyte::Pose f =
                         r.fusion->update(frostbyte::Pose{r.odo_pose.x_in, r.odo_pose.y_in, r.odo_pose.h_deg}, reading,
                                          step_in / (cfg.steuer_ms / 1000.0));
+                    r.gps_events.observe(r.fusion->last_result());
                     r.est = Pose{f.x_in, f.y_in, f.heading_deg};
                 } else {
                     r.est = r.odo_pose;
@@ -503,6 +505,11 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                 if (r.drive && !r.fusion) {
                     const Pose p = r.drive->pose();
                     r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
+                }
+                if (const char* gps_token =
+                        r.gps_events.pending()) {  // wie record_with_localization: GPS-Token zuletzt
+                    r.add_event(gps_token);
+                    r.gps_events.clear();
                 }
                 logs[i]->row(t_ms, truth_of(r), r.est, r.drive ? &r.gps_sample : nullptr, r.events, r.route_step,
                              game ? std::optional<GameCols>(GameCols{game->score(mid), game->cups(i), game->pins(i),
