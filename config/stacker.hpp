@@ -6,6 +6,7 @@
 
 #include "control/motion_controller.hpp"
 #include "estimation/localization.hpp"
+#include "estimation/mcl_localizer.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
 #include "subsystems/claw.hpp"
@@ -104,6 +105,32 @@ inline constexpr frostbyte::DistanceConfig distance{
              .min_confidence = 30},
     .samples = 5,
 };
+
+// Partikelfilter (MCL, D-22, ADR-058): aus, bis die Distanzsensoren verbaut und gemessen sind (sensors.distance_count > 0).
+// Software-Entscheidung (Startwerte, in der Simulation verglichen): Messstreuung 1,5 in (Wolke bei 10 in Startfehler braucht
+// ein breites Messmodell), 5 % Ausreisser, Korrektur hoechstens 1 in je Messung. mcl_particles: Partikelzahl (Rechenzeit).
+// TODO(HW): Rechenzeit am Brain messen (Hardware-Pruefung D-22); bei Ueberschreitung every_n_cycles erhoehen oder weniger Partikel.
+inline constexpr int mcl_particles = 150;
+inline constexpr frostbyte::MclConfig mcl{
+    .enabled = false,
+    .filter = {.sigma_range_in = 1.5,
+               .outlier_fraction = 0.05,
+               .min_range_in = 2.0,
+               .max_range_in = 78.0,
+               .min_confidence = 30,
+               .occlusion_margin_in = 4.0,
+               .motion_xy_per_in = 0.03,
+               .motion_xy_floor_in = 0.15,
+               .motion_heading_deg = 0.05,
+               .resample_n_eff = 0.5},
+    .every_n_cycles = 2,
+    .init_sigma_xy_in = 6.0,
+    .init_sigma_heading_deg = 1.0,
+    .gain = 0.5,
+    .max_correction_in = 1.0,
+};
+static_assert(!mcl.enabled || (sensors.distance_count > 0 && frostbyte::mcl_config_valid(mcl)),
+              "mcl.enabled braucht verbaute Distanzsensoren und gueltige Werte");
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
 inline constexpr frostbyte::Binding bindings[] = {
