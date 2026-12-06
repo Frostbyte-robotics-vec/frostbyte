@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -207,4 +208,24 @@ TEST_CASE("McclParams: Prüfung der Werte") {
     p = params();
     p.max_range_in = std::numeric_limits<double>::quiet_NaN();
     CHECK_FALSE(mccl_params_valid(p));
+}
+
+TEST_CASE("ParticleFilter: Rechenzeit je Takt (predict + update, 4 Sensoren) bleibt weit unter dem Budget") {
+    // Laptop-Grenze absichtlich großzügig (Test darf in der CI nicht flackern). Das Brain-Budget steht im ADR-058: das Brain
+    // ist etwa 20-50x langsamer; Messung am Roboter unter "Hardware-Prüfung" des Tickets.
+    const auto m = mounts();
+    const Pose truth{10.0, -5.0, 30.0};
+    ParticleFilter<N> f(params(), 12);
+    f.init(truth, 5.0, 1.0);
+    const MclReadings r = readings_at(truth, m);
+    const int cycles = 2000;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < cycles; ++i) {
+        f.predict(truth, truth);
+        f.update(r, m, half_in);
+    }
+    const auto t1 = std::chrono::steady_clock::now();
+    const double us = std::chrono::duration<double, std::micro>(t1 - t0).count() / cycles;
+    MESSAGE("Laptop: " << us << " us je Takt mit N=" << N);
+    CHECK(us < 500.0);
 }
