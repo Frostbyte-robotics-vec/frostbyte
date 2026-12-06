@@ -213,3 +213,99 @@ TEST_CASE("load_localization_params: aktiv false mit gesetztem Ausfall bleibt au
         "ausfall": {"sensor": "quer", "ab_s": 3.0}}})"));
     CHECK_FALSE(p.enabled);
 }
+
+// D-19: zweite IMU in der Simulation (Testwerte, nicht die Schätzungen aus sim_params.json).
+namespace {
+LocalizationSimParams with_imu2(double drift_deg_per_min, double sigma_deg) {
+    LocalizationSimParams p = sim_params();
+    p.imu2.enabled = true;
+    p.imu2.imu = ImuParams{.drift_deg_per_min = drift_deg_per_min, .sigma_deg = sigma_deg};
+    return p;
+}
+}  // namespace
+
+TEST_CASE("load_localization_params: Block imu2 gelesen; Ausfall imu2 ohne imu2.aktiv abgelehnt") {
+    const LocalizationSimParams p = load_localization_params(parse_json(R"({"lokalisierung": {
+        "aktiv": true, "parallel_y_in": 1.5, "perpendicular_x_in": -2.0,
+        "antriebsencoder": {"skalierung_fehler": 0.01, "sigma_in_pro_takt": 0.02},
+        "ausfall": {"sensor": "imu2", "ab_s": 2.0},
+        "imu2": {"aktiv": true, "drift_deg_pro_min": 3.0, "sigma_deg": 0.2}}})"));
+    CHECK(p.imu2.enabled);
+    CHECK(p.imu2.imu.drift_deg_per_min == 3.0);
+    CHECK(p.imu2.imu.sigma_deg == 0.2);
+    CHECK(p.fault.sensor == FaultSensor::imu2);
+    CHECK_FALSE(load_localization_params(parse_json(R"({"lokalisierung": {"aktiv": true, "parallel_y_in": 1.0,
+        "perpendicular_x_in": 1.0, "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0}}})"))
+                    .imu2.enabled);
+    CHECK_THROWS(load_localization_params(parse_json(R"({"lokalisierung": {"aktiv": true, "parallel_y_in": 1.0,
+        "perpendicular_x_in": 1.0, "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0},
+        "ausfall": {"sensor": "imu2", "ab_s": 1.0}}})")));
+    CHECK_THROWS(load_localization_params(parse_json(R"({"lokalisierung": {"aktiv": true, "parallel_y_in": 1.0,
+        "perpendicular_x_in": 1.0, "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0},
+        "imu2": {"aktiv": true, "drift_deg_pro_min": -1.0, "sigma_deg": 0.0}}})")));
+}
+
+TEST_CASE("sim_localization_config: imu2.aktiv schaltet die zweite IMU ein, Schwelle aus config/") {
+    const frostbyte::LocalizationConfig off = sim_localization_config(robot_config(), sim_params(), 12.0, false, 0.01);
+    CHECK_FALSE(off.imu2.enabled);
+    const frostbyte::LocalizationConfig on =
+        sim_localization_config(robot_config(), with_imu2(0, 0), 12.0, false, 0.01);
+    CHECK(on.imu2.enabled);
+    CHECK(on.scale.imu2_sign == 1);
+    CHECK(on.imu2.disagree_deg == config::runner::localization.imu2.disagree_deg);
+    CHECK(frostbyte::Localization(on).ready());
+}
+
+TEST_CASE("Sensormodell: zweite IMU hat einen eigenen Zufallsstrom; ohne imu2 ungültig und ohne Wirkung") {
+    TrackingSensorModel none(sim_params(), OdometryParams{}, 1.0, 7);
+    none.measure_imu2(30.0, 1.0);
+    CHECK_FALSE(none.inputs(0.0, {}, 1.0).imu2_valid);
+
+    const ImuParams noisy{.drift_deg_per_min = 0.0, .sigma_deg = 1.0};
+    TrackingSensorModel sensors(with_imu2(0.0, 1.0), OdometryParams{}, 1.0, 7);
+    ImuModel first(noisy, 1.0, 7);  // so legt world.cpp die erste IMU an (Seed des Roboters)
+    int differ = 0;
+    for (int k = 0; k < 20; ++k) {
+        sensors.measure_imu2(30.0, k * 0.01);
+        const double h2 = sensors.inputs(0.0, {}, k * 0.01).imu2_heading_deg;
+        CHECK(std::fabs(h2 - 30.0) < 6.0);
+        differ += h2 != first.measure_deg(30.0, k * 0.01);
+    }
+    CHECK(differ == 20);
+    CHECK(sensors.inputs(0.0, {}, 0.2).imu2_valid);
+}
+
+TEST_CASE("Simulation mit zwei IMUs: Ausfall der zweiten -> genau ein IMU:SINGLE, kein ODO:FALLBACK") {
+    SimConfig cfg = arc_config("realistic");
+    cfg.stacker.sensors.localization = with_imu2(1.0, 0.05);
+    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::imu2, .from_s = 1.0};
+    const std::string log = run_log(cfg);
+    CHECK(count(log, "IMU:SINGLE:IMU2_INVALID") == 1);
+    CHECK(count(log, "IMU:SINGLE") == 1);
+    CHECK(count(log, "ODO:FALLBACK") == 0);
+    // Pose so gut wie mit einer IMU (das Fixture-Rauschen "realistic" ergibt dort selbst einige Zoll)
+    const double single_in = last_error_in(run_log(arc_config("realistic")));
+    CHECK(last_error_in(log) < single_in + 1.0);
+    CHECK(run_log(cfg, 1) == log);  // gleicher Seed = byte-gleich
+}
+
+TEST_CASE("Simulation mit zwei IMUs ohne Rauschen: Schätzpose = Wahrheit, kein Token") {
+    SimConfig cfg = arc_config();
+    cfg.stacker.sensors.localization = with_imu2(0.0, 0.0);
+    const std::string log = run_log(cfg);
+    CHECK(last_error_in(log) < 0.05);
+    CHECK(count(log, "IMU:SINGLE") == 0);
+    CHECK(count(log, "ODO:FALLBACK") == 0);
+}
+
+TEST_CASE("sim_localization_config: imu2 folgt nur der Simulation (config/ mit zwei IMUs, Simulation mit einer)") {
+    frostbyte::LocalizationConfig two = robot_config();
+    two.imu2.enabled = true;  // wie config/ mit imu_count = 2
+    two.scale.imu2_sign = 0;  // dort noch nicht gemessen
+    const frostbyte::LocalizationConfig c = sim_localization_config(two, sim_params(), 12.0, false, 0.01);
+    CHECK_FALSE(c.imu2.enabled);
+    CHECK(frostbyte::Localization(c).ready());
+    const frostbyte::LocalizationConfig d = sim_localization_config(two, with_imu2(0, 0), 12.0, false, 0.01);
+    CHECK(d.imu2.enabled);
+    CHECK(frostbyte::Localization(d).ready());
+}

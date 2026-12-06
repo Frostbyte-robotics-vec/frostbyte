@@ -28,9 +28,12 @@ inline constexpr double footprint_in = 24.0;  // SG2
 //   sobald die Odometrie verdrahtet wird (Ticket D-13).
 
 // Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
-// sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, Distanzsensoren D-21.
+// sensors: umgesetzt sind 2 Tracking-Raeder + 1 oder 2 IMUs (D-19), GPS optional (D-20), bis 4 Distanzsensoren (D-21, unten
+// `distance`).
+// imu_count = 2 erst, wenn die zweite IMU verbaut ist (Hardware-Entscheidung); dann scale.imu2_sign und Port (D-13) eintragen.
 inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
-static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-21)");
+static_assert(frostbyte::sensors_supported(sensors),
+              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -72,6 +75,30 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
+    // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
+    // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
+    .imu2 = {.enabled = sensors.imu_count == 2, .disagree_deg = 4.0},
+};
+
+// Distanzsensoren und Wand-Reset (D-21, ADR-056). sensors.distance_count = 0, bis die Sensoren verbaut sind.
+// TODO(HW): Einbaulage je Sensor messen (x vorn / y links vom Drehmittelpunkt, Blickrichtung gegen den Uhrzeigersinn; vorn 0,
+//   hinten 180, links 90, rechts -90 grad) und Ports (D-13). NaN = nicht gemessen: wall_reset mit diesem Sensor scheitert.
+// Schwellen: Software-Entscheidung (Startwerte). Reichweite 2…78 in (PROS-Distanzsensor bis etwa 2000 mm), Wand hoechstens
+// 15 grad schraeg, Korrektur hoechstens 4 in, zweite Wand mindestens 6 in weiter, Konfidenz ab 30 von 63, Median aus 5 Messungen.
+// TODO(HW): an der Wand nachmessen (Hardware-Pruefung D-21, Werte nach D-24).
+inline constexpr frostbyte::DistanceConfig distance{
+    .mount = {{std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 0.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 180.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 90.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), -90.0}},
+    .wall = {.min_range_in = 2.0,
+             .max_range_in = 78.0,
+             .max_angle_deg = 15.0,
+             .max_jump_in = 4.0,
+             .corner_margin_in = 6.0,
+             .min_confidence = 30},
+    .samples = 5,
 };
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
@@ -168,7 +195,8 @@ inline constexpr frostbyte::RoutePlayerConfig route_player{.goto_s = 8.0,
                                                            .cycle_s = 12.0,
                                                            .toggle_s = 4.0,
                                                            .wait_for_s = 10.0,
-                                                           .other_s = 1.0};
+                                                           .other_s = 1.0,
+                                                           .wall_reset_s = 1.0};
 
 // Claw (M-03, ADR-038; ob dieser Roboter einen Greifer hat, ist offen): Startwerte (Software-Entscheidung), am Roboter pruefen.
 // TODO(HW): empty_travel_deg (Weg offen -> ganz zu ohne Objekt) und plateau_a je Modus (aus Logs von 50 Griffen) sind absichtlich
