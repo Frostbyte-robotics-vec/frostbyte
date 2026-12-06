@@ -43,6 +43,7 @@ const char* op_text(RouteOp op) {
         case RouteOp::repeat: return "repeat";
         case RouteOp::at: return "at";
         case RouteOp::end_hold: return "end_hold";
+        case RouteOp::wall_reset: return "wall_reset";
     }
     return "?";
 }
@@ -160,14 +161,47 @@ void SimRouteExecutor::start(int lane, const RouteCmd& cmd, double now_s) {
             begin_game_op(lane, game_->start_toggle(now_ms(now_s), robot_index(), game_->toggle_index(cmd.name),
                                                     pose_.x_in, pose_.y_in));
             break;
+        case RouteOp::wall_reset: {
+            l.status = StepStatus::failed;
+            if (wall_ == nullptr || wall_lane_ >= 0)
+                break;  // ohne Hook kein Wand-Reset; zwei gleichzeitig gibt es nicht
+            const std::string side = cmd.name;
+            wall_side_ = side == "back"    ? DistanceSide::back
+                         : side == "left"  ? DistanceSide::left
+                         : side == "right" ? DistanceSide::right
+                                           : DistanceSide::front;
+            if (wall_->loc == nullptr)
+                wall_step_.reject(WallResult::no_localization);
+            else
+                wall_step_.begin(wall_->cfg, wall_->half_field_in, wall_side_,
+                                 wall_->present && wall_->present(wall_side_), *wall_->loc);
+            l.status = StepStatus::running;
+            wall_lane_ = lane;
+            wall_last_s_ = -1.0;
+            if (wall_step_.state() != WallStepState::running)
+                wall_decided(lane);
+            break;
+        }
         default:  // start: Platzhalter ohne Modell (ADR-031)
             l.status = StepStatus::done;
             break;
     }
 }
 
+void SimRouteExecutor::wall_decided(int lane) {
+    wall_->tokens.emplace_back(wall_step_.token());
+    lanes_[lane].status = wall_step_.state() == WallStepState::accepted ? StepStatus::done : StepStatus::failed;
+    wall_lane_ = -1;
+}
+
 StepStatus SimRouteExecutor::poll(int lane, double now_s) {
     LaneRec& l = lanes_[lane];
+    if (lane == wall_lane_ && l.status == StepStatus::running && now_s != wall_last_s_) {
+        wall_last_s_ = now_s;  // ein Messwert je Takt, auch wenn poll mehrmals kommt
+        const hal::DistanceReading r = wall_->read ? wall_->read(wall_side_) : hal::DistanceReading{};
+        if (wall_step_.update(r, *wall_->loc) != WallStepState::running)
+            wall_decided(lane);
+    }
     if (l.game_op && l.status == StepStatus::running && now_ms(now_s) >= l.done_ms)
         l.status = l.game_ok ? StepStatus::done : StepStatus::failed;
     if (l.waiting && bus_.count(std::string(robot_text(l.wait_robot)) + "." + l.wait_name) > 0) {
@@ -195,6 +229,12 @@ StepStatus SimRouteExecutor::cancel(int lane, double now_s) {
     if (l.game_op && s == StepStatus::running)
         game_->cancel(now_ms(now_s), robot_index());  // Zyklus oder Aufnahme verfällt, nichts landet im Stapel
     l.game_op = false;
+    if (lane == wall_lane_ && s == StepStatus::running) {  // Timeout: mit den bisherigen Messwerten entscheiden
+        wall_step_.finish(*wall_->loc);
+        wall_decided(lane);
+        l.status = lanes_[lane].status;
+        return l.status;
+    }
     if (lane == motion_lane_)
         motion_lane_ = -1;  // Antrieb steht: step() gibt ohne aktive Bewegung 0 V aus
     l.status = s == StepStatus::done ? StepStatus::done : StepStatus::failed;

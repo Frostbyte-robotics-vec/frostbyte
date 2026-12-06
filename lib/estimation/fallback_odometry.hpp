@@ -98,6 +98,14 @@ public:
             last_perp_in_ = perpendicular_total_in;
     }
 
+    // Überschreibt die Pose (aktive und Schattenodometrie), Bezugswerte und Rückfallzustand bleiben. Wand-Reset (D-21).
+    void set_pose(const Pose& pose) {
+        pose_ = pose;
+        pose_.heading_deg = wrap_deg(pose.heading_deg);
+        tracking_.set_pose(pose_);
+        drive_.set_pose(pose_);
+    }
+
     const Pose& pose() const { return pose_; }
     bool degraded() const { return reason_ != TrackedFallbackReason::none; }
     TrackedFallbackReason fallback_reason() const { return reason_; }

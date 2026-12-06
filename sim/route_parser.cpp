@@ -262,6 +262,15 @@ RouteCmd parse_simple(const Tokens& t, std::size_t from, const RouteNames& names
         set_name(c, ev, "Ereignisname");
         if (wf)
             timeouts(c, a);
+    } else if (op == "wall_reset") {
+        c.op = RouteOp::wall_reset;
+        const Args a = args(keys({}));
+        expect_pos(a, 1, op, "wall_reset <front|back|left|right>");
+        const std::string& side = a.pos[0];
+        if (side != "front" && side != "back" && side != "left" && side != "right")
+            throw Fail{"wall_reset: Sensor '" + side + "' unbekannt (front, back, left oder right)"};
+        set_name(c, side, "Sensor");
+        timeouts(c, a);
     } else if (op == "wait") {
         c.op = RouteOp::wait;
         const Args a = args({});
@@ -459,6 +468,7 @@ const char* op_name(RouteOp op) {
         case RouteOp::repeat: return "repeat";
         case RouteOp::at: return "at";
         case RouteOp::end_hold: return "end_hold";
+        case RouteOp::wall_reset: return "wall_reset";
     }
     return "end_hold";
 }

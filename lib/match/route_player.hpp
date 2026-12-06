@@ -36,7 +36,8 @@ struct RoutePlayerConfig {
     double cycle_s = 12.0;
     double toggle_s = 4.0;
     double wait_for_s = 10.0;
-    double other_s = 1.0;  // start, signal
+    double other_s = 1.0;       // start, signal
+    double wall_reset_s = 1.0;  // wall_reset (D-21): Zeit für die Messwerte, danach Entscheidung mit dem, was da ist
 };
 
 class RoutePlayer {
@@ -210,6 +211,7 @@ private:
             case RouteOp::cycle: return cfg_.cycle_s;
             case RouteOp::toggle: return cfg_.toggle_s;
             case RouteOp::wait_for: return cfg_.wait_for_s;
+            case RouteOp::wall_reset: return cfg_.wall_reset_s;
             default: return cfg_.other_s;
         }
     }

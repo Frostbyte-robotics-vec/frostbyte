@@ -56,7 +56,8 @@ TEST_CASE("sensors_supported: 1 oder 2 IMUs, nicht 0 oder 3") {
     CHECK(sensors_supported(SensorSuite{.imu_count = 2}));
     CHECK_FALSE(sensors_supported(SensorSuite{.imu_count = 0}));
     CHECK_FALSE(sensors_supported(SensorSuite{.imu_count = 3}));
-    CHECK_FALSE(sensors_supported(SensorSuite{.imu_count = 2, .distance_count = 1}));
+    CHECK(sensors_supported(SensorSuite{.imu_count = 2, .distance_count = 4}));  // D-21: bis 4 Distanzsensoren
+    CHECK_FALSE(sensors_supported(SensorSuite{.imu_count = 2, .distance_count = 5}));
 }
 
 TEST_CASE("config: zweite IMU wird nur mit imu_count = 2 geprüft") {

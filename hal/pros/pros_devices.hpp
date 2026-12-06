@@ -6,6 +6,7 @@
 
 #include "api.h"
 #include "core/units.hpp"
+#include "hal/interface/distance.hpp"
 #include "hal/interface/gps.hpp"
 #include "hal/interface/imu.hpp"
 #include "hal/interface/motor.hpp"
@@ -100,6 +101,33 @@ public:
 
 private:
     mutable pros::Gps gps_;
+};
+
+class ProsDistance : public DistanceSensor {
+public:
+    explicit ProsDistance(std::uint8_t port) : sensor_(port) {}
+
+    // pros::Distance: get() in mm, 9999 = kein Objekt erkannt, PROS_ERR bei Fehler; get_confidence() 0..63, nur über 200 mm
+    // (include/pros/distance.hpp). TODO(HW): Messwert gegen Maßband prüfen (Hardware-Prüfung D-21).
+    DistanceReading read() const override {
+        DistanceReading r;
+        if (!sensor_.is_installed())
+            return r;
+        const std::int32_t mm = sensor_.get();
+        if (mm == PROS_ERR || mm < 0 || mm >= 9999)
+            return r;
+        r.valid = true;
+        r.distance_in = mm_to_in(static_cast<double>(mm));
+        if (mm > 200) {
+            const std::int32_t c = sensor_.get_confidence();
+            r.confidence = c == PROS_ERR ? -1 : static_cast<int>(c);
+        }
+        return r;
+    }
+    bool connected() const override { return sensor_.is_installed(); }
+
+private:
+    mutable pros::Distance sensor_;
 };
 
 }  // namespace frostbyte::hal

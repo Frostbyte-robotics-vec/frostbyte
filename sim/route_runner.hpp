@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -9,6 +10,7 @@
 
 #include "control/motion_controller.hpp"
 #include "control/pid.hpp"
+#include "estimation/wall_reset_step.hpp"
 #include "match/route.hpp"
 #include "match/route_player.hpp"
 #include "sim/drive.hpp"
@@ -51,6 +53,16 @@ struct FloorObjects {
     double width_in = 0.0;
 };
 
+// Wand-Reset (D-21): was der Executor für `wall_reset` braucht. world.cpp füllt es je Roboter; ohne Hook scheitert der Befehl.
+struct WallResetHook {
+    frostbyte::Localization* loc = nullptr;                  // nullptr: Lokalisierung aus -> NO_LOCALIZATION
+    std::function<bool(DistanceSide)> present;               // Sensor dieser Seite modelliert? leer: keiner
+    std::function<hal::DistanceReading(DistanceSide)> read;  // Messwert dieses Takts
+    DistanceConfig cfg{};                                    // config/<roboter>.hpp distance
+    double half_field_in = 0.0;                              // field.json feld_in / 2
+    std::vector<std::string> tokens;                         // neue WALL-Token; world.cpp hängt sie an die Logzeile
+};
+
 // Ereignisse, die ein Roboter sendet und der andere abwartet ("stacker.<name>").
 using SignalBus = std::set<std::string>;
 
@@ -72,6 +84,8 @@ public:
 
     // true, solange eine Lane auf den Befehl des MotionController wartet.
     bool motion_active() const { return motion_lane_ >= 0; }
+
+    void set_wall_hook(WallResetHook* h) { wall_ = h; }
 
 private:
     struct LaneRec {
@@ -100,6 +114,13 @@ private:
         false;  // letztes goto-Ziel war ein Ladepunkt: intake nimmt dann vom Loader, sonst vom Boden
     LaneRec lanes_[RoutePlayer::kMaxLanes];
     int motion_lane_ = -1;
+    // Wand-Reset (D-21): höchstens einer zur Zeit
+    void wall_decided(int lane);
+    WallResetHook* wall_ = nullptr;
+    WallResetStep wall_step_;
+    DistanceSide wall_side_ = DistanceSide::front;
+    int wall_lane_ = -1;
+    double wall_last_s_ = -1.0;
 };
 
 // Alles, was ein Roboter für seine Route braucht, mit stabilen Adressen (Player und Executor halten Referenzen).
@@ -116,6 +137,7 @@ public:
     // D-16: Bremswunsch nach dem letzten step(): der MotionController steht in done/timeout/blocked (auch während
     // intake/cycle/wait danach). Abgebrochene Bewegungen (cancel) melden keinen.
     bool brake_requested() const { return brake_; }
+    void set_wall_hook(WallResetHook* h) { exec_.set_wall_hook(h); }
 
     RouteStatus status() const { return player_.status(); }
     int failed_steps() const { return player_.failed_steps(); }

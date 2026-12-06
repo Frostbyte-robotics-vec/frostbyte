@@ -24,6 +24,7 @@ enum class RouteOp : std::uint8_t {
     repeat,      // value = n, body_len
     at,          // value = Matchzeit in s, body_len = 1
     end_hold,
+    wall_reset,  // name = front|back|left|right (Distanzsensor), timeout_s; D-21 (am Ende, damit die übrigen Werte bleiben)
 };
 
 enum class RouteOnTimeout : std::uint8_t { skip, retry, abort };
