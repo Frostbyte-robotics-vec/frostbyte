@@ -131,16 +131,12 @@ void control_task(void*) {
             loop.reset_stats();
             last_phase = phase;
         }
-        // Odometrie (D-18): neu setzen zu Beginn der Autonomie bzw. beim ersten Lauf, sonst fortschreiben.
+        // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
+        // im ersten Takt mit gueltigen Rohwerten erfuellt (z. B. erst nach der IMU-Kalibrierung); sonst fortschreiben.
         if (g_localization.ready() && g_loc_devices.complete()) {
-            const frostbyte::LocalizationInputs in =
-                frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale);
-            const bool run_start = phase == frostbyte::Phase::Autonomous ||
-                                   (phase == frostbyte::Phase::Driver && !g_localization.started());
-            if (phase_entered && run_start)
-                g_localization.reset(frostbyte::Pose{}, in);  // TODO(A-12): Startpose aus der gewaehlten Route
-            else
-                g_localization.update(in);
+            if (phase_entered && phase != frostbyte::Phase::Disabled)
+                g_localization.request_reset(frostbyte::Pose{});  // TODO(A-12): Startpose aus der gewaehlten Route
+            g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale));
         }
         // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
@@ -153,19 +149,9 @@ void control_task(void*) {
             if (phase_changed)
                 frostbyte::LogRecord::set_text(
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
-            if (g_localization.started()) {
-                rec.x_in = g_localization.pose().x_in;
-                rec.y_in = g_localization.pose().y_in;
-                rec.h_deg = g_localization.pose().heading_deg;
-            }
-            // Rueckfall-Token bleibt offen, bis eine Zeile es wirklich aufgezeichnet hat (ADR-053).
-            const char* odo_event = g_localization.pending_event();
-            frostbyte::LogRecord::append_event(rec.event, odo_event);
-            if (g_log.record(rec)) {
+            // Pose und Rueckfall-Token (D-18); das Token bleibt offen, bis eine Zeile es aufgezeichnet hat (ADR-053).
+            if (frostbyte::record_with_localization(g_log, rec, g_localization))
                 phase_changed = false;
-                if (odo_event)
-                    g_localization.clear_event();
-            }
         }
         ++cycle_index;
         loop.end(pros::millis(), micros_u32());

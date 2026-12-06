@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/logger.hpp"
 #include "core/units.hpp"
 #include "estimation/fallback_odometry.hpp"
 #include "estimation/pose.hpp"
@@ -111,23 +112,44 @@ public:
 
     // Alle Werte aus config/ endlich und sinnvoll? Sonst bleiben reset() und update() ohne Wirkung.
     bool ready() const { return ready_; }
-    // reset() wurde mit gültiger Konfiguration aufgerufen; erst danach ist pose() eine Schätzung.
+    // Ein Reset ist gelungen; erst danach ist pose() eine Schätzung für diesen Lauf.
     bool started() const { return started_; }
+    bool reset_pending() const { return reset_pending_; }
 
-    // Neues Match bzw. bekannte Pose: setzt Pose und Bezugswerte, hebt einen Rückfall und ein offenes Token auf.
-    void reset(const Pose& pose, const LocalizationInputs& in) {
+    // Neuer Lauf bzw. bekannte Pose: setzt Pose und Bezugswerte, hebt einen Rückfall und ein offenes Token auf. Nur mit
+    // gültigen, endlichen Rohwerten aller Quellen (sonst wäre der nächste echte Wert ein Sprung und damit ein Rückfall für
+    // den ganzen Lauf, z. B. wenn das IMU beim Start noch kalibriert). false = nichts geändert.
+    bool reset(const Pose& pose, const LocalizationInputs& in) {
+        if (!ready_ || !all_valid(in))
+            return false;
+        last_left_in_ = in.left_in;
+        last_right_in_ = in.right_in;
+        odo_.reset(pose, in.left_in, in.right_in, in.parallel_in, in.perpendicular_in, in.imu_heading_deg);
+        started_ = true;
+        reset_pending_ = false;
+        event_ = nullptr;
+        return true;
+    }
+
+    // Beginn eines Laufs (Steuer-Task, ADR-053): die alte Pose gilt nicht mehr; update() setzt im ersten Takt mit gültigen
+    // Rohwerten zurück. Ein offenes Token des alten Laufs entfällt (es gehört nicht in die neue Log-Datei).
+    void request_reset(const Pose& pose) {
         if (!ready_)
             return;
-        last_left_in_ = finite_or(in.left_in, 0.0, in.drive_valid);
-        last_right_in_ = finite_or(in.right_in, 0.0, in.drive_valid);
-        odo_.reset(pose, last_left_in_, last_right_in_, in.parallel_in, in.perpendicular_in, in.imu_heading_deg);
-        started_ = true;
+        reset_pose_ = pose;
+        reset_pending_ = true;
+        started_ = false;
         event_ = nullptr;
     }
 
-    // Einmal je Steuertakt. Ungültige Antriebsencoder halten den letzten Wert (keine NaN in der Odometrie); die
-    // Tracking-Räder und das IMU prüft die FallbackOdometry selbst.
+    // Einmal je Steuertakt. Mit offenem Reset-Wunsch: Reset versuchen, sonst nichts. Danach fortschreiben; ungültige
+    // Antriebsencoder halten den letzten Wert (keine NaN in der Odometrie), Tracking-Räder und IMU prüft die
+    // FallbackOdometry selbst.
     void update(const LocalizationInputs& in) {
+        if (reset_pending_) {
+            reset(reset_pose_, in);
+            return;
+        }
         if (!started_)
             return;
         last_left_in_ = finite_or(in.left_in, last_left_in_, in.drive_valid);
@@ -149,6 +171,11 @@ public:
     void clear_event() { event_ = nullptr; }
 
 private:
+    static bool all_valid(const LocalizationInputs& in) {
+        return in.drive_valid && in.parallel_valid && in.perpendicular_valid && in.imu_valid &&
+               std::isfinite(in.left_in) && std::isfinite(in.right_in) && std::isfinite(in.parallel_in) &&
+               std::isfinite(in.perpendicular_in) && std::isfinite(in.imu_heading_deg);
+    }
     static double finite_or(double v, double fallback, bool valid) { return valid && std::isfinite(v) ? v : fallback; }
     static bool pos(double v) { return std::isfinite(v) && v > 0.0; }
     static bool sign(int s) { return s == 1 || s == -1; }
@@ -165,10 +192,30 @@ private:
 
     bool ready_;
     bool started_ = false;
+    bool reset_pending_ = false;
+    Pose reset_pose_;
     FallbackOdometry odo_;
     double last_left_in_ = 0.0;
     double last_right_in_ = 0.0;
     const char* event_ = nullptr;
 };
+
+// Logzeile des Steuer-Tasks (D-18): Pose (falls gestartet) eintragen, offenes Rückfall-Token anhängen, aufzeichnen. Das
+// Token wird nur gelöscht, wenn die Zeile wirklich angenommen wurde; sonst steht es in der nächsten Logzeile.
+// Log: alles mit bool record(const LogRecord&), z. B. Logger<N>.
+template <typename Log>
+bool record_with_localization(Log& log, LogRecord& rec, Localization& loc) {
+    if (loc.started()) {
+        rec.x_in = loc.pose().x_in;
+        rec.y_in = loc.pose().y_in;
+        rec.h_deg = loc.pose().heading_deg;
+    }
+    const char* token = loc.pending_event();
+    LogRecord::append_event(rec.event, token);
+    const bool ok = log.record(rec);
+    if (ok && token)
+        loc.clear_event();
+    return ok;
+}
 
 }  // namespace frostbyte

@@ -326,3 +326,165 @@ TEST_CASE("config: Sensor-Ausstattung und Lokalisierung je Roboter") {
           config::runner::tracking_geometry.parallel_y_in);
     CHECK(config::runner::localization.scale.tracking_wheel_diameter_in == config::runner::tracking_wheel_diameter_in);
 }
+
+TEST_CASE("Localization: Reset-Wunsch wartet auf gültige Rohwerte (IMU kalibriert noch), danach kein Rückfall") {
+    Localization loc(test_config());
+    LocalizationInputs calibrating = straight(0.0);
+    calibrating.imu_valid = false;
+    calibrating.imu_heading_deg = 0.0;
+    CHECK_FALSE(loc.reset(Pose{5.0, 5.0, 0.0}, calibrating));
+    CHECK_FALSE(loc.started());
+
+    loc.request_reset(Pose{5.0, 5.0, 0.0});
+    CHECK(loc.reset_pending());
+    for (int i = 0; i < 5; ++i)
+        loc.update(calibrating);
+    CHECK_FALSE(loc.started());
+    CHECK(loc.reset_pending());
+
+    // Kalibrierung fertig: IMU meldet einen beliebigen Winkel, der als Bezug übernommen wird (kein Sprung).
+    loc.update(straight(0.0, 123.0));
+    REQUIRE(loc.started());
+    CHECK_FALSE(loc.reset_pending());
+    for (int i = 1; i <= 10; ++i)
+        loc.update(straight(0.1 * i, 123.0));
+    CHECK_FALSE(loc.degraded());
+    CHECK(loc.pending_event() == nullptr);
+    CHECK(loc.pose().x_in == doctest::Approx(6.0));
+    CHECK(loc.pose().y_in == doctest::Approx(5.0));
+}
+
+TEST_CASE("Localization: Tracking-Rad beim Laufbeginn kurz getrennt -> Reset später, kein Rückfall") {
+    Localization loc(test_config());
+    loc.request_reset(Pose{});
+    LocalizationInputs gone = straight(0.0);
+    gone.parallel_valid = false;
+    gone.parallel_in = 0.0;
+    loc.update(gone);
+    CHECK_FALSE(loc.started());
+    LocalizationInputs back = straight(0.0);
+    back.parallel_in = 77.0;  // Sensor meldet sich mit beliebiger Summe zurück
+    loc.update(back);
+    REQUIRE(loc.started());
+    for (int i = 1; i <= 10; ++i) {
+        LocalizationInputs in = straight(0.1 * i);
+        in.parallel_in = 77.0 + 0.1 * i;
+        loc.update(in);
+    }
+    CHECK_FALSE(loc.degraded());
+    CHECK(loc.pose().x_in == doctest::Approx(1.0));
+}
+
+TEST_CASE("Localization: neuer Lauf verwirft Pose, Rückfall und offenes Token des alten Laufs") {
+    Localization loc(test_config());
+    loc.reset(Pose{}, straight(0.0));
+    LocalizationInputs bad = straight(0.1);
+    bad.parallel_in += 5.0;
+    loc.update(bad);
+    REQUIRE(loc.degraded());
+    REQUIRE(loc.pending_event() != nullptr);
+
+    loc.request_reset(Pose{-10.0, 0.0, 180.0});
+    CHECK_FALSE(loc.started());
+    CHECK(loc.pending_event() == nullptr);
+    loc.update(straight(3.0));
+    REQUIRE(loc.started());
+    CHECK_FALSE(loc.degraded());
+    CHECK(loc.pose().x_in == doctest::Approx(-10.0));
+}
+
+namespace {
+// Log-Attrappe: nimmt Zeilen an oder lehnt sie ab (wie eine volle Schlange) und merkt sich die letzte.
+struct FakeLog {
+    bool accept = true;
+    int records = 0;
+    LogRecord last;
+    bool record(const LogRecord& r) {
+        last = r;
+        ++records;
+        return accept;
+    }
+};
+}  // namespace
+
+TEST_CASE("Fake-HAL bis Logzeile: Querrad abgezogen -> Rückfall, Token in genau einer angenommenen Zeile") {
+    FakeMotor left, right;
+    FakeRotation par, perp;
+    FakeImu imu;
+    const LocalizationDevices dev{&left, &right, &par, &perp, &imu};
+    const SensorScale s = test_scale();
+    const double track_deg_per_in = 360.0 / (pi * s.tracking_wheel_diameter_in);
+    const double drive_deg_per_in = 360.0 / (pi * s.drive_wheel_diameter_in * s.drive_wheel_per_motor_rev);
+
+    Localization loc(test_config());
+    loc.request_reset(Pose{});
+    FakeLog log;
+    auto drive_to = [&](double in) {
+        left.pos_deg = right.pos_deg = in * drive_deg_per_in;
+        par.pos_deg = in * track_deg_per_in;
+    };
+    drive_to(0.0);
+    loc.update(read_localization_inputs(dev, s));
+    for (int i = 1; i <= 10; ++i) {
+        drive_to(0.1 * i);
+        loc.update(read_localization_inputs(dev, s));
+    }
+    REQUIRE(loc.started());
+    CHECK(loc.pose().x_in == doctest::Approx(1.0));
+
+    LogRecord ok_row;
+    CHECK(record_with_localization(log, ok_row, loc));
+    CHECK(std::string(log.last.event).empty());
+    CHECK(log.last.x_in == doctest::Approx(1.0));
+
+    perp.is_connected = false;  // Kabel gezogen
+    drive_to(1.1);
+    loc.update(read_localization_inputs(dev, s));
+    REQUIRE(loc.degraded());
+    CHECK(loc.fallback_reason() == TrackedFallbackReason::perpendicular_invalid);
+
+    // Schlange voll: Zeile abgelehnt, Token bleibt offen.
+    log.accept = false;
+    LogRecord dropped;
+    LogRecord::set_text(dropped.event, "PHASE:AUTONOMOUS");
+    CHECK_FALSE(record_with_localization(log, dropped, loc));
+    CHECK(std::string(log.last.event) == "PHASE:AUTONOMOUS;ODO:FALLBACK:PERPENDICULAR_INVALID");
+    REQUIRE(loc.pending_event() != nullptr);
+
+    // Nächste Zeile wird angenommen: Token steht drin und ist danach erledigt.
+    log.accept = true;
+    drive_to(1.2);
+    loc.update(read_localization_inputs(dev, s));
+    LogRecord next;
+    CHECK(record_with_localization(log, next, loc));
+    CHECK(std::string(log.last.event) == "ODO:FALLBACK:PERPENDICULAR_INVALID");
+    CHECK(loc.pending_event() == nullptr);
+    CHECK(log.last.x_in == doctest::Approx(1.2));
+
+    LogRecord later;
+    CHECK(record_with_localization(log, later, loc));
+    CHECK(std::string(log.last.event).empty());
+}
+
+TEST_CASE("record_with_localization mit echtem Logger: nicht geöffnet -> abgelehnt, Token bleibt") {
+    Localization loc(test_config());
+    loc.reset(Pose{}, straight(0.0));
+    LocalizationInputs in = straight(0.1);
+    in.imu_valid = false;
+    loc.update(in);
+    REQUIRE(loc.pending_event() != nullptr);
+    Logger<4> logger("stacker", "-");
+    LogRecord rec;
+    CHECK_FALSE(record_with_localization(logger, rec, loc));
+    CHECK(loc.pending_event() != nullptr);
+}
+
+TEST_CASE("Localization: request_reset ohne gültige config bewirkt nichts") {
+    LocalizationConfig c = test_config();
+    c.scale.imu_sign = 0;
+    Localization loc(c);
+    loc.request_reset(Pose{});
+    CHECK_FALSE(loc.reset_pending());
+    loc.update(straight(1.0));
+    CHECK_FALSE(loc.started());
+}

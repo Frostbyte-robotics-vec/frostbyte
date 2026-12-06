@@ -25,9 +25,18 @@ nicht benutzt. D-19 (zweite IMU), D-20 (GPS) und D-21/D-22 (Distanzsensoren) bra
   Schwellen > 0). In config/ stehen heute NaN bzw. Vorzeichen 0 für alles nicht Gemessene (TODO(HW)); die Schwellen sind die
   Testwerte aus ADR-015/ADR-018 als Startwerte.
 
+- Reset nur mit gültigen, endlichen Rohwerten aller Quellen (`reset()` gibt sonst false zurück). Ein Bezugswert 0 bei noch
+  kalibrierendem IMU oder kurz getrenntem Rad wäre im nächsten Takt ein Sprung und damit ein Rückfall für den ganzen Lauf.
+- Jeder Lauf beginnt neu: Laut ADR-047 ist jede Phase (Autonomie, Fahrer) ein eigener Lauf mit eigener Log-Datei. Der Steuer-Task
+  ruft beim Eintritt in Autonomie oder Fahrer `request_reset(pose)`; `update()` erfüllt den Wunsch im ersten Takt mit gültigen
+  Rohwerten. Pose, Rückfall und ein noch offenes Token des alten Laufs entfallen (das Token gehört nicht in die neue Datei).
+  Rat des Advisors (Opus) bei der Prüfung vor /finish: sonst übernähme ein Fahrerlauf Pose und Rückfall aus der Autonomie, ohne
+  dass `ODO:FALLBACK` in seiner Datei steht.
+- `record_with_localization(log, rec, loc)`: trägt die Pose ein, hängt das Token an (`LogRecord::append_event`, mit `;`) und
+  löscht es nur, wenn `record()` die Zeile angenommen hat. Liegt in lib/, damit es getestet ist (scheiterndes `record()`).
+
 `src/main.cpp`: Der Steuer-Task rechnet nur, wenn `ready()` und alle Geräte da sind (`LocalizationDevices::complete()`; die Geräte
-legt D-13 an). Reset zu Beginn der Autonomie bzw. beim ersten Fahrerlauf mit Pose (0, 0, 0) (TODO(A-12): Startpose der Route).
-Log: x_in/y_in/h_deg aus der Pose, Token mit `;` an `event` angehängt (`LogRecord::append_event`).
+legt D-13 an). Startpose heute (0, 0, 0) (TODO(A-12): Startpose der gewählten Route).
 
 ## Folgen
 - Neue Event-Token sind laut docs/log_format.md keine Formatänderung; die Liste dort ist ergänzt.
