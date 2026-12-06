@@ -435,3 +435,172 @@ TEST_CASE("Motion: Pose-Ausfall mitten in der Fahrt ist kein Bremswunsch (D-16)"
     CHECK_FALSE(o.brake);
     CHECK(mc.state() == MotionState::running);
 }
+
+// ---- D-15: Profilmodus (Trapez + Vorsteuerung, PID nur auf den Restfehler) ----
+
+namespace {
+
+MotionConfig profile_config() {
+    MotionConfig c = test_config();
+    c.mode = MotionMode::profile;
+    c.ff_ks_v = 0.6;  // Testwerte wie plant_params(), von Hand gewählt
+    c.ff_kv_v_per_in_s = 0.2;
+    c.ff_ka_v_per_in_s2 = 0.04;
+    c.profile_v_max_in_s = 30.0;
+    c.profile_a_max_in_s2 = 60.0;
+    c.profile_turn_v_max_deg_s = 180.0;
+    c.profile_turn_a_max_deg_s2 = 360.0;
+    return c;
+}
+
+PidGains zero_gains() {
+    PidGains g;
+    g.out_max_v = 12.0;
+    return g;
+}
+
+}  // namespace
+
+TEST_CASE("Motion D-15: Modus pid ignoriert die Profilfelder (gleiche Spannungen in jedem Takt)") {
+    MotionConfig with_fields = profile_config();
+    with_fields.mode = MotionMode::pid;
+    for (const MotionCommand& cmd : {MotionCommand::turn_to(120.0, 3.0), MotionCommand::move_to(40.0, -20.0, 4.0)}) {
+        Rig a(sim::Pose{0.0, 0.0, 10.0}, 0.04, test_config());
+        Rig b(sim::Pose{0.0, 0.0, 10.0}, 0.04, with_fields);
+        REQUIRE(a.mc.request(cmd, 0.0));
+        REQUIRE(b.mc.request(cmd, 0.0));
+        for (int k = 0; k < 400; ++k) {
+            const MotionOutput oa = a.mc.update(k * 0.01, to_pose(a.model.pose()));
+            const MotionOutput ob = b.mc.update(k * 0.01, to_pose(b.model.pose()));
+            REQUIRE(oa.left_v == ob.left_v);
+            REQUIRE(oa.right_v == ob.right_v);
+            for (int i = 0; i < 10; ++i) {
+                a.model.step(0.001, oa.left_v, oa.right_v);
+                b.model.step(0.001, ob.left_v, ob.right_v);
+            }
+        }
+    }
+}
+
+TEST_CASE("Motion D-15: turn_to im Profilmodus gibt bei PID = 0 genau die Vorsteuerung des Profils aus") {
+    const MotionConfig cfg = profile_config();
+    Pid lat(zero_gains()), ang(zero_gains());
+    MotionController mc(cfg, lat, ang);
+    REQUIRE(mc.request(MotionCommand::turn_to(90.0, 3.0), 1.0));
+    TrapezProfile prof;
+    REQUIRE(prof.plan(90.0, 180.0, 360.0));
+    const double wheel_in_per_deg = 3.14159265358979323846 / 180.0 * cfg.track_width_in / 2.0;
+    const Feedforward ff{0.6, 0.2, 0.04};
+    const Pose still{0.0, 0.0, 0.0};  // Roboter dreht sich nicht: die Ausgabe ist reine Vorsteuerung
+    for (int k = 0; k < 40; ++k) {    // 0,4 s < Blockiert-Fenster + Profildauer 1,0 s
+        const double t = k * 0.01;
+        const MotionOutput o = mc.update(1.0 + t, still);
+        const ProfileSample s = prof.sample(t);
+        const double a = ff.volts(s.vel * wheel_in_per_deg, s.acc * wheel_in_per_deg);
+        CHECK(o.right_v == doctest::Approx(a));
+        CHECK(o.left_v == doctest::Approx(-a));
+    }
+}
+
+TEST_CASE("Motion D-15: move_to im Profilmodus gibt bei PID = 0 genau die Vorsteuerung des Profils aus") {
+    MotionConfig cfg = profile_config();
+    cfg.min_move_v = 0.0;
+    Pid lat(zero_gains()), ang(zero_gains());
+    MotionController mc(cfg, lat, ang);
+    REQUIRE(mc.request(MotionCommand::move_to(48.0, 0.0, 4.0), 0.0));
+    TrapezProfile prof;
+    REQUIRE(prof.plan(48.0, 30.0, 60.0));
+    const Feedforward ff{0.6, 0.2, 0.04};
+    for (int k = 0; k < 40; ++k) {
+        const double t = k * 0.01;
+        const MotionOutput o = mc.update(t, Pose{0.0, 0.0, 0.0});
+        const ProfileSample s = prof.sample(t);
+        CHECK(o.left_v == doctest::Approx(ff.volts(s.vel, s.acc)));
+        CHECK(o.right_v == doctest::Approx(ff.volts(s.vel, s.acc)));
+    }
+    // Rückwärts: gleiche Beträge, negatives Vorzeichen
+    Pid lat2(zero_gains()), ang2(zero_gains());
+    MotionController back(cfg, lat2, ang2);
+    REQUIRE(back.request(MotionCommand::move_to(-48.0, 0.0, 4.0, true), 0.0));
+    for (int k = 0; k < 20; ++k) {
+        const double t = k * 0.01;
+        const MotionOutput o = back.update(t, Pose{0.0, 0.0, 0.0});
+        const ProfileSample s = prof.sample(t);
+        CHECK(o.left_v == doctest::Approx(-ff.volts(s.vel, s.acc)));
+    }
+}
+
+TEST_CASE("Motion D-15: Profilmodus erreicht das Ziel und hält v_max ein (Fahrmodell)") {
+    struct Watch : Rig {
+        using Rig::Rig;
+        sim::Pose last{};
+        bool has_last = false;
+        double peak_in_s = 0.0;
+        double peak_deg_s = 0.0;
+        void track() override {
+            const sim::Pose p = model.pose();
+            if (has_last) {
+                peak_in_s = std::max(peak_in_s, std::hypot(p.x_in - last.x_in, p.y_in - last.y_in) / 0.01);
+                peak_deg_s = std::max(peak_deg_s, std::fabs(wrap_deg(p.h_deg - last.h_deg)) / 0.01);
+            }
+            last = p;
+            has_last = true;
+        }
+    };
+    {
+        Watch r(sim::Pose{0.0, 0.0, 0.0}, 0.04, profile_config());
+        REQUIRE(r.mc.request(MotionCommand::move_to(48.0, 0.0, 4.0), 0.0));
+        r.run_until_finished(6.0);
+        CHECK(r.mc.state() == MotionState::done);
+        CHECK(dist(r.model.pose(), 48.0, 0.0) <= 1.0);
+        CHECK(r.peak_in_s <= 30.0 * 1.1);  // PID darf etwas nachschieben, aber nicht auf Vollgas
+        CHECK(r.peak_v <= 12.0 + 1e-9);
+    }
+    {
+        Watch r(sim::Pose{0.0, 0.0, 0.0}, 0.04, profile_config());
+        REQUIRE(r.mc.request(MotionCommand::turn_to(-90.0, 3.0), 0.0));
+        r.run_until_finished(5.0);
+        CHECK(r.mc.state() == MotionState::done);
+        CHECK(std::fabs(wrap_deg(r.model.pose().h_deg + 90.0)) <= 2.0);
+        CHECK(r.peak_deg_s <= 180.0 * 1.1);
+    }
+}
+
+TEST_CASE("Motion D-15: ungültige Profilgrenzen → dieser Befehl fährt wie im Modus pid") {
+    MotionConfig bad = profile_config();
+    bad.profile_v_max_in_s = 0.0;
+    bad.profile_turn_a_max_deg_s2 = std::numeric_limits<double>::quiet_NaN();
+    for (const MotionCommand& cmd : {MotionCommand::turn_to(90.0, 3.0), MotionCommand::move_to(30.0, 10.0, 4.0)}) {
+        Rig a(sim::Pose{0.0, 0.0, 0.0}, 0.04, test_config());
+        Rig b(sim::Pose{0.0, 0.0, 0.0}, 0.04, bad);
+        REQUIRE(a.mc.request(cmd, 0.0));
+        REQUIRE(b.mc.request(cmd, 0.0));
+        for (int k = 0; k < 300; ++k) {
+            const MotionOutput oa = a.mc.update(k * 0.01, to_pose(a.model.pose()));
+            const MotionOutput ob = b.mc.update(k * 0.01, to_pose(b.model.pose()));
+            REQUIRE(oa.left_v == ob.left_v);
+            REQUIRE(oa.right_v == ob.right_v);
+            for (int i = 0; i < 10; ++i) {
+                a.model.step(0.001, oa.left_v, oa.right_v);
+                b.model.step(0.001, ob.left_v, ob.right_v);
+            }
+        }
+    }
+}
+
+TEST_CASE("Motion D-15: config/ – Standard bleibt pid; im Profilmodus gültige Grenzen und ≥ 2 V Reserve für den PID") {
+    for (const MotionConfig& c : {config::stacker::motion, config::runner::motion}) {
+        CHECK(c.mode == MotionMode::pid);
+        const double ff_peak =
+            c.ff_ks_v + c.ff_kv_v_per_in_s * c.profile_v_max_in_s + c.ff_ka_v_per_in_s2 * c.profile_a_max_in_s2;
+        CHECK(ff_peak <= c.max_volts - 2.0);
+        const double wheel = 3.14159265358979323846 / 180.0 * c.track_width_in / 2.0;
+        const double ff_turn = c.ff_ks_v + c.ff_kv_v_per_in_s * c.profile_turn_v_max_deg_s * wheel +
+                               c.ff_ka_v_per_in_s2 * c.profile_turn_a_max_deg_s2 * wheel;
+        CHECK(ff_turn <= c.max_volts - 2.0);
+        CHECK(c.profile_v_max_in_s > 0.0);
+        CHECK(c.profile_a_max_in_s2 > 0.0);
+        CHECK(c.profile_turn_v_max_deg_s > 0.0);
+        CHECK(c.profile_turn_a_max_deg_s2 > 0.0);
+    }
+}

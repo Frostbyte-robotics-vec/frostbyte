@@ -68,6 +68,19 @@ inline constexpr frostbyte::MotionConfig motion{
     .blocked_min_effort_v = 2.0,
     .blocked_min_motion_in = 0.5,
     .blocked_min_motion_deg = 2.0,
+    // D-15 Profilmodus (ADR-017 Nachtrag D-15). Standard pid, bis Pruefstand und D-10 am Roboter den Vorteil zeigen.
+    .mode = frostbyte::MotionMode::pid,
+    // TODO(HW): kS/kV/kA je Rad am Testchassis messen (SIM-08/D-10). Bis dahin die Schaetzungen aus sim_params.json.
+    .ff_ks_v = 0.6,
+    .ff_kv_v_per_in_s = 0.205,
+    .ff_ka_v_per_in_s2 = 0.035,
+    // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
+    // test_motion_controller.cpp). Runner 11,57 in Spur: 0,6 + 0,205*36 + 0,035*50 = 9,7 V; Drehung 0,6 + 0,205*24,2 + 0,035*48,5 = 7,3 V.
+    // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
+    .profile_v_max_in_s = 36.0,
+    .profile_a_max_in_s2 = 50.0,
+    .profile_turn_v_max_deg_s = 240.0,
+    .profile_turn_a_max_deg_s2 = 480.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{
