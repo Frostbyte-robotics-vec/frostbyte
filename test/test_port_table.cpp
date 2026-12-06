@@ -60,16 +60,6 @@ std::string port_text(int port) {
     return port == unassigned_port ? "TODO(HW)" : std::to_string(port < 0 ? -port : port);
 }
 
-const char* kind_text(DeviceKind k) {
-    switch (k) {
-        case DeviceKind::motor: return "Motor";
-        case DeviceKind::rotation: return "Rotation";
-        case DeviceKind::imu: return "IMU";
-        case DeviceKind::gps: return "GPS";
-        default: return "?";
-    }
-}
-
 void check_robot(const char* robot, const PortExpect* table, int count) {
     CAPTURE(robot);
     REQUIRE(count > 0);
