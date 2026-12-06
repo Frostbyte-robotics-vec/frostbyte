@@ -20,6 +20,16 @@ double number(const Json& obj, const char* key, const std::string& where, bool a
 
 double sign(double v) { return v > 0.0 ? 1.0 : (v < 0.0 ? -1.0 : 0.0); }
 
+// SIM-53: Schrubben am Rad. Rollt die Seite, wirkt die Gegenspannung voll. Steht sie, verringert sie nur eine Spannung
+// in Gegenrichtung (bis 0), treibt das Rad aber nie allein an (Schwenkdrehung: das innere Rad bleibt stehen).
+double scrubbed(double v_in_s, double volts_V, double scrub_V) {
+    if (v_in_s != 0.0)
+        return volts_V + scrub_V;
+    if (volts_V * scrub_V < 0.0)
+        return sign(volts_V) * std::max(0.0, std::abs(volts_V) - std::abs(scrub_V));
+    return volts_V;
+}
+
 // Grad in (-180, 180].
 double wrap_deg(double deg) {
     double w = std::remainder(deg, 360.0);
@@ -69,10 +79,10 @@ void DriveModel::step_side(Side& s, double volts_V, double dt_s) const {
     s.dist_in += v_next_in_s * dt_s;
 }
 
-void DriveModel::brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) const {
+void DriveModel::brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s, double scrub_V) const {
     using ::frostbyte::DriveBrake;
     if (mode == DriveBrake::brake) {
-        step_side(s, 0.0, dt_s);  // Wicklung kurzgeschlossen: wie 0 V an der Kennlinie
+        step_side(s, scrubbed(s.v_in_s, 0.0, scrub_V), dt_s);  // Wicklung kurzgeschlossen: wie 0 V an der Kennlinie
         return;
     }
     if (s.v_in_s == 0.0)
@@ -83,8 +93,9 @@ void DriveModel::brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) 
     if (mode == DriveBrake::coast) {
         if (std::isnan(p_.coast_kv_anteil))
             throw std::runtime_error("sim_params bremse.coast_kv_anteil fehlt (Bremsmodus coast, D-16)");
-        a_in_s2 = std::clamp((-p_.kS_V * dir - p_.coast_kv_anteil * p_.kV_V_per_in_s * s.v_in_s) / p_.kA_V_per_in_s2,
-                             -a_max_in_s2, a_max_in_s2);
+        a_in_s2 = std::clamp(
+            (-p_.kS_V * dir - p_.coast_kv_anteil * p_.kV_V_per_in_s * s.v_in_s + scrub_V) / p_.kA_V_per_in_s2,
+            -a_max_in_s2, a_max_in_s2);
     } else {  // hold
         if (std::isnan(p_.hold_a_in_s2))
             throw std::runtime_error("sim_params bremse.hold_a_in_s2 fehlt (Bremsmodus hold, D-16)");
@@ -109,10 +120,15 @@ double DriveModel::turn_share(double links_V, double rechts_V) const {
 }
 
 void DriveModel::step(double dt_s, double links_V, double rechts_V, ::frostbyte::DriveBrake brake) {
-    if (brake == ::frostbyte::DriveBrake::off && sag_v_pro_v_ <= 0.0 && turn_friction_V_ <= 0.0) {
-        const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
-        step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, dt_s);
-        step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, dt_s);
+    if (sag_v_pro_v_ <= 0.0 && turn_friction_V_ <= 0.0) {  // ohne SIM-53-Effekte: Rechnung wie vorher
+        if (brake == ::frostbyte::DriveBrake::off) {
+            const double u_max_V = std::min(p_.motor_max_V, p_.akku_V);
+            step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, dt_s);
+            step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, dt_s);
+        } else {
+            brake_side(links_, brake, dt_s);
+            brake_side(rechts_, brake, dt_s);
+        }
     } else if (brake == ::frostbyte::DriveBrake::off) {
         // SIM-53: beides einmal je Schritt vor beiden Seiten berechnen (Reihenfolge links/rechts egal).
         double akku_V = p_.akku_V;
@@ -126,11 +142,15 @@ void DriveModel::step(double dt_s, double links_V, double rechts_V, ::frostbyte:
         // Schrubben: Gegenspannung auf den Drehanteil, nach Begrenzung und Asymmetrie (wirkt am Boden, nicht im Motor).
         const double scrub_V = turn_friction_V_ > 0.0 ? turn_friction_V_ * turn_share(links_V, rechts_V) : 0.0;
         const double u_max_V = std::min(p_.motor_max_V, akku_V);
-        step_side(links_, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_ + scrub_V, dt_s);
-        step_side(rechts_, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_ - scrub_V, dt_s);
+        step_side(links_, scrubbed(links_.v_in_s, std::clamp(links_V, -u_max_V, u_max_V) * gain_links_, scrub_V), dt_s);
+        step_side(rechts_, scrubbed(rechts_.v_in_s, std::clamp(rechts_V, -u_max_V, u_max_V) * gain_rechts_, -scrub_V),
+                  dt_s);
     } else {
-        brake_side(links_, brake, dt_s);
-        brake_side(rechts_, brake, dt_s);
+        // Bremsmodi (D-16) mit Schrubben: brake wie 0 V, coast mit Gegenspannung, hold unverändert (der Motor hält
+        // ohnehin bis zum Stillstand). Spannungen zählen hier nicht, also Drehanteil nur aus den Tempi.
+        const double scrub_V = turn_friction_V_ > 0.0 ? turn_friction_V_ * turn_share(0.0, 0.0) : 0.0;
+        brake_side(links_, brake, dt_s, scrub_V);
+        brake_side(rechts_, brake, dt_s, -scrub_V);
     }
 
     // Halbimplizit wie die Seiten: neue Tempi, Heading in der Mitte des Schritts (keine Drift auf Kreisboegen).

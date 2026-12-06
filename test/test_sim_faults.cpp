@@ -308,3 +308,77 @@ TEST_CASE("Drehreibung: im Stand hält sie wie Haftreibung; Bogen liegt zwischen
     zero.step(0.001, 0.0, 0.0);
     CHECK(std::isfinite(zero.pose().x_in));
 }
+
+TEST_CASE("Drehreibung: Bremsmodus brake bleibt wie 0 V (D-16), auch beim Drehen") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.6, 386.1};
+    DriveModel a(p, Pose{0, 0, 0});
+    a.set_turn_friction(0.5);
+    for (int i = 0; i < 1000; ++i)
+        a.step(0.001, -6.0, 6.0);
+    DriveModel b = a;
+    a.step(0.001, 0.0, 0.0);
+    b.step(0.001, 0.0, 0.0, frostbyte::DriveBrake::brake);
+    CHECK(b.links_in_s() == doctest::Approx(a.links_in_s()));
+    CHECK(b.rechts_in_s() == doctest::Approx(a.rechts_in_s()));
+    // coast bremst die Drehung mit Schrubben stärker als ohne
+    p.coast_kv_anteil = 0.1;
+    DriveModel c(p, Pose{0, 0, 0});
+    DriveModel c0(p, Pose{0, 0, 0});
+    c.set_turn_friction(0.5);
+    for (int i = 0; i < 1000; ++i) {
+        c.step(0.001, -6.0, 6.0);
+        c0.step(0.001, -6.0, 6.0);
+    }
+    const double vc = c.rechts_in_s(), vc0 = c0.rechts_in_s();
+    c.step(0.001, 0.0, 0.0, frostbyte::DriveBrake::coast);
+    c0.step(0.001, 0.0, 0.0, frostbyte::DriveBrake::coast);
+    CHECK(vc - c.rechts_in_s() > vc0 - c0.rechts_in_s());
+}
+
+TEST_CASE("Drehreibung: treibt ein stehendes Rad nie allein an (Schwenkdrehung, f > kS)") {
+    DriveParams p{1.0, 0.2, 0.04, 12.0, 100.0, 12.0, 12.6, 386.1};
+    DriveModel m(p, Pose{0, 0, 0});
+    m.set_turn_friction(1.2);  // f = 1,2·kS
+    for (int i = 0; i < 1000; ++i)
+        m.step(0.001, 0.0, 6.0);
+    CHECK(m.links_in_s() == 0.0);
+    CHECK(m.rechts_in_s() > 0.0);
+}
+
+TEST_CASE("Welt: fehlerquellen akku_einbruch und dreh_reibung kommen im Fahrmodell an") {
+    // Drehung am Ort: mit Drehreibung nach 1 s weniger gedreht.
+    auto heading_at = [](const std::string& csv, double t_s) {
+        std::istringstream in(csv);
+        std::string line;
+        std::getline(in, line);
+        std::getline(in, line);
+        while (std::getline(in, line)) {
+            std::vector<std::string> c;
+            std::stringstream ss(line);
+            std::string cell;
+            while (std::getline(ss, cell, ','))
+                c.push_back(cell);
+            if (std::abs(std::stod(c[0]) - t_s) < 1e-9)
+                return std::stod(c[11]);
+        }
+        FAIL("Zeile nicht gefunden");
+        return 0.0;
+    };
+    SimConfig cfg = min_config();
+    cfg.stacker.open_loop = [](int) { return std::make_pair(-4.0, 4.0); };
+    std::ostringstream s0, r0, s1, r1;
+    run_match(cfg, 1, s0, r0);
+    cfg.stacker.faults.dreh_reibung_V = 0.5;
+    run_match(cfg, 1, s1, r1);
+    CHECK(std::abs(heading_at(s1.str(), 0.3)) < std::abs(heading_at(s0.str(), 0.3)) - 1.0);
+
+    // Vollgas-Start mit Akku unter motor_max: mit Einbruch nach 0,2 s weniger weit.
+    SimConfig g = min_config();
+    g.stacker.drive.akku_V = 11.5;
+    g.stacker.open_loop = [](int) { return std::make_pair(12.0, 12.0); };
+    std::ostringstream a0, b0, a1, b1;
+    run_match(g, 1, a0, b0);
+    g.stacker.faults.akku_einbruch_V_pro_V = 0.05;
+    run_match(g, 1, a1, b1);
+    CHECK(moved_at(a1.str(), 0.2) < moved_at(a0.str(), 0.2) - 0.01);
+}

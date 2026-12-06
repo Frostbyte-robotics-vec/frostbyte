@@ -86,7 +86,7 @@ private:
 
     void step_side(Side& s, double volts, double dt_s) const;
     double turn_share(double links_V, double rechts_V) const;
-    void brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) const;
+    void brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s, double scrub_V = 0.0) const;
 
     DriveParams p_;
     double x_in_;
