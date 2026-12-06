@@ -21,7 +21,11 @@ sim/sim_params.json nur Schätzungen; Reglerwerte wurden von Hand nach config/ �
       kreisförmig) und Aussetzer-Anteil (Zeilen ohne gx).
     - Kalibrierfahrten (`--kalib LOG=WAHR_IN`, gerade, Länge mit Maßband): Skalierungsfehler = |Mittel(gemessen/wahr) − 1|;
       ab zwei Fahrten Rauschen je Takt = Streuung von (gemessen − wahr·Mittel)/√Takte. Das entspricht dem Sim-Modell
-      (`OdometryModel`: konstanter Maßstab plus unabhängiges Rauschen je Takt).
+      (`OdometryModel`: konstanter Maßstab plus unabhängiges Rauschen je Takt). Gezählt werden nur die Takte im bewegten
+      Abschnitt (echte Encoder rauschen nur in Bewegung); die Simulation rauscht auch im Stand und ist damit leicht pessimistisch.
+    - Verweigert: Logs mit `ODO:FALLBACK` (irgendwo im Log; danach misst die Pose die Antriebsencoder bzw. ohne IMU) und
+      Kalibrierfahrten mit GPS-Werten (die Fusion zieht die Pose zum GPS, D-20). Logs schreiben 3 Nachkommastellen; die
+      Rundung (Streuung ≈ 0,0003) ist gegenüber den gemessenen Größen vernachlässigbar.
     - Werte gelten für Rauschskala 1.0 (realistic); Vorzeichen fallen weg (die Simulation zieht sie je Lauf zufällig).
   - Standard ist ein Diff; geschrieben wird nur mit `--apply`.
 - **„quelle“ je Gruppe, Inhalt je Schlüssel:** `"gemessen <Datum>, <Ticket>: <gemessene Schlüssel>; Rest schaetzung"`. „Rest

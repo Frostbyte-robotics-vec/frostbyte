@@ -55,7 +55,7 @@ def log_text(robot, rows):
         cells = []
         for c in log_plot.COLUMNS:
             v = r.get(c)
-            cells.append("" if v is None else (v if isinstance(v, str) else repr(float(v))))
+            cells.append("" if v is None else (v if isinstance(v, str) else "%.3f" % v))  # wie lib/core/log_format.hpp
         out.append(",".join(cells) + "\n")
     return "".join(out)
 
@@ -196,15 +196,24 @@ class StillEstimateTest(unittest.TestCase):
         # nur der ruhige Teil: geht
         ti.estimate_still(rows, 0.0, 29.0)
 
+    def test_rueckfall_der_odometrie_im_log_wird_verweigert(self):
+        # Nach ODO:FALLBACK misst die Pose die Antriebsencoder (nach :IMU auch das Heading), auch außerhalb des Fensters.
+        rows = still_rows(random.Random(10))
+        rows[3]["event"] = "PHASE:DRIVER;ODO:FALLBACK:IMU"
+        with self.assertRaises(ti.DataError):
+            ti.estimate_still(rows, 10.0, 60.0)
+
     def test_zu_kurzes_fenster_wird_verweigert(self):
         with self.assertRaises(ti.DataError):
             ti.estimate_still(still_rows(random.Random(6)), 0.0, 5.0)
 
 
-def drive_rows(measured_in, seconds, dt=0.02):
+def drive_rows(measured_in, seconds, dt=0.02, stand_s=0.0):
+    """Gerade Fahrt über `seconds`, davor und danach `stand_s` Stillstand."""
     n = int(round(seconds / dt)) + 1
-    return [{"t_s": i * dt, "robot": "stacker", "x_in": measured_in * i / (n - 1), "y_in": 0.0, "h_deg": 0.0}
-            for i in range(n)]
+    k = int(round(stand_s / dt))
+    xs = [0.0] * k + [measured_in * i / (n - 1) for i in range(n)] + [measured_in] * k
+    return [{"t_s": i * dt, "robot": "stacker", "x_in": x, "y_in": 0.0, "h_deg": 0.0} for i, x in enumerate(xs)]
 
 
 class CalibrationTest(unittest.TestCase):
@@ -222,6 +231,30 @@ class CalibrationTest(unittest.TestCase):
         # Standardfehler: Skalierung ~0,0003, Streuung bei 200 Fahrten ~5 %
         self.assertAlmostEqual(est["skalierung_fehler"], 0.012, delta=0.0015)
         self.assertAlmostEqual(est["sigma_in_pro_takt"], 0.02, delta=0.004)
+
+    def test_stillstand_vor_und_nach_der_fahrt_zaehlt_nicht(self):
+        rng = random.Random(11)
+        plain, padded = [], []
+        for k in range(10):
+            measured = 72.0 * 1.01 + rng.gauss(0.0, 0.3)
+            plain.append((drive_rows(measured, 3.0), 72.0))
+            padded.append((drive_rows(measured, 3.0, stand_s=5.0), 72.0))
+        a, b = ti.estimate_calibration(plain), ti.estimate_calibration(padded)
+        self.assertAlmostEqual(a["skalierung_fehler"], b["skalierung_fehler"], places=9)
+        self.assertAlmostEqual(a["sigma_in_pro_takt"], b["sigma_in_pro_takt"], delta=0.02 * a["sigma_in_pro_takt"])
+
+    def test_kalibrierfahrt_mit_gps_wird_verweigert(self):
+        # Mit GPS (has_gps, D-20) zieht die Fusion x_in zum GPS: die Länge wäre nicht die der Tracking-Räder.
+        rows = drive_rows(72.5, 3.0)
+        rows[10].update({"gx_in": 5.0, "gy_in": 0.0, "gh_deg": 0.0, "g_err_in": 0.5})
+        with self.assertRaises(ti.DataError):
+            ti.estimate_calibration([(rows, 72.0)])
+
+    def test_kalibrierfahrt_nach_rueckfall_wird_verweigert(self):
+        rows = drive_rows(72.5, 3.0)
+        rows[0]["event"] = "ODO:FALLBACK:PARALLEL_INVALID"
+        with self.assertRaises(ti.DataError):
+            ti.estimate_calibration([(rows, 72.0)])
 
     def test_eine_fahrt_nur_skalierung(self):
         est = ti.estimate_calibration([(drive_rows(97.0, 4.0), 96.0)], 0.01)

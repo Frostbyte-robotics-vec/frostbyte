@@ -38,6 +38,7 @@ TUNING_LINE_MAX = 63  # wie lib/control/tuning.hpp (char line[64])
 CYCLE_S = 0.010  # Steuertakt 10 ms (CLAUDE.md); das Rauschen der Tracking-Räder gilt je Takt (sim/sensor_models.cpp)
 STILL_MIN_S = 20.0
 STILL_MAX_POSE_IN = 0.5  # größte Spanne von x bzw. y im Stillstand-Fenster
+MOVE_MIN_IN = 0.05  # Kalibrierfahrt: ab dieser Abweichung von Start- bzw. Endpose zählt eine Zeile als bewegt
 DISTANCE_NOTE = ("Distanz-Sigma: nicht bestimmbar, Log v1 hat keine Spalte für Distanzsensoren und sim_params.json kein "
                  "Distanzmodell; kommt mit D-21")
 PID_FIELDS = (("kp", "kp"), ("ki", "ki"), ("kd", "kd"), ("iz", "i_zone"))
@@ -142,8 +143,18 @@ def _fit_line(ts, ys):
     return slope, [y - (y_mean + slope * (t - t_mean)) for t, y in zip(ts, ys)]
 
 
+def _refuse_fallback(rows, what):
+    """Nach ODO:FALLBACK (D-18) misst die Pose die Antriebsencoder, nach :IMU auch das Heading: dann misst das Log nicht
+    die Tracking-Räder bzw. das IMU. Gilt für das ganze Log, das Token steht nur einmal je Lauf."""
+    for r in rows:
+        if "ODO:FALLBACK" in (r.get("event") or ""):
+            raise DataError("%s: Log enthält ODO:FALLBACK (t=%.2f s), die Pose stammt nicht von Tracking-Rädern und IMU"
+                            % (what, r.get("t_s") or 0.0))
+
+
 def estimate_still(rows, t0, t1):
     """Stillstand-Fenster -> {"imu": {...}, "gps": {...} (falls GPS im Log)}."""
+    _refuse_fallback(rows, "Stillstand")
     win = [r for r in rows if r.get("t_s") is not None and t0 <= r.get("t_s") <= t1]
     if len(win) < 2 or win[-1]["t_s"] - win[0]["t_s"] < STILL_MIN_S:
         raise DataError("Stillstand-Fenster kürzer als %g s" % STILL_MIN_S)
@@ -176,11 +187,18 @@ def estimate_calibration(drives, cycle_s=CYCLE_S):
     for rows, true_in in drives:
         if not true_in > 0.0:
             raise DataError("wahre Länge muss > 0 sein")
+        _refuse_fallback(rows, "Kalibrierfahrt")
+        if any(r.get("gx_in") is not None for r in rows):
+            raise DataError("Kalibrierfahrt mit GPS-Werten: die Fusion zieht die Pose zum GPS (has_gps = false fahren)")
         pts = [r for r in rows if r.get("x_in") is not None and r.get("y_in") is not None and r.get("t_s") is not None]
         if len(pts) < 2:
             raise DataError("Kalibrierfahrt ohne Pose")
         a, b = pts[0], pts[-1]
-        ticks = (b.get("t_s") - a.get("t_s")) / cycle_s
+        # Takte nur im bewegten Abschnitt: echte Encoder rauschen nur in Bewegung (die Simulation auch im Stand, ADR-054).
+        far = lambda r, p: math.hypot(r.get("x_in") - p.get("x_in"), r.get("y_in") - p.get("y_in")) > MOVE_MIN_IN
+        i0 = max(0, next((i for i, r in enumerate(pts) if far(r, a)), 0) - 1)
+        i1 = min(len(pts) - 1, max((i for i, r in enumerate(pts) if far(r, b)), default=len(pts) - 1) + 1)
+        ticks = (pts[i1].get("t_s") - pts[i0].get("t_s")) / cycle_s
         if ticks <= 0:
             raise DataError("Kalibrierfahrt ohne Dauer")
         meas.append((math.hypot(b.get("x_in") - a.get("x_in"), b.get("y_in") - a.get("y_in")), true_in, ticks))
