@@ -461,7 +461,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         }
     // D-27: Log-Messungen der Distanzsensoren, eigener Zufallsstrom (Salt), damit wall_reset unverändert bleibt.
     for (RobotRun& r : runs)
-        if (r.drive && r.setup.sensors.distance.enabled)
+        if (cfg.log_distance && r.drive && r.setup.sensors.distance.enabled)
             r.log_dist.emplace(r.setup.sensors.distance, r.setup.sensors.noise_scale, r.sensor_seed ^ 0x27D0A11CE5ull);
     const double dt_s = cfg.schritt_ms / 1000.0;
     const auto truth_of = [](const RobotRun& r) {

@@ -4,7 +4,7 @@ Erste Zeile: `# frostbyte-log v2 robot=<stacker|runner> source=<robot|sim> seed=
 Zweite Zeile: Spaltennamen. Danach eine Zeile alle 20 ms pro Roboter. Trennzeichen Komma, Dezimalpunkt `.`.
 Leere Zelle = Wert nicht vorhanden. Spalten nie umbenennen oder umsortieren ohne neue Versionsnummer. Neue Ereignis-Token in der Spalte `event` (z. B. TUNE:…) sind keine Formatänderung, solange Spalten, Einheiten und bestehende Token unverändert bleiben; Leser müssen unbekannte Token ignorieren (Entscheidung 2. Nov 2026, D-06).
 
-**v2 (D-27, ADR-057)** hängt vier Spalten hinter `event` an: `d_front_in, d_back_in, d_left_in, d_right_in`. Alle anderen Spalten sind unverändert; eine v2-Zeile ohne die letzten vier Zellen ist byte-gleich zur v1-Zeile desselben Laufs. Leser nehmen v1 und v2 an (bei v1 sind die vier Werte leer). Beim Schreiben mit einer neueren Version (v3 …) warnen Leser, die sie nicht kennen.
+**v2 (D-27, ADR-059)** hängt vier Spalten hinter `event` an: `d_front_in, d_back_in, d_left_in, d_right_in`. Alle anderen Spalten sind unverändert; eine v2-Zeile ohne die letzten vier Zellen ist byte-gleich zur v1-Zeile desselben Laufs. Leser nehmen v1 und v2 an (bei v1 sind die vier Werte leer). Beim Schreiben mit einer neueren Version (v3 …) warnen Leser, die sie nicht kennen.
 
 Der Funk-Link-Test (L-01) schreibt ein eigenes, kleines Protokoll `frostbyte-linklog v1`; es ist nicht dieses Format und steht in ADR-041.
 

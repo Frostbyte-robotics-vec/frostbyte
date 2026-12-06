@@ -43,6 +43,18 @@ class FailureTest(unittest.TestCase):
             self.assertIn("GREIFEN", sim_report.html_report(sim_report.summarize(d), []))
 
 
+class LogV2Test(unittest.TestCase):
+    def test_v2_log_mit_distanzspalten_wird_gelesen(self):
+        extra = ",d_front_in,d_back_in,d_left_in,d_right_in"
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "run000_stacker.csv"), "w", encoding="utf-8") as f:
+                f.write("# frostbyte-log v2 robot=stacker source=sim seed=0 build=demo\n" + COLS + extra + "\n")
+                f.write(row(0.0, "stacker", event="TIMEOUT:GREIFEN", score=7) + ",,,,30.5\n")
+            m = sim_report.run_metrics(os.path.join(d, "run000_stacker.csv"))
+            self.assertEqual(m["timeouts"], {"GREIFEN": 1})
+            self.assertEqual(m["score"], 7)
+
+
 class PercentileTest(unittest.TestCase):
     def test_interpolation(self):
         self.assertEqual(sim_report.percentile([1, 2, 3, 4, 5], 50), 3)
