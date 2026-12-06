@@ -17,7 +17,7 @@ namespace frostbyte {
 
 struct MclConfig {
     bool enabled = false;
-    McclParams filter{};
+    MclParams filter{};
     int every_n_cycles = 1;         // Sensoren und Gewichten nur jeden n-ten Steuertakt (Rechenzeit, ADR-058)
     double init_sigma_xy_in = 0.0;  // Streuung der Wolke beim Start (so groß wie die erwartete Startungenauigkeit)
     double init_sigma_heading_deg = 0.0;
@@ -27,7 +27,7 @@ struct MclConfig {
 
 constexpr bool mcl_config_valid(const MclConfig& c) {
     auto finite = [](double v) { return v == v && v - v == 0.0; };
-    return mccl_params_valid(c.filter) && c.every_n_cycles >= 1 && finite(c.init_sigma_xy_in) &&
+    return mcl_params_valid(c.filter) && c.every_n_cycles >= 1 && finite(c.init_sigma_xy_in) &&
            finite(c.init_sigma_heading_deg) && finite(c.gain) && finite(c.max_correction_in) &&
            c.init_sigma_xy_in >= 0.0 && c.init_sigma_heading_deg >= 0.0 && c.gain > 0.0 && c.gain <= 1.0 &&
            c.max_correction_in > 0.0;

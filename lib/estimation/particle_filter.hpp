@@ -27,7 +27,7 @@
 // Der Filter liegt nicht auf dem Stack des Steuer-Tasks (N Partikel × 6 Werte): als static/global anlegen.
 namespace frostbyte {
 
-struct McclParams {
+struct MclParams {
     double sigma_range_in = 0.0;       // Streuung der Distanzmessung (Messmodell)
     double outlier_fraction = 0.0;     // Anteil Ausreißer im Messmodell (0…1); hält Gewichte von Null weg
     double min_range_in = 0.0;         // kürzere Messwerte zählen nicht
@@ -40,7 +40,7 @@ struct McclParams {
     double resample_n_eff = 0.0;       // neu ziehen, wenn n_eff kleiner als dieser Anteil von N wird (0…1)
 };
 
-constexpr bool mccl_params_valid(const McclParams& p) {
+constexpr bool mcl_params_valid(const MclParams& p) {
     auto finite = [](double v) { return v == v && v - v == 0.0; };
     return finite(p.sigma_range_in) && finite(p.outlier_fraction) && finite(p.min_range_in) && finite(p.max_range_in) &&
            finite(p.occlusion_margin_in) && finite(p.motion_xy_per_in) && finite(p.motion_xy_floor_in) &&
@@ -86,7 +86,7 @@ class ParticleFilter {
     static_assert(N >= 2, "mindestens zwei Partikel");
 
 public:
-    ParticleFilter(const McclParams& p, std::uint64_t seed) : p_(p), rng_(seed) { init(Pose{}, 0.0, 0.0); }
+    ParticleFilter(const MclParams& p, std::uint64_t seed) : p_(p), rng_(seed) { init(Pose{}, 0.0, 0.0); }
 
     // Wolke um pose, Streuung sigma_xy_in (Position) und sigma_heading_deg; alle Gewichte gleich.
     void init(const Pose& pose, double sigma_xy_in, double sigma_heading_deg) {
@@ -247,7 +247,7 @@ private:
         spread_in_ = std::sqrt(v / wsum);
     }
 
-    McclParams p_;
+    MclParams p_;
     Rng rng_;
     std::array<Particle, N> a_{};
     std::array<Particle, N> b_{};

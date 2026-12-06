@@ -1,8 +1,10 @@
 # ADR-058: Partikelfilter (MCL) aus Odometrie und Distanzsensoren
 
 Status: angenommen (6. Dez 2026), Ticket D-22. Zuschnitt mit dem Advisor (Opus) abgestimmt: eigener Zufallsgenerator in lib/,
-Verdeckung gegen die ganze Wolke, Einbau als eigene Klasse neben Localization (kleine Berührung mit den offenen PRs #155–#158),
-Byte-Gleichheit mit main als Beweis, dass "aus" nichts ändert.
+Einbau als eigene Klasse neben Localization (kleine Berührung mit den offenen PRs #155–#158), Byte-Gleichheit mit main als Beweis,
+dass "aus" nichts ändert. Abweichung vom Rat: Der Advisor schlug vor, Verdeckung gegen die Schätzung zu prüfen; umgesetzt ist die
+Prüfung gegen die ganze Wolke (siehe unten), weil mit falscher Startpose sonst gute Messwerte abgelehnt würden. Der Advisor hat das
+im Review bestätigt.
 
 ## Kontext
 D-21 (ADR-056) korrigiert eine Koordinate gezielt an einer Wand (Routen-Befehl). Der Partikelfilter (Monte-Carlo-Lokalisierung,
@@ -34,7 +36,7 @@ Distanzsensoren, ohne dass der Roboter dafür anhalten oder sich zur Wand stelle
   Vergleich: `python3 tools/mcl_compare.py`.
 
 ## Rechenzeit
-Laptop (Test `ParticleFilter: Rechenzeit…`): ≈ 23 µs je Takt (predict + update, 4 Sensoren) bei N = 200. Das Brain (Cortex-A9,
+Laptop (Test `ParticleFilter: Rechenzeit…`, CMake ohne Build-Typ = ohne Optimierung, also eher pessimistisch): ≈ 23 µs je Takt (predict + update, 4 Sensoren) bei N = 200. Das Brain (Cortex-A9,
 667 MHz, keine schnelle Fließkomma-Mathe-Bibliothek) ist grob 20–50× langsamer: **etwa 0,5–1,2 ms je Takt** bei N = 200, bei
 N = 150 entsprechend weniger. Das Budget ist 2 ms je 10-ms-Takt für die Lokalisierung insgesamt; daher
 **N = 150 und `every_n_cycles = 2`** als Startwert (halbiert die mittlere Last, die Messungen kommen ohnehin nur mit etwa
@@ -43,6 +45,7 @@ N = 150 entsprechend weniger. Das Budget ist 2 ms je 10-ms-Takt für die Lokalis
 ersetzt aber die Messung nicht.
 
 ## Vergleich in der Simulation (20 Läufe, Seed 1, Skills-Routen, Positionsfehler gegen die wahre Pose in Zoll)
+"Ende" = letzte Logzeile (Matchende), nicht das Ende einer einzelnen Route.
 Alle Modellzahlen sind Schätzwerte (`sim_params.json`, "schaetzung"); das Ergebnis zeigt die Richtung, nicht Zentimeter.
 
 | Rauschen | GPS | MCL | Stacker Ende Mittel / P95 | Runner Ende Mittel / P95 |
@@ -59,11 +62,14 @@ Alle Modellzahlen sind Schätzwerte (`sim_params.json`, "schaetzung"); das Ergeb
 **Ergebnis:** Ohne GPS hilft der Filter deutlich, wenn die Odometrie schlecht ist (harsh: Runner 11,4 → 1,6 in, Stacker 3,0 → 1,2 in;
 realistic Runner 2,6 → 0,9 in), bei guter Odometrie (realistic, Stacker) bringt er nichts (1,1 → 1,3 in). **Mit GPS macht er es
 schlechter** (0,1 → 0,3…1,0 in): das GPS ist in der Simulation schon auf etwa 0,1 in genau, und das Rauschen der Schätzung des Filters
-(etwa 1 in) kommt obenauf. Empfehlung daher: **MCL nur ohne GPS einschalten** (bzw. wenn das GPS am Feld ausfällt); am Roboter erst
+(etwa 1 in, nicht einzeln gemessen) kommt obenauf. Empfehlung daher: **MCL nur ohne GPS einschalten** (bzw. wenn das GPS am Feld ausfällt); am Roboter erst
 nach der Hardware-Prüfung. Das GPS-Modell der Simulation ist geschätzt; am echten Feld (Metallzaun, Reflexionen) kann es schlechter
 sein, dann ändert sich das Bild.
 
 ## Stolperfallen
+- Versuch, das Heading der Partikel jeden Takt neu aus dem IMU-Heading zu setzen (statt die Drehung aufzusummieren): schlechter
+  (z. B. harsh ohne GPS Runner 8,3 statt 1,6 in; mit GPS Stacker 1,3 statt 0,7 in). Die Heading-Streuung der Wolke fängt offenbar
+  den Fehler des IMU-Headings mit ab; deshalb bleibt es beim Aufsummieren mit kleinem Rauschen.
 - Das Messmodell muss zur Streuung der Wolke passen: bei σ_Messung = 0,6 in und einer Wolke von 10 in fand der Filter die
   Wahrheit nicht (kein Partikel nahe genug am Gewichtsgipfel). Startwert 1,5 in; bei besserem Sensor erst die Wolke verkleinern.
 - Zwei Sensoren allein können mehrdeutig sein (ein Strahl auf die x-Wand, einer auf die y-Wand erlauben zwei Posen). Die Reichweite
@@ -71,6 +77,8 @@ sein, dann ändert sich das Bild.
 - Der Filter korrigiert nur x und y. Ein falsches IMU-Heading (Kalibrierung) bleibt falsch und verschmiert die Wolke.
 
 ## Nachweise
+- Determinismus mit Filter an: `params_harsh_nogps_mcl` (lokalisierung, distanz, mcl an, GPS aus), 20 Skills-Läufe, `--noise harsh
+  --seed 1`, zweimal → 40 CSV ab Zeile 2 identisch (von Hand; nicht in `test/cli_determinism.cmake`, das nur mit Fixtures läuft).
 - Byte-gleich: main gegen Branch, 20 Skills-Läufe + `--demo --seed 1` + `bench.py --lokalisierung --runs 3` → 175 CSV ab Zeile 2
   identisch (`mcl.aktiv` aus).
 - Tests: Rng (Referenzwerte splitmix64), Filter (Konvergenz aus 10 in Startfehler, Verdeckung/ungültig/unsicher, Heading-Naht,

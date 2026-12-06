@@ -16,8 +16,8 @@ namespace {
 constexpr double half_in = 50.0;
 constexpr int N = 200;
 
-McclParams params() {
-    McclParams p;
+MclParams params() {
+    MclParams p;
     p.sigma_range_in = 1.5;
     p.outlier_fraction = 0.05;
     p.min_range_in = 1.0;
@@ -197,17 +197,17 @@ TEST_CASE("ParticleFilter: nicht endliche Eingaben verändern nichts") {
     CHECK(dist(f.estimate(), before) < 3.0);
 }
 
-TEST_CASE("McclParams: Prüfung der Werte") {
-    CHECK(mccl_params_valid(params()));
-    McclParams p = params();
+TEST_CASE("MclParams: Prüfung der Werte") {
+    CHECK(mcl_params_valid(params()));
+    MclParams p = params();
     p.sigma_range_in = 0.0;
-    CHECK_FALSE(mccl_params_valid(p));
+    CHECK_FALSE(mcl_params_valid(p));
     p = params();
     p.outlier_fraction = 1.5;
-    CHECK_FALSE(mccl_params_valid(p));
+    CHECK_FALSE(mcl_params_valid(p));
     p = params();
     p.max_range_in = std::numeric_limits<double>::quiet_NaN();
-    CHECK_FALSE(mccl_params_valid(p));
+    CHECK_FALSE(mcl_params_valid(p));
 }
 
 TEST_CASE("ParticleFilter: Rechenzeit je Takt (predict + update, 4 Sensoren) bleibt weit unter dem Budget") {
