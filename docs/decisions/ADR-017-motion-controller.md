@@ -146,7 +146,9 @@ prüfen; LemLib-Adapter muss im Roboter-Build wirklich linken (geprüft: mit `mo
   (Designated Initializers in config/ bleiben gültig). Standard und Wert in config/: **pid** (byte-gleiche Sim-Logs).
 - Im Modus profile planen `move_to` und `turn_to` das Profil im ersten gültigen Pose-Takt (`request()` kennt die Pose
   nicht) über den Startabstand bzw. den gewrappten Startwinkel. Der PID regelt nur den Abstand zur Referenz
-  (Restweg − Referenz-Restweg), dazu kommt die Vorsteuerung. Drehung: dieselben kS/kV/kA je Rad, umgerechnet über
+  ((Restweg − Referenz-Restweg), bei `move_to` wie der Fahranteil auf die Blickrichtung projiziert:
+  (d − Referenz-Restweg)·cos Lenkfehler), dazu kommt die Vorsteuerung. Ohne die Projektion ergab ein schräger Start sofort
+  den Fehler d₀·(cos − 1) < 0, und der Roboter fuhr beim Eindrehen rückwärts (Test: bis 0,8 in bei 60°; Fund des Advisors). Drehung: dieselben kS/kV/kA je Rad, umgerechnet über
   `track_width_in/2` (keine eigenen Dreh-Werte). `move_to`: die Vorsteuerung wird mit max(0, cos Lenkfehler) gewichtet,
   damit sie quer oder abgewandt nicht in die falsche Richtung schiebt.
 - Nach Profilende greift exakt der alte Weg (Referenz 0): `near_in`, `approached_`, `min_move_v` (gilt weiter, damit
@@ -169,12 +171,13 @@ schlechteste Variante (kS/kA ±30 %, kV ±15 %), nicht der Nennlauf.
 | Roboter | Modus | bestanden | schlechteste Variante | mit `--fehler` (bestanden / schlechteste) | Dauer Mittel |
 | --- | --- | --- | --- | --- | --- |
 | Stacker | pid | 85 % | 73 % | 84 % / 71 % | 6,7 s |
-| Stacker | profile | **96 %** | **80 %** | **98 % / 83 %** | 7,3 s |
+| Stacker | profile | **96 %** | **79 %** | **98 % / 84 %** | 7,4 s |
 | Runner | pid | 94 % | 83 % | 93 % / 79 % | 5,1 s |
-| Runner | profile | **99 %** | **90 %** | **99 % / 90 %** | 6,4 s |
+| Runner | profile | **99 %** | **90 %** | **99 % / 90 %** | 6,5 s |
 
 - Größter Gewinn bei Drehungen (Stacker turn_180 41 → 89 %, Runner 79 → 100 %) und kurzen Geraden (Stacker straight_12
-  73 → 100 %). Schwach bleibt turn_90 (Stacker 78 %, Runner 89 %).
+  73 → 100 %). Schwach bleibt turn_90. Alle Szenarien starten ausgerichtet (offset_24x3 ≈ 7°); ein Szenario mit schrägem Start
+  gehört zu D-17.
 - Preis: Geraden dauern länger (Runner straight_79 2,2 → 3,2 s), weil v_max (35/36 in/s) unter der Höchstgeschwindigkeit
   (~58 in/s) liegt, um 2 V Reserve zu halten.
 - Skills-Routen (20 Läufe, `--gains` beide profile): Punkte Median 81 = 81, aber 10-%-Quantil 70,5 → 61; keine
@@ -183,4 +186,5 @@ schlechteste Variante (kS/kA ±30 %, kV ±15 %), nicht der Nennlauf.
   wenn kS/kV/kA gemessen sind (SIM-08/D-10) und die Profilgrenzen auf Zeit getunt sind (Folgeticket D-17).
 - Rat des Advisors (Opus): nur Trapez, Felder ans Ende, Regressionstest pid und reine Vorsteuer-Prüfung mit PID = 0,
   Vergleich nur mit `--perturb` (sonst kennt die Vorsteuerung das Modell perfekt), `min_move_v` nach Profilende
-  unverändert, Byte-Gleichheit prüfen, ohne klaren Gewinn bleibt pid Standard.
+  unverändert, Byte-Gleichheit prüfen, ohne klaren Gewinn bleibt pid Standard; vor /finish: Planabweichung wie `along`
+  projizieren (schräger Start), danach Prüfstand und Skills-Vergleich wiederholen (Zahlen oben sind nach dem Fix).
