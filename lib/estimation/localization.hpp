@@ -16,7 +16,7 @@
 
 // Lokalisierung (D-18, ADR-053): liefert einmal je Steuertakt die Pose, die der Roboter benutzt. Heute steckt dahinter die
 // FallbackOdometry (2 Tracking-Räder + IMU, Rückfall auf die Antriebsencoder, ADR-018), davor optional ImuPair (zweite IMU,
-// D-19, ADR-054), dazu GPS (D-20); D-21/D-22 (Distanzsensoren) hängen sich hier ein. Drei Teile:
+// D-19, ADR-055), dazu GPS (D-20); D-21/D-22 (Distanzsensoren) hängen sich hier ein. Drei Teile:
 //   LocalizationInputs        Rohwerte eines Takts in Zoll/Grad mit Gültigkeit (reine Daten, testbar ohne Geräte)
 //   read_localization_inputs  liest die HAL-Geräte und rechnet um (Raddurchmesser, Übersetzung, Vorzeichen aus config/)
 //   Localization              besitzt die Odometrie; meldet den Übergang in den Rückfall als Log-Token
@@ -62,7 +62,7 @@ struct SensorScale {
     int imu2_sign = 0;                       // wie imu_sign für die zweite IMU; nur mit imu_count = 2 geprüft
 };
 
-// Zweite IMU (D-19, ADR-054). enabled kommt in config/ aus sensors.imu_count == 2 (eine Quelle). Ohne zweite IMU werden
+// Zweite IMU (D-19, ADR-055). enabled kommt in config/ aus sensors.imu_count == 2 (eine Quelle). Ohne zweite IMU werden
 // imu2_sign und disagree_deg nicht geprüft und ImuPair nicht benutzt (das Heading der IMU geht unverändert durch).
 struct ImuPairConfig {
     bool enabled = false;

@@ -5,7 +5,7 @@
 #include "core/units.hpp"
 #include "estimation/drive_odometry.hpp"
 
-// Zwei IMUs -> ein Heading (D-19, ADR-054). Sitzt vor der FallbackOdometry: die bekommt ein Heading und ein Gültig-Flag wie
+// Zwei IMUs -> ein Heading (D-19, ADR-055). Sitzt vor der FallbackOdometry: die bekommt ein Heading und ein Gültig-Flag wie
 // von einer IMU und prüft es weiter wie bisher. Solange beide IMUs gut sind, ist das Heading ihr Mittelwert; fällt eine aus
 // (ungültig, Sprung, eingefroren) oder laufen sie weiter als disagree_deg auseinander, geht es endgültig (bis reset) mit
 // der anderen weiter. Erst ungültig sind beide weg; dann schaltet die FallbackOdometry darunter um (ODO:FALLBACK:IMU).

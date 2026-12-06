@@ -1,4 +1,4 @@
-# ADR-054: Zweite IMU – Mittelung, Widerspruch, Rückfall auf eine IMU (ImuPair)
+# ADR-055: Zweite IMU – Mittelung, Widerspruch, Rückfall auf eine IMU (ImuPair)
 
 Status: angenommen (6. Dez 2026), Ticket D-19. Rat des Advisors (Opus) vor dem ersten Code: Heading aus Zuwächsen statt aus
 gemittelten Absolutwerten (Umbruch ±180°, kein Sprung beim Umschalten); je IMU ein Wächter aus der vorhandenen DriveOdometry statt

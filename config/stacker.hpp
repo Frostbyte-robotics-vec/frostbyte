@@ -72,7 +72,7 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
-    // Zweite IMU (D-19, ADR-054): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
+    // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
     // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
     // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
     .imu2 = {.enabled = sensors.imu_count == 2, .disagree_deg = 4.0},
