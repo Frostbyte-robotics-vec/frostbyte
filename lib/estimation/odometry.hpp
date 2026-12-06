@@ -43,6 +43,13 @@ public:
         last_imu_deg_ = imu_heading_deg;
     }
 
+    // Überschreibt nur die Pose; Bezugswerte bleiben (anders als reset()). Für den Wand-Reset (D-21) und die
+    // Stacker-Odometrie mit Rückfall (D-08).
+    void set_pose(const Pose& pose) {
+        pose_ = pose;
+        pose_.heading_deg = wrap_deg(pose.heading_deg);
+    }
+
     const Pose& pose() const { return pose_; }
 
 private:

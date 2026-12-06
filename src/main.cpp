@@ -87,7 +87,7 @@ frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 // config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
 frostbyte::Localization g_localization(config::localization);
 frostbyte::LocalizationDevices
-    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS, &Track par 2
+    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS, &Track par 2, &IMU2
 // Taktzeit der Lokalisierung (GPS-Tempo-Grenze, D-20) muss zum Steuertakt passen.
 static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &&
                   control_period_ms - config::localization.cycle_s * 1000.0 < 1e-9,

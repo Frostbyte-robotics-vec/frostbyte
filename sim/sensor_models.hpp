@@ -6,6 +6,7 @@
 
 #include "estimation/gps_fusion.hpp"
 #include "estimation/odometry.hpp"
+#include "sim/distance_model.hpp"
 #include "sim/json.hpp"
 #include "sim/rng.hpp"
 
@@ -47,7 +48,7 @@ struct FusionSimParams {
 };
 
 // Lokalisierung wie am Roboter (D-25, sim/localization_sim.hpp). Ohne Block "lokalisierung" aus.
-enum class FaultSensor { none, parallel, perpendicular, imu, drive, parallel2 };
+enum class FaultSensor { none, parallel, perpendicular, imu, drive, imu2, parallel2 };
 
 // Ausfall-Szenario: ab from_s ist diese Quelle ungültig (Kabel gezogen). none = kein Ausfall.
 struct LocalizationFault {
@@ -62,12 +63,20 @@ struct Parallel2SimParams {
     double y_in = 0.0;
 };
 
+// Zweite IMU (D-19): eigenes Modell mit eigenem Zufallsstrom. aktiv schaltet in der Simulation imu_count = 2 ein (wie
+// fusion.aktiv das GPS); die Schwelle disagree_deg kommt aus config/.
+struct Imu2SimParams {
+    bool enabled = false;
+    ImuParams imu{};
+};
+
 struct LocalizationSimParams {
     bool enabled = false;
     TrackingGeometry mount{};        // physische Lage der Tracking-Räder (Sensormodell), x vorn / y links, Zoll
     OdometryParams drive_encoder{};  // Antriebsencoder links/rechts: Skalierungsfehler und Rauschen je Takt
     LocalizationFault fault{};
     Parallel2SimParams parallel2{};
+    Imu2SimParams imu2{};
 };
 
 struct SensorParams {
@@ -77,6 +86,7 @@ struct SensorParams {
     GpsParams gps;
     FusionSimParams fusion;
     LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
+    DistanceSimParams distance;          // D-21, sim/distance_model.hpp
     double noise_scale = 1.0;
 };
 

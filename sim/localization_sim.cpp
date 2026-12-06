@@ -13,7 +13,14 @@ namespace {
 
 // Eigene Ströme der Lokalisierung (D-25); odometry/imu/gps (1–3) in sensor_models.cpp bleiben unberührt.
 // 8 = zweite IMU (D-19), 9 = Distanzsensoren (D-21), 10 = zweites Parallelrad (D-28).
-enum LocStream : std::uint64_t { parallel_id = 4, perpendicular_id = 5, left_id = 6, right_id = 7, parallel2_id = 10 };
+enum LocStream : std::uint64_t {
+    parallel_id = 4,
+    perpendicular_id = 5,
+    left_id = 6,
+    right_id = 7,
+    imu2_id = 8,
+    parallel2_id = 10
+};
 
 std::uint64_t sub_seed(std::uint64_t seed, LocStream id) { return Rng(seed ^ (id * 0xD1B54A32D192ED03ull)).next(); }
 
@@ -40,10 +47,12 @@ FaultSensor fault_sensor(const std::string& s) {
         return FaultSensor::imu;
     if (s == "antrieb")
         return FaultSensor::drive;
+    if (s == "imu2")
+        return FaultSensor::imu2;
     if (s == "parallel2")
         return FaultSensor::parallel2;
     throw std::runtime_error(
-        "sim_params lokalisierung.ausfall.sensor: parallel, parallel2, quer, imu oder antrieb, nicht " + s);
+        "sim_params lokalisierung.ausfall.sensor: parallel, parallel2, quer, imu, imu2 oder antrieb, nicht " + s);
 }
 
 double finite_or(double v, double fallback) { return std::isfinite(v) ? v : fallback; }
@@ -65,6 +74,13 @@ LocalizationSimParams load_localization_params(const Json& sensoren) {
         p.fault.sensor = fault_sensor(f->at("sensor").as_string());
         p.fault.from_s = non_negative(*f, "ab_s");
     }
+    if (const Json* i = b->find("imu2")) {
+        p.imu2.enabled = i->at("aktiv").as_bool();
+        p.imu2.imu.drift_deg_per_min = non_negative(*i, "drift_deg_pro_min");
+        p.imu2.imu.sigma_deg = non_negative(*i, "sigma_deg");
+    }
+    if (p.fault.sensor == FaultSensor::imu2 && !p.imu2.enabled)
+        throw std::runtime_error("sim_params lokalisierung.ausfall.sensor imu2 braucht imu2.aktiv");
     if (const Json* q = b->find("parallel2")) {
         p.parallel2.enabled = q->at("aktiv").as_bool();
         p.parallel2.y_in = number(*q, "y_in");
@@ -85,13 +101,16 @@ LocalizationConfig sim_localization_config(const LocalizationConfig& robot, cons
                           .parallel_sign = 1,
                           .perpendicular_sign = 1,
                           .imu_sign = 1,
-                          .parallel2_sign = 1};
+                          .parallel2_sign = 1,
+                          .imu2_sign = 1};
     c.odometry.geometry.parallel_y_in = finite_or(robot.odometry.geometry.parallel_y_in, p.mount.parallel_y_in);
     c.odometry.geometry.perpendicular_x_in =
         finite_or(robot.odometry.geometry.perpendicular_x_in, p.mount.perpendicular_x_in);
     c.odometry.drive.track_width_in = finite_or(robot.odometry.drive.track_width_in, track_width_in);
     c.gps.enabled = gps_enabled;
     c.gps.mount = GpsMount{};
+    // D-19: zweite IMU an/aus nur über die Simulation (wie GPS über fusion.aktiv); Vorzeichen neutral, Schwelle aus config/.
+    c.imu2.enabled = p.imu2.enabled;
     // D-28: zweites Parallelrad an/aus nur über die Simulation; Lage aus config/, solange endlich, sonst Modellwert.
     c.parallel2.enabled = p.parallel2.enabled;
     c.parallel2.y_in = finite_or(robot.parallel2.y_in, p.parallel2.y_in);
@@ -107,6 +126,13 @@ TrackingSensorModel::TrackingSensorModel(const LocalizationSimParams& p, const O
       right_(p.drive_encoder, noise_scale, sub_seed(seed, right_id)) {
     if (p.parallel2.enabled)
         parallel2_.emplace(tracking, noise_scale, sub_seed(seed, parallel2_id));
+    if (p.imu2.enabled)
+        imu2_.emplace(p.imu2.imu, noise_scale, sub_seed(seed, imu2_id));
+}
+
+void TrackingSensorModel::measure_imu2(double true_heading_deg, double t_s) {
+    if (imu2_)
+        imu2_deg_ = imu2_->measure_deg(true_heading_deg, t_s);
 }
 
 void TrackingSensorModel::step(const Pose& before, const Pose& after, double dleft_in, double dright_in) {
@@ -141,6 +167,8 @@ LocalizationInputs TrackingSensorModel::inputs(double imu_deg, const GpsReading&
     in.perpendicular_valid = !(failed && p_.fault.sensor == FaultSensor::perpendicular);
     in.imu_heading_deg = imu_deg;
     in.imu_valid = !(failed && p_.fault.sensor == FaultSensor::imu);
+    in.imu2_heading_deg = imu2_deg_;
+    in.imu2_valid = imu2_.has_value() && !(failed && p_.fault.sensor == FaultSensor::imu2);
     in.gps = gps;
     return in;
 }

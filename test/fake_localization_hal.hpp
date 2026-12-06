@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/logger.hpp"
+#include "hal/interface/distance.hpp"
 #include "hal/interface/gps.hpp"
 #include "hal/interface/imu.hpp"
 #include "hal/interface/motor.hpp"
@@ -39,6 +40,14 @@ public:
     bool connected() const override { return is_connected; }
     double deg = 0.0;
     bool is_calibrating = false;
+    bool is_connected = true;
+};
+
+class FakeDistance : public hal::DistanceSensor {
+public:
+    hal::DistanceReading read() const override { return is_connected ? reading : hal::DistanceReading{}; }
+    bool connected() const override { return is_connected; }
+    hal::DistanceReading reading;
     bool is_connected = true;
 };
 
