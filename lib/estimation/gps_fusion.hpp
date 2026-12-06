@@ -58,6 +58,12 @@ public:
         return pose_;
     }
 
+    // Die Odometrie-Pose wurde außerhalb von update() versetzt (Wand-Reset, D-21): korrigierte Pose neu = Odometrie + bisherige
+    // Korrektur. Ergebnis und Ausreißerzählung bleiben.
+    void follow(const Pose& odo) {
+        pose_ = Pose{odo.x_in + dx_in_, odo.y_in + dy_in_, wrap_deg(odo.heading_deg + dheading_deg_)};
+    }
+
     const Pose& pose() const { return pose_; }
     GpsResult last_result() const { return result_; }
 

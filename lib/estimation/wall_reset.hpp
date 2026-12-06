@@ -41,6 +41,25 @@ struct WallResetParams {
     int min_confidence = 0;         // Konfidenz des Geräts darunter = unsicher (nur, wenn es eine liefert)
 };
 
+constexpr bool distance_params_valid(const WallResetParams& p) {
+    auto finite = [](double v) { return v == v && v - v == 0.0; };
+    return finite(p.min_range_in) && finite(p.max_range_in) && finite(p.max_angle_deg) && finite(p.max_jump_in) &&
+           finite(p.corner_margin_in) && p.min_range_in >= 0.0 && p.max_range_in > p.min_range_in &&
+           p.max_angle_deg > 0.0 && p.max_angle_deg < 90.0 && p.max_jump_in > 0.0 && p.corner_margin_in >= 0.0 &&
+           p.min_confidence >= 0 && p.min_confidence <= 63;
+}
+
+// Die vier Einbauorte (Reihenfolge = Index in DistanceConfig::mount und Name im Routen-Befehl wall_reset).
+enum class DistanceSide { front = 0, back = 1, left = 2, right = 3 };
+constexpr int kDistanceSides = 4;
+
+// Distanzsensoren je Roboter (config/). Ein Sensor mit nicht endlicher Einbaulage gilt als nicht verbaut bzw. nicht gemessen.
+struct DistanceConfig {
+    DistanceMount mount[kDistanceSides]{};
+    WallResetParams wall{};
+    int samples = 1;  // Messwerte je Wand-Reset (Median), Routen-Befehl wall_reset
+};
+
 enum class WallSide { none, plus_x, minus_x, plus_y, minus_y };
 enum class WallAxis { none, x, y };
 enum class WallResult { accepted, invalid, low_confidence, out_of_range, angle, jump, corner };

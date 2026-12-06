@@ -8,6 +8,7 @@
 #include "estimation/gps_fusion.hpp"
 #include "estimation/gps_mount.hpp"
 #include "estimation/pose.hpp"
+#include "estimation/wall_reset.hpp"
 #include "hal/interface/gps.hpp"
 #include "hal/interface/imu.hpp"
 #include "hal/interface/motor.hpp"
@@ -23,15 +24,17 @@
 // dann wird nicht gerechnet, statt mit geratenen Werten eine falsche Pose zu liefern.
 namespace frostbyte {
 
-// Sensor-Ausstattung je Roboter (config/). Umgesetzt sind heute 1 IMU, GPS optional (D-20), keine Distanzsensoren; mehr
-// lehnt sensors_supported() ab, bis D-19 (zweite IMU) und D-21 (Distanzsensoren) es einbauen.
+// Sensor-Ausstattung je Roboter (config/). Umgesetzt sind heute 1 IMU, GPS optional (D-20), bis 4 Distanzsensoren für den
+// Wand-Reset (D-21, config distance); mehr lehnt sensors_supported() ab, bis D-19 (zweite IMU) es einbaut.
 struct SensorSuite {
     int imu_count = 1;
     bool has_gps = false;
     int distance_count = 0;
 };
 
-constexpr bool sensors_supported(const SensorSuite& s) { return s.imu_count == 1 && s.distance_count == 0; }
+constexpr bool sensors_supported(const SensorSuite& s) {
+    return s.imu_count == 1 && s.distance_count >= 0 && s.distance_count <= 4;
+}
 
 struct LocalizationInputs {
     double left_in = 0.0;   // Wegsumme linke Antriebsseite
@@ -205,6 +208,19 @@ public:
     // Pose, die der Roboter benutzt: Odometrie, mit GPS (has_gps) korrigiert.
     const Pose& pose() const { return gps_enabled_ && started_ ? fusion_.pose() : odo_.pose(); }
     const Pose& odometry_pose() const { return odo_.pose(); }
+
+    // Wand-Reset (D-21, ADR-056): f aus wall_fix() auf pose(). Angenommen -> die benutzte Pose rückt auf f.axis um f.jump_in;
+    // Bezugswerte, Rückfall und GPS-Korrektur bleiben. false (nichts geändert): nicht gestartet, abgelehnt oder unsinnig.
+    bool apply_wall_fix(const WallFix& f) {
+        if (!started_ || f.result != WallResult::accepted || f.axis == WallAxis::none || !std::isfinite(f.jump_in))
+            return false;
+        Pose p = odo_.pose();
+        (f.axis == WallAxis::x ? p.x_in : p.y_in) += f.jump_in;
+        odo_.set_pose(p);
+        if (gps_enabled_)
+            fusion_.follow(odo_.pose());
+        return true;
+    }
     GpsResult gps_result() const { return gps_enabled_ ? fusion_.last_result() : GpsResult::no_data; }
     // GPS-Messung des letzten Takts (Drehmittelpunkt); valid = false ohne GPS oder ohne Messung.
     const GpsReading& last_gps() const { return last_gps_; }

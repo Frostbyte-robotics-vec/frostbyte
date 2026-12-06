@@ -28,9 +28,9 @@ inline constexpr double footprint_in = 24.0;  // SG2
 //   sobald die Odometrie verdrahtet wird (Ticket D-13).
 
 // Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
-// sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, Distanzsensoren D-21.
+// sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, bis 4 Distanzsensoren (D-21, unten `distance`).
 inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
-static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-21)");
+static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -71,6 +71,26 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+};
+
+// Distanzsensoren und Wand-Reset (D-21, ADR-056). sensors.distance_count = 0, bis die Sensoren verbaut sind.
+// TODO(HW): Einbaulage je Sensor messen (x vorn / y links vom Drehmittelpunkt, Blickrichtung gegen den Uhrzeigersinn; vorn 0,
+//   hinten 180, links 90, rechts -90 grad) und Ports (D-13). NaN = nicht gemessen: wall_reset mit diesem Sensor scheitert.
+// Schwellen: Software-Entscheidung (Startwerte). Reichweite 2…78 in (PROS-Distanzsensor bis etwa 2000 mm), Wand hoechstens
+// 15 grad schraeg, Korrektur hoechstens 4 in, zweite Wand mindestens 6 in weiter, Konfidenz ab 30 von 63, Median aus 5 Messungen.
+// TODO(HW): an der Wand nachmessen (Hardware-Pruefung D-21, Werte nach D-24).
+inline constexpr frostbyte::DistanceConfig distance{
+    .mount = {{std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 0.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 180.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 90.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), -90.0}},
+    .wall = {.min_range_in = 2.0,
+             .max_range_in = 78.0,
+             .max_angle_deg = 15.0,
+             .max_jump_in = 4.0,
+             .corner_margin_in = 6.0,
+             .min_confidence = 30},
+    .samples = 5,
 };
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
