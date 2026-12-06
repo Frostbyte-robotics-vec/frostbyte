@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "estimation/localization.hpp"
 #include "sim/drive.hpp"
@@ -21,7 +22,7 @@ LocalizationSimParams load_localization_params(const Json& sensoren);
 // LocalizationConfig für die Simulation: Schwellen und Fusionswerte aus config/ (wie am Roboter). Nicht endliche Felder
 // (nicht gemessen, TODO(HW)) ersetzt die Simulation durch ihre Modellwerte (Einbaulage, Spurbreite): die Software kennt die
 // Einbaulage dann genau. Endliche Werte aus config/ bleiben. Die Umrechnung Grad -> Zoll braucht die Simulation nicht (sie
-// liefert Zoll), deshalb neutral (1, Vorzeichen +1). GPS am Drehmittelpunkt (Einbaulage 0), an/aus wie fusion.aktiv.
+// liefert Zoll), deshalb neutral (1, Vorzeichen +1). GPS am Drehmittelpunkt (Einbaulage 0), an/aus wie fusion.aktiv. Zweite IMU an/aus wie lokalisierung.imu2.aktiv (D-19).
 // Wirft, wenn cycle_s nicht zum Steuertakt der Simulation passt.
 LocalizationConfig sim_localization_config(const LocalizationConfig& robot, const LocalizationSimParams& p,
                                            double track_width_in, bool gps_enabled, double cycle_s);
@@ -36,6 +37,9 @@ public:
     // Ein Steuertakt: wahre Pose vorher/nachher und Weg der Antriebsseiten in diesem Takt.
     void step(const Pose& before, const Pose& after, double dleft_in, double dright_in);
 
+    // Zweite IMU (nur mit imu2.aktiv): misst die wahre Blickrichtung dieses Takts; ohne imu2 ohne Wirkung (kein Zufall).
+    void measure_imu2(double true_heading_deg, double t_s);
+
     // Rohwerte für Localization; imu_deg schon gemessen (ImuModel), gps schon am Drehmittelpunkt. Ausfall nach t_s.
     LocalizationInputs inputs(double imu_deg, const GpsReading& gps, double t_s) const;
 
@@ -45,6 +49,8 @@ private:
     OdometryModel perpendicular_;
     OdometryModel left_;
     OdometryModel right_;
+    std::optional<ImuModel> imu2_;
+    double imu2_deg_ = 0.0;
 };
 
 }  // namespace frostbyte::sim

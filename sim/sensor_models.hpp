@@ -48,7 +48,7 @@ struct FusionSimParams {
 };
 
 // Lokalisierung wie am Roboter (D-25, sim/localization_sim.hpp). Ohne Block "lokalisierung" aus.
-enum class FaultSensor { none, parallel, perpendicular, imu, drive };
+enum class FaultSensor { none, parallel, perpendicular, imu, drive, imu2 };
 
 // Ausfall-Szenario: ab from_s ist diese Quelle ungültig (Kabel gezogen). none = kein Ausfall.
 struct LocalizationFault {
@@ -56,11 +56,19 @@ struct LocalizationFault {
     double from_s = 0.0;
 };
 
+// Zweite IMU (D-19): eigenes Modell mit eigenem Zufallsstrom. aktiv schaltet in der Simulation imu_count = 2 ein (wie
+// fusion.aktiv das GPS); die Schwelle disagree_deg kommt aus config/.
+struct Imu2SimParams {
+    bool enabled = false;
+    ImuParams imu{};
+};
+
 struct LocalizationSimParams {
     bool enabled = false;
     TrackingGeometry mount{};        // physische Lage der Tracking-Räder (Sensormodell), x vorn / y links, Zoll
     OdometryParams drive_encoder{};  // Antriebsencoder links/rechts: Skalierungsfehler und Rauschen je Takt
     LocalizationFault fault{};
+    Imu2SimParams imu2{};
 };
 
 struct SensorParams {

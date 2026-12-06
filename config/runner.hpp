@@ -32,9 +32,12 @@ inline constexpr double tracking_wheel_diameter_in = 2.75;  // nominell 2.752, C
 inline constexpr double track_width_in = 11.57;             // Mitte Rad links bis Mitte Rad rechts, CAD
 
 // Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
-// sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, bis 4 Distanzsensoren (D-21, unten `distance`).
+// sensors: umgesetzt sind 2 Tracking-Raeder + 1 oder 2 IMUs (D-19), GPS optional (D-20), bis 4 Distanzsensoren (D-21, unten
+// `distance`).
+// imu_count = 2 erst, wenn die zweite IMU verbaut ist (Hardware-Entscheidung); dann scale.imu2_sign und Port (D-13) eintragen.
 inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
-static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19)");
+static_assert(frostbyte::sensors_supported(sensors),
+              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -74,6 +77,10 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
+    // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
+    // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
+    .imu2 = {.enabled = sensors.imu_count == 2, .disagree_deg = 4.0},
 };
 
 // Distanzsensoren und Wand-Reset (D-21, ADR-056). sensors.distance_count = 0, bis die Sensoren verbaut sind.

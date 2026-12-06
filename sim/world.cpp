@@ -364,6 +364,10 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         const double asym = draw_asymmetry(s.faults.asymmetrie, r.sensor_seed);
         if (asym != 0.0)
             r.drive->set_side_gain(1.0 + asym, 1.0 - asym);
+        if (s.faults.akku_einbruch_V_pro_V > 0.0)  // SIM-53
+            r.drive->set_battery_sag(s.faults.akku_einbruch_V_pro_V);
+        if (s.faults.dreh_reibung_V > 0.0)
+            r.drive->set_turn_friction(s.faults.dreh_reibung_V);
         if (s.faults.totzeit_ms > 0)
             r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), RobotRun::Delayed{});
         OdometryParams odo_p = s.sensors.odometry;
@@ -379,6 +383,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             // D-25: Localization wie am Roboter; GPS läuft dann darin (kein zweiter Fusionspfad).
             LocalizationSimParams lp = s.sensors.localization;
             lp.drive_encoder.resolution_in = s.faults.encoder_aufloesung_in;
+            lp.imu2.imu.resolution_deg = s.faults.imu_aufloesung_deg;
             r.loc_sensors.emplace(lp, odo_p, s.sensors.noise_scale, r.sensor_seed);
             const frostbyte::LocalizationConfig& robot_loc =
                 s.self == RouteRobot::stacker ? config::stacker::localization : config::runner::localization;
@@ -458,6 +463,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     r.loc_left_in = r.drive->links_in();
                     r.loc_right_in = r.drive->rechts_in();
                     const double h_deg = r.imu->measure_deg(truth.h_deg, t_ms / 1000.0);
+                    r.loc_sensors->measure_imu2(truth.h_deg, t_ms / 1000.0);
                     GpsReading reading;
                     if (r.setup.sensors.fusion.enabled) {
                         r.gps_sample = r.gps->measure(truth.x_in, truth.y_in, truth.h_deg, r.speed_in_s());
@@ -580,7 +586,9 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     const Pose p = r.drive->pose();
                     r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
                 }
-                if (r.loc) {  // D-25: Token wie record_with_localization (erst ODO:FALLBACK, dann GPS), Zeile gelingt immer
+                if (r.loc) {  // D-25: Token wie record_with_localization (IMU:SINGLE, ODO:FALLBACK, GPS), Zeile gelingt immer
+                    if (const char* t = r.loc->pending_imu_event())
+                        r.add_event(t);
                     if (const char* t = r.loc->pending_event())
                         r.add_event(t);
                     if (const char* t = r.loc->pending_gps_event())
