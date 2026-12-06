@@ -2,7 +2,7 @@
 id: SIM-54
 phase: "5"
 titel: Midfield-Größe: Kantenlänge 34,05 in statt 48 in (Zeichnung S. 108), Simulation und Parkposen prüfen
-status: todo
+status: blocked
 owner:
 branch:
 depends: []
@@ -35,8 +35,12 @@ Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit
 - Punkte: Ticket auf main übernehmen und `branch` korrigieren (auf dem Branch steht claude/intelligent-tesla-j13pyc);
   test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen;
   Kommentar in sim/game.hpp:33-34 ohne festen Wert. Details im PR-Kommentar.
+**Blockiert (6. Dez 2026, DAVIDCOPCOP/Claude, /auto):** wartet auf die Entscheidung des Menschen zur Lesart der 34,05 in (Messung am Feld oder Q&A).
+Neu aus DOC-04: Die Zeichnung „Tape Line Specifications“ ist in v2.2 unverändert (gleiche Bilddatei, Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“);
+das Glossar sagt „Midfield … bounded by the inner edges of the white tape line square“. Fertiger Q&A-Post dazu: tasks/DOC-03.md, Post 5. Danach Status todo und PR #143 weiterführen.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (Befund aus dem vollständigen Lesen des Game Manual v2.1) · –
 2026-12-06 · arjanssen (Claude) · KI-Review PR #143: Empfehlung ändern, Punkte in der Übergabe · –
+2026-12-06 · DAVIDCOPCOP (Claude) · Status blocked: Lesart der 34,05 in nur durch Menschen (Messung/Q&A, DOC-03 Post 5); Befund aus v2.2 in der Übergabe · –
