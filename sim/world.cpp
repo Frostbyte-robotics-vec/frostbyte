@@ -362,6 +362,10 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         const double asym = draw_asymmetry(s.faults.asymmetrie, r.sensor_seed);
         if (asym != 0.0)
             r.drive->set_side_gain(1.0 + asym, 1.0 - asym);
+        if (s.faults.akku_einbruch_V_pro_V > 0.0)  // SIM-53
+            r.drive->set_battery_sag(s.faults.akku_einbruch_V_pro_V);
+        if (s.faults.dreh_reibung_V > 0.0)
+            r.drive->set_turn_friction(s.faults.dreh_reibung_V);
         if (s.faults.totzeit_ms > 0)
             r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), RobotRun::Delayed{});
         OdometryParams odo_p = s.sensors.odometry;

@@ -51,6 +51,14 @@ public:
         gain_links_ = links;
         gain_rechts_ = rechts;
     }
+    // Akku-Einbruch (SIM-53): ein Akku für beide Seiten. Die Spannungsgrenze sinkt je Schritt um
+    // v_pro_v · (|V_links − kV·v_links| + |V_rechts − kV·v_rechts|) (Momentanspannung als Maß für den Strom),
+    // nie unter 0 und nie über akku_V. 0 = aus (Standard).
+    void set_battery_sag(double v_pro_v) { sag_v_pro_v_ = v_pro_v; }
+    // Drehreibung (SIM-53, Reifen schrubben): Gegenspannung auf den Drehanteil, rechts −f·d, links +f·d mit
+    // d = (v_r − v_l) / (|v_l| + |v_r|) in [−1, 1] (±1 = Punktdrehung, 0 = geradeaus; im Stand aus den Spannungen).
+    // Bremst nur die Drehung, nicht die Vorwärtsfahrt; stetig (kein sgn). 0 = aus (Standard).
+    void set_turn_friction(double volts) { turn_friction_V_ = volts; }
 
     // Wahre Pose; h_deg in (-180, 180].
     Pose pose() const;
@@ -77,7 +85,8 @@ private:
     };
 
     void step_side(Side& s, double volts, double dt_s) const;
-    void brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s) const;
+    double turn_share(double links_V, double rechts_V) const;
+    void brake_side(Side& s, ::frostbyte::DriveBrake mode, double dt_s, double scrub_V = 0.0) const;
 
     DriveParams p_;
     double x_in_;
@@ -85,6 +94,8 @@ private:
     double h_deg_;  // immer in (-180, 180]
     double gain_links_ = 1.0;
     double gain_rechts_ = 1.0;
+    double sag_v_pro_v_ = 0.0;
+    double turn_friction_V_ = 0.0;
     Side links_;
     Side rechts_;
 };
