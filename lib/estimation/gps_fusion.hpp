@@ -84,4 +84,36 @@ private:
     Pose pose_;
 };
 
+// Token der Spalte `event` (docs/log_format.md) für ein GPS-Ergebnis (D-20); no_data -> nullptr.
+inline const char* gps_token(GpsResult r) {
+    switch (r) {
+        case GpsResult::no_data: return nullptr;
+        case GpsResult::bad_quality: return "GPS:BAD_QUALITY";
+        case GpsResult::too_fast: return "GPS:TOO_FAST";
+        case GpsResult::outlier: return "GPS:OUTLIER";
+        case GpsResult::accepted: return "GPS:ACCEPTED";
+    }
+    return nullptr;
+}
+
+// GPS-Ergebnis fürs Log (Roboter und Simulation, D-20): ein Token, wenn sich das Ergebnis seit der zuletzt aufgezeichneten
+// Zeile geändert hat. Takte ohne Messung (no_data) zählen nicht, sonst stünde bei seltenen Messungen in fast jeder Zeile ein
+// Token; ein Hin und Zurück zwischen zwei Zeilen ergibt keins (das Log zeigt Zustände je Zeile, nicht jeden Takt).
+class GpsEventTracker {
+public:
+    void observe(GpsResult r) {
+        if (r != GpsResult::no_data)
+            current_ = r;
+    }
+    const char* pending() const { return current_ != logged_ ? gps_token(current_) : nullptr; }
+    // Die Zeile mit dem Token ist aufgezeichnet.
+    void clear() { logged_ = current_; }
+    // Neuer Lauf: das erste echte Ergebnis wird wieder gemeldet.
+    void reset() { current_ = logged_ = GpsResult::no_data; }
+
+private:
+    GpsResult current_ = GpsResult::no_data;
+    GpsResult logged_ = GpsResult::no_data;
+};
+
 }  // namespace frostbyte

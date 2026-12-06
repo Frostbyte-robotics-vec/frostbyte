@@ -2,7 +2,7 @@
 id: SIM-53
 phase: "5"
 titel: Fahrmodell: Akku-Spannung sinkt mit Strom, Drehschlupf/-reibung (schaltbar wie SIM-50)
-status: in_progress
+status: review
 owner: arjanssen
 branch: ticket/sim-53
 depends: [SIM-50]
@@ -46,3 +46,4 @@ Radtempo bei Punktdrehung gegen geradeaus vergleichen (ergibt dreh_reibung_V); b
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (aus SIM-50 abgespalten) · –
 2026-12-06 · arjanssen (Claude) · Akku-Einbruch, Drehreibung, Prüfstand vorher/nachher, ADR-008-Nachtrag · –
+2026-12-06 · arjanssen (Claude) · PR #149 geöffnet, CI grün (beide Roboter), Status review · –

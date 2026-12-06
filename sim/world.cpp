@@ -7,8 +7,11 @@
 #include <ostream>
 #include <stdexcept>
 
+#include "config/runner.hpp"
+#include "config/stacker.hpp"
 #include "core/log_format.hpp"
 #include "sim/json.hpp"
+#include "sim/localization_sim.hpp"
 #include "sim/route_parser.hpp"
 #include "sim/rules.hpp"
 
@@ -130,6 +133,13 @@ struct RobotRun {
     std::optional<Pose> est;          // Pose, die Regler und Route sehen (mit Fusion: Odometrie plus GPS-Korrektur)
     Pose odo_pose;                    // reine Odometrie (Wegmesser + IMU), Eingang der Fusion
     std::optional<GpsFusion> fusion;  // SIM-44, nur wenn sensoren.fusion.aktiv
+    GpsEventTracker gps_events;       // D-20: GPS-Token bei Wechsel des Ergebnisses, wie am Roboter
+    // D-25: Pose mit Localization wie am Roboter (nur wenn sensoren.lokalisierung.aktiv); dann laufen odo/fusion nicht.
+    std::optional<TrackingSensorModel> loc_sensors;
+    std::optional<frostbyte::Localization> loc;
+    Pose loc_truth;            // wahre Pose beim letzten Steuertakt (Weg der Tracking-Räder)
+    double loc_left_in = 0.0;  // Weg der Antriebsseiten beim letzten Steuertakt
+    double loc_right_in = 0.0;
     GpsSample gps_sample;
     double last_dist_in = 0.0;
     double last_measured_in = 0.0;
@@ -282,6 +292,10 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
         }
         r.drive = load_drive_params(params, name);
         r.sensors = load_sensor_params(params, name, cfg.noise_profile);
+        // Fusionswerte wie am Roboter (D-20). Der Schalter bleibt in sim_params.json und hängt nicht an sensors.has_gps
+        // (beide Roboter haben heute kein GPS; die Sim-Zahlen aus SIM-44/SIM-46 setzen die Fusion voraus).
+        r.sensors.fusion.params = self == RouteRobot::stacker ? config::stacker::localization.gps.fusion
+                                                              : config::runner::localization.gps.fusion;
         r.faults = load_fault_params(params, name, cfg.schritt_ms);
         const Json& umriss = params.at("roboter").at(name).at("umriss_in");
         r.length_in = umriss.at("laenge").as_number();
@@ -363,8 +377,22 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         r.gps.emplace(s.sensors.gps, s.sensors.noise_scale, r.sensor_seed);
         r.est = *s.start;  // der Roboter kennt seine Startpose
         r.odo_pose = *s.start;
-        if (s.sensors.fusion.enabled)
+        if (s.sensors.localization.enabled) {
+            // D-25: Localization wie am Roboter; GPS läuft dann darin (kein zweiter Fusionspfad).
+            LocalizationSimParams lp = s.sensors.localization;
+            lp.drive_encoder.resolution_in = s.faults.encoder_aufloesung_in;
+            r.loc_sensors.emplace(lp, odo_p, s.sensors.noise_scale, r.sensor_seed);
+            const frostbyte::LocalizationConfig& robot_loc =
+                s.self == RouteRobot::stacker ? config::stacker::localization : config::runner::localization;
+            r.loc.emplace(sim_localization_config(robot_loc, lp, s.drive.spurbreite_in, s.sensors.fusion.enabled,
+                                                  cfg.steuer_ms / 1000.0));
+            if (!r.loc->ready())
+                throw std::runtime_error("lokalisierung: Localization nicht bereit (config/ und sim_params prüfen)");
+            r.loc->request_reset(frostbyte::Pose{s.start->x_in, s.start->y_in, s.start->h_deg});
+            r.loc_truth = *s.start;
+        } else if (s.sensors.fusion.enabled) {
             r.fusion.emplace(s.sensors.fusion.params);
+        }
         // SG3 (Höhe) prüft die Schleife unten in jedem Schritt aus dem Lift-Winkel (SIM-32); beim Start steht der Lift unten.
         RobotRuleState rs;
         rs.length_in = s.length_in;
@@ -395,27 +423,48 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             for (RobotRun& r : runs) {
                 if (!r.drive)
                     continue;
-                const double d = r.dist_in();
-                r.odo->step(d - r.last_dist_in);
-                r.last_dist_in = d;
-                const double step_in = r.odo->measured_in() - r.last_measured_in;
-                r.last_measured_in = r.odo->measured_in();
-                const double h_deg = r.imu->measure_deg(r.drive->pose().h_deg, t_ms / 1000.0);
-                const double h_rad = h_deg * pi / 180.0;
-                r.odo_pose = Pose{r.odo_pose.x_in + step_in * std::cos(h_rad),
-                                  r.odo_pose.y_in + step_in * std::sin(h_rad), h_deg};
-                if (r.fusion) {
-                    // GPS in jedem Steuertakt (nicht nur beim Logschritt); das Log zeigt dieselbe Messung.
-                    const Pose p = r.drive->pose();
-                    r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
-                    const GpsReading reading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
+                if (r.loc) {
+                    // D-25: Sensormodelle -> LocalizationInputs -> Localization (IMU einmal je Takt gemessen).
+                    const Pose truth = r.drive->pose();
+                    r.loc_sensors->step(r.loc_truth, truth, r.drive->links_in() - r.loc_left_in,
+                                        r.drive->rechts_in() - r.loc_right_in);
+                    r.loc_truth = truth;
+                    r.loc_left_in = r.drive->links_in();
+                    r.loc_right_in = r.drive->rechts_in();
+                    const double h_deg = r.imu->measure_deg(truth.h_deg, t_ms / 1000.0);
+                    GpsReading reading;
+                    if (r.setup.sensors.fusion.enabled) {
+                        r.gps_sample = r.gps->measure(truth.x_in, truth.y_in, truth.h_deg, r.speed_in_s());
+                        reading = GpsReading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
                                              r.gps_sample.heading_deg, r.gps_sample.error_in};
-                    const frostbyte::Pose f =
-                        r.fusion->update(frostbyte::Pose{r.odo_pose.x_in, r.odo_pose.y_in, r.odo_pose.h_deg}, reading,
-                                         step_in / (cfg.steuer_ms / 1000.0));
-                    r.est = Pose{f.x_in, f.y_in, f.heading_deg};
+                    }
+                    r.loc->update(r.loc_sensors->inputs(h_deg, reading, t_ms / 1000.0));
+                    const frostbyte::Pose& lp = r.loc->pose();
+                    r.est = Pose{lp.x_in, lp.y_in, lp.heading_deg};
                 } else {
-                    r.est = r.odo_pose;
+                    const double d = r.dist_in();
+                    r.odo->step(d - r.last_dist_in);
+                    r.last_dist_in = d;
+                    const double step_in = r.odo->measured_in() - r.last_measured_in;
+                    r.last_measured_in = r.odo->measured_in();
+                    const double h_deg = r.imu->measure_deg(r.drive->pose().h_deg, t_ms / 1000.0);
+                    const double h_rad = h_deg * pi / 180.0;
+                    r.odo_pose = Pose{r.odo_pose.x_in + step_in * std::cos(h_rad),
+                                      r.odo_pose.y_in + step_in * std::sin(h_rad), h_deg};
+                    if (r.fusion) {
+                        // GPS in jedem Steuertakt (nicht nur beim Logschritt); das Log zeigt dieselbe Messung.
+                        const Pose p = r.drive->pose();
+                        r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
+                        const GpsReading reading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
+                                                 r.gps_sample.heading_deg, r.gps_sample.error_in};
+                        const frostbyte::Pose f =
+                            r.fusion->update(frostbyte::Pose{r.odo_pose.x_in, r.odo_pose.y_in, r.odo_pose.h_deg},
+                                             reading, step_in / (cfg.steuer_ms / 1000.0));
+                        r.gps_events.observe(r.fusion->last_result());
+                        r.est = Pose{f.x_in, f.y_in, f.heading_deg};
+                    } else {
+                        r.est = r.odo_pose;
+                    }
                 }
                 if (r.setup.closed_loop) {
                     r.held_cmd = r.setup.closed_loop(t_ms, *r.est);
@@ -498,9 +547,19 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             }
             for (int i = 0; i < 2; ++i) {
                 RobotRun& r = runs[i];
-                if (r.drive && !r.fusion) {
+                if (r.drive && !r.fusion && !(r.loc && r.setup.sensors.fusion.enabled)) {
                     const Pose p = r.drive->pose();
                     r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
+                }
+                if (r.loc) {  // D-25: Token wie record_with_localization (erst ODO:FALLBACK, dann GPS), Zeile gelingt immer
+                    if (const char* t = r.loc->pending_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_gps_event())
+                        r.add_event(t);
+                    r.loc->clear_event();
+                } else if (const char* gps_token = r.gps_events.pending()) {  // GPS-Token zuletzt (D-20)
+                    r.add_event(gps_token);
+                    r.gps_events.clear();
                 }
                 logs[i]->row(t_ms, truth_of(r), r.est, r.drive ? &r.gps_sample : nullptr, r.events, r.route_step,
                              game ? std::optional<GameCols>(GameCols{game->score(mid), game->cups(i), game->pins(i),

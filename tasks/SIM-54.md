@@ -30,8 +30,13 @@ docs/rules_vexu_skills.md (Abschnitt 6.2), SIM-33, A-13, A-09, field/field.json,
 Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit der Zeichnung vergleichen.
 
 ## Übergabe
-—
+**PR #143 (Entwurf, tivonlim89), Branch ticket/sim-54: nicht neu anfangen.** KI-Review 2026-12-06: Empfehlung ändern.
+- Offen (Mensch): Lesart der 34,05 in (31,55 / 30,8 / 34,05) durch Messung am Feld oder VEX-Q&A (DOC-03).
+- Punkte: Ticket auf main übernehmen und `branch` korrigieren (auf dem Branch steht claude/intelligent-tesla-j13pyc);
+  test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen;
+  Kommentar in sim/game.hpp:33-34 ohne festen Wert. Details im PR-Kommentar.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (Befund aus dem vollständigen Lesen des Game Manual v2.1) · –
+2026-12-06 · arjanssen (Claude) · KI-Review PR #143: Empfehlung ändern, Punkte in der Übergabe · –

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "estimation/gps_fusion.hpp"
+#include "estimation/odometry.hpp"
 #include "sim/json.hpp"
 #include "sim/rng.hpp"
 
@@ -38,10 +39,27 @@ struct GpsParams {
     double quality_loss_per_in_s = 0.0;  // Güteverlust je Zoll/Sekunde Fahrgeschwindigkeit
 };
 
-// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus.
+// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus. params setzt
+// load_config() aus config/<roboter>.hpp (localization.gps.fusion, D-20): eine Quelle für Roboter und Simulation.
 struct FusionSimParams {
     bool enabled = false;
     GpsFusionParams params{};
+};
+
+// Lokalisierung wie am Roboter (D-25, sim/localization_sim.hpp). Ohne Block "lokalisierung" aus.
+enum class FaultSensor { none, parallel, perpendicular, imu, drive };
+
+// Ausfall-Szenario: ab from_s ist diese Quelle ungültig (Kabel gezogen). none = kein Ausfall.
+struct LocalizationFault {
+    FaultSensor sensor = FaultSensor::none;
+    double from_s = 0.0;
+};
+
+struct LocalizationSimParams {
+    bool enabled = false;
+    TrackingGeometry mount{};        // physische Lage der Tracking-Räder (Sensormodell), x vorn / y links, Zoll
+    OdometryParams drive_encoder{};  // Antriebsencoder links/rechts: Skalierungsfehler und Rauschen je Takt
+    LocalizationFault fault{};
 };
 
 struct SensorParams {
@@ -50,6 +68,7 @@ struct SensorParams {
     ImuParams imu;
     GpsParams gps;
     FusionSimParams fusion;
+    LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
     double noise_scale = 1.0;
 };
 

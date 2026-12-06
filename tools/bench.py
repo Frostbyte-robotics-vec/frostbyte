@@ -18,6 +18,8 @@ Ausgabe: <out>/bench.csv (eine Zeile je Lauf), <out>/bench.md (Tabelle), Zusamme
 
 Fehlerquellen (SIM-50): --fehler schaltet roboter.<name>.fehlerquellen (Totzeit, Encoder-/IMU-Auflösung, Asymmetrie)
 in einer Kopie der Parameter ein (<out>/params_fehler.json); sim_params.json selbst bleibt aus.
+Lokalisierung (D-25): --lokalisierung rechnet die Pose wie am Roboter (Localization, Tracking-Räder, Rückfall), ebenfalls
+in einer Kopie (<out>/params_lokalisierung.json); mit --fehler zusammen kombinierbar.
 
 Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte laufen (Variante „nominal“ = unverändert).
   Jede Variante zieht je Roboter: kS, kV, kA, Spurbreite, mu relativ (± Anteil) und die Akkuspannung absolut (Bereich).
@@ -29,7 +31,8 @@ Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte la
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
   --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
-                              (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold), z. B.
+                              (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold;
+                              motion.mode=pid,profile), z. B.
                               --robot stacker --sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1"
   Rangfolge: Anteil bestanden (alle Szenarien) ↓, dann schlechtestes P95 in Ruhe / Grenze ↑, dann mittlere Dauer ↑.
   Ausgabe: <out>/sweep.md, <out>/sweep.csv, je Kandidat <out>/cand_NN/ (gains.json, bench.md). Ergebnis ist ein
@@ -80,6 +83,8 @@ SCENARIOS = [
     Scenario("straight_79", "move", (-39.37, 0.0, 0.0), target_xy=(39.37, 0.0)),
     Scenario("diag_34", "move", (-12.0, -12.0, 0.0), target_xy=(12.0, 12.0)),  # erst drehen (45°), dann fahren
     Scenario("offset_24x3", "move", (-12.0, 0.0, 0.0), target_xy=(12.0, 3.0)),  # kleiner Querversatz (SIM-48)
+    # D-17: 60° schräg zum Ziel, 40 in. Das Profil startet sofort, der Roboter muss erst eindrehen.
+    Scenario("skew60_40", "move", (-20.0, 0.0, 60.0), target_xy=(20.0, 0.0)),
     Scenario("turn_45", "turn", (0.0, 0.0, 0.0), target_h=45.0),
     Scenario("turn_90", "turn", (0.0, 0.0, 0.0), target_h=90.0),
     Scenario("turn_180", "turn", (0.0, 0.0, 0.0), target_h=179.0),  # 179: Drehrichtung eindeutig
@@ -344,21 +349,33 @@ def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir, gains=None)
     return results
 
 
-def params_with_faults(src, dst):
-    """Kopie von src mit fehlerquellen.aktiv = true für beide Roboter (SIM-50). Ohne Block: Fehler."""
+def _params_with_switch(src, dst, path, flag):
+    """Kopie von src mit roboter.<name>.<path...>.aktiv = true für beide Roboter. Ohne Block: Fehler."""
     try:
         with open(src, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError) as e:
         raise BenchError(f"Parameter nicht lesbar: {src}: {e}")
     for robot in ("stacker", "runner"):
-        block = data.get("roboter", {}).get(robot, {}).get("fehlerquellen")
+        block = data.get("roboter", {}).get(robot, {})
+        for key in path:
+            block = block.get(key) if isinstance(block, dict) else None
         if not isinstance(block, dict):
-            raise BenchError(f"--fehler: roboter.{robot}.fehlerquellen fehlt in {src}")
+            raise BenchError(f"{flag}: roboter.{robot}.{'.'.join(path)} fehlt in {src}")
         block["aktiv"] = True
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     return dst
+
+
+def params_with_faults(src, dst):
+    """Kopie von src mit fehlerquellen.aktiv = true für beide Roboter (SIM-50). Ohne Block: Fehler."""
+    return _params_with_switch(src, dst, ("fehlerquellen",), "--fehler")
+
+
+def params_with_localization(src, dst):
+    """Kopie von src mit sensoren.lokalisierung.aktiv = true für beide Roboter (D-25). Ohne Block: Fehler."""
+    return _params_with_switch(src, dst, ("sensoren", "lokalisierung"), "--lokalisierung")
 
 
 # Streubereiche der Fahrwerte (SIM-51): relative Anteile für roboter.<name>.antrieb, absoluter Bereich für den Akku.
@@ -463,7 +480,8 @@ def worst_variants(results, limit_in, limit_deg):
 
 
 GAIN_BLOCKS = ("lateral", "angular", "motion", "drive")
-BRAKE_MODES = ("off", "coast", "brake", "hold")  # drive.brake_mode (D-16), einziges Textfeld
+BRAKE_MODES = ("off", "coast", "brake", "hold")  # drive.brake_mode (D-16), Textfeld
+MOTION_MODES = ("pid", "profile")  # motion.mode (D-15), Textfeld
 
 
 def parse_sweep(spec):
@@ -483,6 +501,10 @@ def parse_sweep(spec):
             values = [v.strip() for v in vals.split(",")]
             if keys[2] != "brake_mode" or not values or any(v not in BRAKE_MODES for v in values):
                 raise BenchError(f"--sweep: drive kennt nur brake_mode={','.join(BRAKE_MODES)}: '{part}'")
+        elif keys[1:] == ("motion", "mode"):
+            values = [v.strip() for v in vals.split(",")]
+            if not values or any(v not in MOTION_MODES for v in values):
+                raise BenchError(f"--sweep: motion.mode kennt nur {','.join(MOTION_MODES)}: '{part}'")
         else:
             try:
                 values = [float(v) for v in vals.split(",")]
@@ -547,7 +569,7 @@ def render_md(summary, args, worst=None):
         "# Regler-Prüfstand (SIM-49)",
         "",
         f"Läufe je Szenario: {args.runs} (Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · "
-        f"Parameter: `{os.path.relpath(args.params, ROOT)}`{' (Fehlerquellen an)' if args.fehler else ''} · Grenze: {args.limit_cm} cm / {args.limit_deg}°",
+        f"Parameter: `{os.path.relpath(args.params, ROOT)}`{' (Fehlerquellen an)' if args.fehler else ''}{' (Lokalisierung an)' if args.lokalisierung else ''} · Grenze: {args.limit_cm} cm / {args.limit_deg}°",
         "",
         "Fehler als Mittel / P95 / Max; Fahrten in **cm**, Drehungen in **Grad**. "
         "gesamt = wahr − Ziel beim Ende der Bewegung, in Ruhe = dasselbe 0,5 s später (ausgerollt), "
@@ -626,6 +648,7 @@ def run_sweep(args, robots, scenarios, base):
         f"(Seed {args.seed}–{args.seed + args.runs - 1}) · Rauschen: {args.noise} · Grenze: {args.limit_cm} cm / "
         f"{args.limit_deg}°" + (f" · Basis: `{args.gains}`" if args.gains else "")
         + (" · Fehlerquellen an" if args.fehler else "")
+        + (" · Lokalisierung an" if args.lokalisierung else "")
         + (f" · Varianten: nominal + {len(args.variants) - 1} (Seed {args.perturb_seed}, `{args.perturb_range}`)"
            if len(args.variants) > 1 else ""), "",
         "Rangfolge: bestanden in der schlechtesten Variante ↓ (ohne --perturb = bestanden), dann bestanden ↓, dann "
@@ -663,6 +686,8 @@ def main(argv=None):
     ap.add_argument("--limit-deg", type=float, default=2.0)
     ap.add_argument("--gains", default="", help="JSON mit Reglerwerten (SIM-52), ersetzt Felder aus config/")
     ap.add_argument("--fehler", action="store_true", help="Fehlerquellen einschalten (SIM-50)")
+    ap.add_argument("--lokalisierung", action="store_true",
+                    help="Pose mit Localization wie am Roboter (D-25, sensoren.lokalisierung)")
     ap.add_argument("--perturb", type=int, default=0, help="Anzahl gestreuter Varianten der Fahrwerte (SIM-51)")
     ap.add_argument("--perturb-seed", type=int, default=1)
     ap.add_argument("--perturb-range", default=PERTURB_DEFAULT)
@@ -683,6 +708,10 @@ def main(argv=None):
         if args.fehler:
             os.makedirs(args.out, exist_ok=True)
             args.params = params_with_faults(args.params, os.path.join(os.path.abspath(args.out), "params_fehler.json"))
+        if args.lokalisierung:
+            os.makedirs(args.out, exist_ok=True)
+            args.params = params_with_localization(args.params,
+                                                   os.path.join(os.path.abspath(args.out), "params_lokalisierung.json"))
         if args.perturb < 0:
             raise BenchError("--perturb muss ≥ 0 sein")
         args.variants = make_variants(args.params, args.perturb, args.perturb_seed,

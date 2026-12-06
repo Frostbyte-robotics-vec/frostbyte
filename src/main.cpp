@@ -5,6 +5,7 @@
 #include "control/tuning_store.hpp"
 #include "core/control_loop.hpp"
 #include "core/logger.hpp"                      // Log v1: Schlange Steuer-Task -> Logger-Task -> SD (F-05, ADR-047)
+#include "estimation/localization.hpp"          // Pose je Takt (D-18)
 #include "hal/pros/pros_controller_output.hpp"  // Vibration und Anzeige am Controller (C-04)
 #include "hal/pros/pros_devices.hpp"  // prueft nur, dass die PROS-Wrapper kompilieren; instanziert wird erst mit den Ports (TODO(HW))
 #include "hal/pros/pros_log_sink.hpp"  // Log-Datei auf der SD-Karte (F-05)
@@ -81,6 +82,17 @@ frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 // Restzeit/Besitz/Lift-Zustand hinein. Disabled -> Halt bleibt Sache dieses Aufrufs (siehe TODO im Steuer-Task).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 
+// Lokalisierung (D-18, ADR-053): Pose einmal je Takt aus FallbackOdometry. Die Geraete legt D-13 an, sobald Ports (F-09)
+// und Getriebe/Bremsmodus feststehen (TODO(HW)); bis dahin sind alle Zeiger leer und es wird nicht gerechnet. Ebenso, solange
+// config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
+frostbyte::Localization g_localization(config::localization);
+frostbyte::LocalizationDevices
+    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS
+// Taktzeit der Lokalisierung (GPS-Tempo-Grenze, D-20) muss zum Steuertakt passen.
+static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &&
+                  control_period_ms - config::localization.cycle_s * 1000.0 < 1e-9,
+              "config::localization.cycle_s passt nicht zum Steuertakt");
+
 // Release-Stand (L-03): Defines kommen aus dem Makefile; fehlen sie (z. B. IDE-Build), steht "?" bzw. "-" da.
 #ifndef FB_VERSION
 #define FB_VERSION "?"
@@ -116,14 +128,23 @@ void control_task(void*) {
         const std::uint32_t begin_us = micros_u32();
         loop.begin(begin_us);
         const frostbyte::Phase phase = g_phase.get();
-        if (phase != last_phase) {
+        const bool phase_entered = phase != last_phase;  // nur in diesem Takt wahr (phase_changed wartet auf das Log)
+        if (phase_entered) {
             phase_start_ms = pros::millis();
             phase_changed = true;
             // Maxima je Phase: Ausreisser beim Start (initialize, LCD) sollen den Fahrbetrieb nicht ueberdecken.
             loop.reset_stats();
             last_phase = phase;
         }
-        // TODO: Sensoren lesen, Odometrie, Logik, Regler, Motoren schreiben (je nach phase).
+        // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
+        // im ersten Takt mit gueltigen Rohwerten erfuellt (z. B. erst nach der IMU-Kalibrierung); sonst fortschreiben.
+        if (g_localization.ready() && g_loc_devices.complete(config::sensors.has_gps)) {
+            if (phase_entered && phase != frostbyte::Phase::Disabled)
+                g_localization.request_reset(frostbyte::Pose{});  // TODO(A-12): Startpose aus der gewaehlten Route
+            g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale,
+                                                                      config::localization.gps.mount));
+        }
+        // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
             // Nur kopieren (ADR-047): kein Schreiben, kein Blockieren. cpu_ms ist die Rechenzeit des Vortakts.
@@ -134,7 +155,8 @@ void control_task(void*) {
             if (phase_changed)
                 frostbyte::LogRecord::set_text(
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
-            if (g_log.record(rec))
+            // Pose und Rueckfall-Token (D-18); das Token bleibt offen, bis eine Zeile es aufgezeichnet hat (ADR-053).
+            if (frostbyte::record_with_localization(g_log, rec, g_localization))
                 phase_changed = false;
         }
         ++cycle_index;

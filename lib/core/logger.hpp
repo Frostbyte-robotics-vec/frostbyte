@@ -30,7 +30,7 @@ struct LogCadence {
 struct LogRecord {
     static constexpr std::size_t cycle_len = 12;
     static constexpr std::size_t route_step_len = 32;
-    static constexpr std::size_t event_len = 64;
+    static constexpr std::size_t event_len = 96;  // längste Kombination siehe test_localization_gps.cpp (D-20)
 
     double t_s = logfmt::none;
     double x_in = logfmt::none, y_in = logfmt::none, h_deg = logfmt::none;
@@ -55,6 +55,24 @@ struct LogRecord {
             for (; i + 1 < N && s[i]; ++i)
                 dst[i] = s[i];
         dst[i] = '\0';
+    }
+
+    // Hängt ein Ereignis-Token an (mit ";" getrennt, docs/log_format.md); bei Überlänge abgeschnitten; nullptr = nichts.
+    template <std::size_t N>
+    static void append_event(char (&dst)[N], const char* token) {
+        if (!token || !token[0])
+            return;
+        std::size_t i = 0;
+        while (i < N && dst[i])
+            ++i;
+        if (i > 0 && i + 1 < N)
+            dst[i++] = ';';
+        for (std::size_t k = 0; i + 1 < N && token[k]; ++k)
+            dst[i++] = token[k];
+        if (i < N)
+            dst[i] = '\0';
+        else
+            dst[N - 1] = '\0';
     }
 };
 

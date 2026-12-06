@@ -78,7 +78,9 @@ class ProsGps : public Gps {
 public:
     explicit ProsGps(std::uint8_t port) : gps_(port) {}
 
-    // TODO(HW): Ursprung, Achsrichtung und Heading-Bezug des GPS gegen die Feldkonvention prüfen.
+    // TODO(HW): Ursprung, Achsrichtung und Heading-Bezug des GPS gegen die Feldkonvention prüfen (hal/interface/gps.hpp:
+    //   gegen den Uhrzeigersinn positiv; PROS zählt das Heading vermutlich im Uhrzeigersinn). Keinen Offset an pros::Gps
+    //   geben: den Einbauversatz rechnet lib/estimation/gps_mount.hpp heraus (D-20).
     GpsReading read() const override {
         GpsReading r;
         if (!gps_.is_installed())

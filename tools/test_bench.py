@@ -62,6 +62,19 @@ class ScenarioTest(unittest.TestCase):
                 self.assertLessEqual(abs(x), half, sc.name)
                 self.assertLessEqual(abs(y), half, sc.name)
 
+    def test_skewed_start_scenario(self):
+        # D-17: Start 60° schräg zum Ziel, 36–48 in. Prüft, ob der Profilmodus beim Eindrehen davonläuft.
+        sc = {s.name: s for s in bench.SCENARIOS}["skew60_40"]
+        self.assertEqual(sc.kind, "move")
+        length = bench.math.dist(sc.start[:2], sc.target_xy)
+        self.assertGreaterEqual(length, 36.0)
+        self.assertLessEqual(length, 48.0)
+        bearing = bench.math.degrees(bench.math.atan2(sc.target_xy[1] - sc.start[1], sc.target_xy[0] - sc.start[0]))
+        self.assertAlmostEqual(abs(bench.wrap_deg(bearing - sc.start[2])), 60.0)
+        r = bench.scenario_route(sc)
+        self.assertIn("start pose x=-20 y=0 h=60", r)
+        self.assertIn("goto pose x=20 y=0 h=0", r)
+
 
 class MoveMetricsTest(unittest.TestCase):
     def test_errors_are_separated(self):
@@ -291,6 +304,40 @@ class FaultsTest(unittest.TestCase):
             self.assertFalse(data["roboter"][r]["fehlerquellen"]["aktiv"], r)
 
 
+class LocalizationSwitchTest(unittest.TestCase):
+    """D-25: --lokalisierung schaltet roboter.<name>.sensoren.lokalisierung in einer Kopie ein."""
+
+    def _params(self, robots):
+        d = tempfile.mkdtemp()
+        src = os.path.join(d, "p.json")
+        data = {"roboter": {r: {"sensoren": {"tracking": {}, **({"lokalisierung": {"aktiv": False, "parallel_y_in": 1.0}}
+                                                              if has else {})}}
+                            for r, has in robots.items()}}
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return d, src
+
+    def test_switches_on_copy_and_keeps_original(self):
+        d, src = self._params({"stacker": True, "runner": True})
+        dst = os.path.join(d, "out.json")
+        bench.params_with_localization(src, dst)
+        out = json.load(open(dst, encoding="utf-8"))
+        for r in ("stacker", "runner"):
+            self.assertTrue(out["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"])
+            self.assertEqual(out["roboter"][r]["sensoren"]["lokalisierung"]["parallel_y_in"], 1.0)
+        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["stacker"]["sensoren"]["lokalisierung"]["aktiv"])
+
+    def test_missing_block_is_error(self):
+        d, src = self._params({"stacker": True, "runner": False})
+        with self.assertRaises(bench.BenchError):
+            bench.params_with_localization(src, os.path.join(d, "out.json"))
+
+    def test_repo_params_have_inactive_blocks(self):
+        data = json.load(open(os.path.join(bench.ROOT, "sim", "sim_params.json"), encoding="utf-8"))
+        for r in ("stacker", "runner"):
+            self.assertFalse(data["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"], r)
+
+
 class PerturbTest(unittest.TestCase):
     DATA = {"roboter": {
         "stacker": {"antrieb": {"kS_V": 1.0, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12.0,
@@ -375,6 +422,20 @@ class BrakeSweepTest(unittest.TestCase):
 
     def test_drive_brake_mode_errors(self):
         for bad in ["stacker.drive.brake_mode=stop", "stacker.drive.mode=hold", "stacker.drive.brake_mode=1"]:
+            with self.assertRaises(bench.BenchError, msg=bad):
+                bench.parse_sweep(bad)
+
+
+class MotionModeSweepTest(unittest.TestCase):
+    def test_motion_mode_values_are_text(self):
+        axes = bench.parse_sweep("stacker.motion.mode=pid,profile;stacker.motion.turn_tol_deg=1")
+        self.assertEqual(axes[0], (("stacker", "motion", "mode"), ["pid", "profile"]))
+        label, g = bench.candidates(axes, {})[1]
+        self.assertEqual(g["stacker"]["motion"], {"mode": "profile", "turn_tol_deg": 1.0})
+        self.assertEqual(label, "stacker.motion.mode=profile stacker.motion.turn_tol_deg=1")
+
+    def test_motion_mode_errors(self):
+        for bad in ["stacker.motion.mode=trapez", "stacker.motion.mode=1", "stacker.motion.mode="]:
             with self.assertRaises(bench.BenchError, msg=bad):
                 bench.parse_sweep(bad)
 

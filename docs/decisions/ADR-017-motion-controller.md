@@ -136,3 +136,100 @@ prüfen; LemLib-Adapter muss im Roboter-Build wirklich linken (geprüft: mit `mo
   Die Totzeit (SIM-50) verzögert den Bremswunsch wie die Spannung. `closed_loop`/`motion_adapter` bremst nie.
   `off` ist byte-gleich zu vorher (Skills, `--demo`, Antriebsprüfungen; `test/cli_gains.cmake`).
 - Welcher V5-Modus `move_voltage(0)` entspricht, ist nicht gemessen; „brake = wie 0 V“ ist eine Annahme des Modells.
+
+## Nachtrag D-15 (6. Dez 2026): Trapezprofil und Vorsteuerung als eigener Modus
+- `lib/control/motion_profile.hpp`: `TrapezProfile` (aus dem Stand in den Stand, Dreieck bei kurzer Strecke, `sample(t)`
+  ist eine reine Funktion der Zeit, ab `duration_s()` exakt auf der Strecke) und `Feedforward`
+  (V = kS·sgn(v) + kV·v + kA·a; in Ruhe wirkt kS in Beschleunigungsrichtung). Kein PROS, kein dynamischer Speicher.
+- `MotionConfig::mode` (`pid` | `profile`) und die Felder `ff_ks_v`, `ff_kv_v_per_in_s`, `ff_ka_v_per_in_s2`,
+  `profile_v_max_in_s`, `profile_a_max_in_s2`, `profile_turn_v_max_deg_s`, `profile_turn_a_max_deg_s2`, alle am Ende
+  (Designated Initializers in config/ bleiben gültig). Standard und Wert in config/: **pid** (byte-gleiche Sim-Logs).
+- Im Modus profile planen `move_to` und `turn_to` das Profil im ersten gültigen Pose-Takt (`request()` kennt die Pose
+  nicht) über den Startabstand bzw. den gewrappten Startwinkel. Der PID regelt nur den Abstand zur Referenz
+  ((Restweg − Referenz-Restweg), bei `move_to` wie der Fahranteil auf die Blickrichtung projiziert:
+  (d − Referenz-Restweg)·cos Lenkfehler), dazu kommt die Vorsteuerung. Ohne die Projektion ergab ein schräger Start sofort
+  den Fehler d₀·(cos − 1) < 0, und der Roboter fuhr beim Eindrehen rückwärts (Test: bis 0,8 in bei 60°; Fund des Advisors). Drehung: dieselben kS/kV/kA je Rad, umgerechnet über
+  `track_width_in/2` (keine eigenen Dreh-Werte). `move_to`: die Vorsteuerung wird mit max(0, cos Lenkfehler) gewichtet,
+  damit sie quer oder abgewandt nicht in die falsche Richtung schiebt.
+- Nach Profilende greift exakt der alte Weg (Referenz 0): `near_in`, `approached_`, `min_move_v` (gilt weiter, damit
+  der Endanflug vergleichbar bleibt), Blocked, Timeout. **Beruhigung (settle) zählt erst nach Profilende**: ohne das
+  meldete der Regler done mit Restgeschwindigkeit, und der Roboter rollte aus (erster Prüfstandslauf: Stacker
+  straight_48 in Ruhe 70 % bestanden, Überschwingen klein, Fehler in Ruhe groß).
+- Ungültige Grenzen (≤ 0, NaN) → dieser Befehl fährt wie im Modus pid (Test). config/ wird per Test geprüft: Grenzen > 0
+  und Vorsteuerung bei v_max und a_max ≤ max_volts − 2 V (Reserve für den PID; sonst kappt `mix()` die Korrektur).
+- Annahme: jedes Profil startet aus dem Stand (v0 = 0). In Ketten ohne Halt (follow, direkt folgende goto) stimmt das
+  nicht genau; `follow` bleibt ohne Profil.
+- S-Profil (Ruckbegrenzung) **nicht gebaut**: das Trapez gewinnt im Prüfstand schon klar; S kostet Zeit, die in den
+  Skills-Routen bereits fehlt (siehe unten). Kommt nur mit eigenem Ticket, wenn am Roboter Rucken stört (Räder rutschen).
+- `--gains`: `motion.mode` ist Text (`pid`, `profile`), die Zahlfelder heißen wie im C++-Code; `bench.py --sweep` kennt
+  `<roboter>.motion.mode=pid,profile`.
+
+Prüfstand (tools/bench.py, 10 Szenarien × 10 Seeds, nominal + 8 gestreute Varianten `--perturb 8`, realistic,
+Grenze 2 cm / 2° in Ruhe). Die Vorsteuerwerte in config/ sind die Nennwerte aus sim_params.json; darum zählt die
+schlechteste Variante (kS/kA ±30 %, kV ±15 %), nicht der Nennlauf.
+
+| Roboter | Modus | bestanden | schlechteste Variante | mit `--fehler` (bestanden / schlechteste) | Dauer Mittel |
+| --- | --- | --- | --- | --- | --- |
+| Stacker | pid | 85 % | 73 % | 84 % / 71 % | 6,7 s |
+| Stacker | profile | **96 %** | **79 %** | **98 % / 84 %** | 7,4 s |
+| Runner | pid | 94 % | 83 % | 93 % / 79 % | 5,1 s |
+| Runner | profile | **99 %** | **90 %** | **99 % / 90 %** | 6,5 s |
+
+- Größter Gewinn bei Drehungen (Stacker turn_180 41 → 89 %, Runner 79 → 100 %) und kurzen Geraden (Stacker straight_12
+  73 → 100 %). Schwach bleibt turn_90. Alle Szenarien starten ausgerichtet (offset_24x3 ≈ 7°); ein Szenario mit schrägem Start
+  gehört zu D-17.
+- Preis: Geraden dauern länger (Runner straight_79 2,2 → 3,2 s), weil v_max (35/36 in/s) unter der Höchstgeschwindigkeit
+  (~58 in/s) liegt, um 2 V Reserve zu halten.
+- Skills-Routen (20 Läufe, `--gains` beide profile): Punkte Median 81 = 81, aber 10-%-Quantil 70,5 → 61; keine
+  Regelverstöße. Genauer, aber langsamer kostet in den heutigen Routen Punkte.
+- **Entscheidung: Standard bleibt pid.** Profile ist wählbar (`config::*::motion.mode` bzw. `--gains`). Umschalten erst,
+  wenn kS/kV/kA gemessen sind (SIM-08/D-10) und die Profilgrenzen auf Zeit getunt sind (Folgeticket D-17).
+- Rat des Advisors (Opus): nur Trapez, Felder ans Ende, Regressionstest pid und reine Vorsteuer-Prüfung mit PID = 0,
+  Vergleich nur mit `--perturb` (sonst kennt die Vorsteuerung das Modell perfekt), `min_move_v` nach Profilende
+  unverändert, Byte-Gleichheit prüfen, ohne klaren Gewinn bleibt pid Standard; vor /finish: Planabweichung wie `along`
+  projizieren (schräger Start), danach Prüfstand und Skills-Vergleich wiederholen (Zahlen oben sind nach dem Fix).
+
+## Nachtrag D-17 (6. Dez 2026): Profilgrenzen getunt, Szenario „schräger Start“
+- Neues Prüfstand-Szenario `skew60_40` (tools/bench.py): Start 60° schräg zum Ziel, 40 in. Profile besteht es zu 100 %
+  (pid 96 % Stacker / 97 % Runner, Gegenlauf 74 % / 100 %); der Zeitaufschlag ist so groß wie bei den anderen Fahrten.
+  Keine Reglerkorrektur nötig.
+- Woher die Skills-Punkte fehlen (20 Läufe, D-15-Grenzen): keine Timeouts, kein BLOCKED; beide Modi erreichen jeden
+  Schritt. profile verliert nur über Zeit: Zyklen enden später, dadurch weniger Punkte am Ende. Zeit ist der Hebel.
+  goto-Längen: Stacker 26–35 in, Runner 30–86 in.
+- Sweep nur auf der 2-V-Reservegrenze (kS + kV·v_max + kA·a_max = max_volts − 2 V; darunter wäre nur langsamer,
+  darüber verletzt es den Reservetest). Drehen ebenso, Radweg je Grad = track_width_in/2 im Bogenmaß.
+  Grob mit 5 Läufen × 9 Varianten, die besten mit 10 Läufen × 9 Varianten (`--perturb 8`) bestätigt:
+
+| Roboter | Grenzen (fahren a/v · drehen a/v) | bestanden | schlechteste Variante | mit `--fehler` | Dauer Mittel |
+| --- | --- | --- | --- | --- | --- |
+| Stacker | pid | 86 % | 75 % | 85 % / 74 % | 6,31 s |
+| Stacker | D-15: 40/35 · 400/200 | 97 % | 81 % | – | 6,99 s |
+| Stacker | **D-17: 60/31,2 · 200/326** | **100 %** | **100 %** | 98 % / 81 % | 6,92 s |
+| Runner | pid | 94 % | 84 % | 94 % / 81 % | 4,82 s |
+| Runner | D-15: 50/36 · 480/240 | 99 % | 91 % | – | 6,06 s |
+| Runner | **D-17: 70/33,9 · 800/320** | **100 %** | **99 %** | 97 % / 90 % | 5,89 s |
+
+  (Einheiten: in/s², in/s, °/s², °/s. 11 Szenarien inkl. skew60_40, darum nicht direkt mit der D-15-Tabelle vergleichbar.)
+- **Gegenlauf auf frischen Seeds** (Auswahl und Bestätigung oben liefen auf denselben Seeds 1–10 und Varianten
+  `--perturb-seed 1`, die 100 % sind also geschönt): `--seed 11 --perturb-seed 2`, 10 Läufe × 9 Varianten.
+  Stacker profile 97 % / schlechteste 75 % gegen pid 83 % / 66 %; Runner profile 98 % / 91 % gegen pid 95 % / 86 %.
+  Die Reihenfolge hält. Schwach bleiben die Drehungen: Stacker turn_45 und turn_90 je 89 %, Runner turn_180 78 %
+  (auf den Auswahl-Seeds 100 %).
+- Fahren: a_max ≈ 60–70 ist der beste Kompromiss. Kleiner verliert bei kurzen Strecken (Dreieck), größer kostet v_max.
+  Stacker-Drehung: größere Dreh-a (300–800) verfehlen turn_90/turn_180 öfter (Ursache nicht untersucht), 200 besteht alles.
+  Runner-Drehung: 800 bestand auf den Auswahl-Seeds alles, im Gegenlauf turn_180 nur 78 %; die Drehgrenzen sind
+  darum die unsicherste Zahl dieses Nachtrags.
+- Skills-Routen (20 Läufe, beide profile mit D-17-Grenzen): Median 81 (pid 81), 10-%-Quantil 66 (D-15 61, pid 70,5),
+  Mittel 77,5 (pid 78,75). Besser als D-15, aber pid bleibt vorn, weil v_max wegen der Reserve unter der
+  Höchstgeschwindigkeit (~58 in/s) liegt und lange Fahrten länger dauern.
+- **Entscheidung: Standard bleibt pid.** Die D-17-Grenzen stehen in config/ (byte-gleiche Sim-Logs, da mode = pid) und
+  sind die Empfehlung, sobald kS/kV/kA am Roboter gemessen sind (SIM-08/D-10). Dann Grenzen mit derselben Formel neu
+  rechnen und den Vergleich wiederholen.
+- 2-V-Reserve unverändert: kS/kV/kA sind Schätzungen; eine Lockerung ließe sich nur mit Varianten begründen, die
+  selbst auf Schätzungen beruhen.
+- Gemessen ohne SIM-53 (Akku-Einbruch, Drehreibung; PR #149 noch offen). Die Drehgrenzen sind vorläufig: nach dem Merge
+  von SIM-53 die Drehungen mit `--fehler` neu messen, nicht mit diesen Zahlen vergleichen.
+- Nachrechnen: `python3 tools/bench.py --robot stacker --runs 10 --perturb 8 --sweep "stacker.motion.mode=pid,profile"`
+  (ebenso runner; die D-17-Grenzen stehen schon in config/).
+- Rat des Advisors (Opus): erst klären, woher die Skills-Punkte fehlen (Timeouts oder Zeit), nur Paare auf der
+  Reservegrenze sweepen, Reserve und Standard pid nicht anfassen, keine Reglerkorrektur in D-17, SIM-53-Vorbehalt notieren.
