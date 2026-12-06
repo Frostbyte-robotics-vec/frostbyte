@@ -87,7 +87,7 @@ frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 // config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
 frostbyte::Localization g_localization(config::localization);
 frostbyte::LocalizationDevices
-    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS
+    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS, &IMU2
 // Taktzeit der Lokalisierung (GPS-Tempo-Grenze, D-20) muss zum Steuertakt passen.
 static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &&
                   control_period_ms - config::localization.cycle_s * 1000.0 < 1e-9,
@@ -138,7 +138,7 @@ void control_task(void*) {
         }
         // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
         // im ersten Takt mit gueltigen Rohwerten erfuellt (z. B. erst nach der IMU-Kalibrierung); sonst fortschreiben.
-        if (g_localization.ready() && g_loc_devices.complete(config::sensors.has_gps)) {
+        if (g_localization.ready() && g_loc_devices.complete(config::sensors.has_gps, config::sensors.imu_count == 2)) {
             if (phase_entered && phase != frostbyte::Phase::Disabled)
                 g_localization.request_reset(frostbyte::Pose{});  // TODO(A-12): Startpose aus der gewaehlten Route
             g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale,
