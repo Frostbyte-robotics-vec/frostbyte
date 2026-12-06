@@ -50,3 +50,36 @@ legt D-13 an). Startpose heute (0, 0, 0) (TODO(A-12): Startpose der gewählten R
   eigenes Ticket (D-25); D-19 bis D-22 setzen das für ihre Sim-Kriterien voraus.
 - Mit echten Werten (M-14, D-13, F-09) wird `ready()` wahr; bis dahin bleiben die Pose-Spalten am Roboter leer.
 - Geprüft auf dem Laptop (Fake-HAL); der ARM-Build läuft in der CI.
+
+## Nachtrag D-25 (2026-12-06): Simulation rechnet die Pose mit Localization
+Rat des Advisors (Opus) vor dem Schreiben: Referenz vor der ersten Codezeile; Rauschen der Tracking-Räder aus `sensoren.tracking`
+(dorthin schreibt D-23 die Messwerte), eigener Block für die Antriebsencoder; config/-Werte nur ersetzen, wo nicht endlich;
+kein zweiter Fusionspfad; Gegenprobe Vorzeichen; Fehlalarme zählen, Schwellen nicht anpassen.
+- **Schalter** `roboter.<name>.sensoren.lokalisierung.aktiv` (Standard **false**; fehlt der Block: aus). `tools/bench.py
+  --lokalisierung` schaltet in einer Kopie ein (wie `--fehler`). Aus = byte-gleich: 163 CSV-Dateien (20 Skills-Läufe,
+  `--demo --seed 1`, `bench.py --runs 3`) ab Zeile 2 identisch zur Referenz vor D-25.
+- **Sensormodelle** (`sim/localization_sim.*`): Parallel- und Querrad aus der wahren Bewegung im Roboter-System mit Hebelarm
+  (Parallelrad −θ·y, Querrad +θ·x, wie TrackingOdometry), Rauschen/Skalierung aus `sensoren.tracking`; Antriebsencoder aus
+  dem Weg der Antriebsseiten (`links_in`/`rechts_in`, mit Schlupf), Rauschen aus `lokalisierung.antriebsencoder`; eigene
+  Zufallsströme (4–7). Ausfall-Szenario `lokalisierung.ausfall {sensor: parallel|quer|imu|antrieb, ab_s}`.
+- **Werte**: `Localization` bekommt `config::<roboter>::localization` (Schwellen, Fusion wie am Roboter). Nicht endliche Felder
+  (Stacker-Geometrie, Spurbreite: TODO(HW)) ersetzt die Simulation durch ihre Modellwerte, die Software kennt die Einbaulage
+  dann genau; endliche Werte aus config/ bleiben (Runner: CAD). Umrechnung neutral (die Simulation liefert Zoll), GPS-Einbaulage
+  0 (Sim-GPS misst am Drehmittelpunkt), GPS an wie `fusion.aktiv`. Mit Schalter an laufen der alte Wegmesser und der alte
+  Fusionspfad nicht; das IMU wird einmal je Takt gemessen. Token wie am Roboter: erst `ODO:FALLBACK`, dann `GPS:`.
+- **Messung** (Schalter an, Seeds 1–20, realistic; neue Zahlen, nicht mit D-15/D-17 vergleichen):
+  - Skills, Median Odometriefehler max. (in): Stacker 3,10 → **0,64**, Runner 0,69 → **1,94**; am Ende je etwa 0,09.
+    Punkte (Teamsumme) Median 81 → 81, P10 70,5 → 66. `ODO:FALLBACK`: **0** in 40 Logs.
+  - Prüfstand (`bench.py --runs 20 --lokalisierung`): Stacker gleich oder besser (Schätzfehler square_48x5 0,32 → 0,24 cm);
+    Runner auf langen Geraden schlechter (straight_48 Schätzfehler 0,26 → 0,58 cm, bestanden 100 → 95 %; straight_79 100 → 80 %).
+  - Ausfall-Szenario (Parallelrad ab 20 s, 20 Skills-Läufe): genau ein `ODO:FALLBACK:PARALLEL_INVALID` je Log (40/40),
+    Punkte unverändert (Median 81, P10 66), Odometriefehler max. Stacker 0,97 in, Runner 1,38 in (im Rückfall weniger als im
+    Normalbetrieb, weil die Verdachtstakte unten entfallen).
+- **Befund (→ D-26)**: Der Mehrfehler des Runners kommt aus den Verdachtstakten der FallbackOdometry
+  (`DriveOdometry::imu_suspect`): Bei schneller Geradeausfahrt täuschen Seitenungleichheit und Rauschen der Antriebsencoder
+  eine Drehung vor, der Takt rechnet mit dem Encoder-Kurs, der Kurs wandert still (kein Token). Gegenprobe: Encoder ohne
+  Fehler → Runner 0,71 in; nur Skalierung 2 % → 0,88, nur Rauschen → 0,86, beides → 1,94. Die Schwellen in config/ bleiben
+  (Software-Entscheidung); die Encoder-Werte sind Schätzungen (D-24 misst sie).
+- **Entscheidung über den Standard: bleibt aus.** Gründe: Stacker-Geometrie und Antriebsencoder sind nur geschätzt, der Befund
+  aus D-26 ist offen, und die Zahlen aus SIM-44/46 und den Prüfständen beruhen auf dem alten Modell. Einschalten, wenn D-24
+  echte Werte geliefert und D-26 die Verdachtstakte geklärt hat; dann D-19/D-21/D-22 mit Schalter an.
