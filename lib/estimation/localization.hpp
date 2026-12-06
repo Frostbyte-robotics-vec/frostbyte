@@ -8,6 +8,7 @@
 #include "estimation/gps_fusion.hpp"
 #include "estimation/gps_mount.hpp"
 #include "estimation/imu_pair.hpp"
+#include "estimation/parallel_pair.hpp"
 #include "estimation/pose.hpp"
 #include "estimation/wall_reset.hpp"
 #include "hal/interface/gps.hpp"
@@ -17,7 +18,8 @@
 
 // Lokalisierung (D-18, ADR-053): liefert einmal je Steuertakt die Pose, die der Roboter benutzt. Heute steckt dahinter die
 // FallbackOdometry (2 Tracking-Räder + IMU, Rückfall auf die Antriebsencoder, ADR-018), davor optional ImuPair (zweite IMU,
-// D-19, ADR-055), dazu GPS (D-20); D-21/D-22 (Distanzsensoren) hängen sich hier ein. Drei Teile:
+// D-19, ADR-055) und ParallelPair (zweites Parallelrad, D-28, ADR-057), dazu GPS (D-20); D-21/D-22 (Distanzsensoren) hängen
+// sich hier ein. Drei Teile:
 //   LocalizationInputs        Rohwerte eines Takts in Zoll/Grad mit Gültigkeit (reine Daten, testbar ohne Geräte)
 //   read_localization_inputs  liest die HAL-Geräte und rechnet um (Raddurchmesser, Übersetzung, Vorzeichen aus config/)
 //   Localization              besitzt die Odometrie; meldet den Übergang in den Rückfall als Log-Token
@@ -31,10 +33,12 @@ struct SensorSuite {
     int imu_count = 1;
     bool has_gps = false;
     int distance_count = 0;
+    int parallel_count = 1;  // Parallelräder: 1, oder 2 (dann 3 Tracking-Räder mit dem Querrad, D-28)
 };
 
 constexpr bool sensors_supported(const SensorSuite& s) {
-    return (s.imu_count == 1 || s.imu_count == 2) && s.distance_count >= 0 && s.distance_count <= 4;
+    return (s.imu_count == 1 || s.imu_count == 2) && s.distance_count >= 0 && s.distance_count <= 4 &&
+           (s.parallel_count == 1 || s.parallel_count == 2);
 }
 
 struct LocalizationInputs {
@@ -43,6 +47,8 @@ struct LocalizationInputs {
     bool drive_valid = true;
     double parallel_in = 0.0;  // Wegsumme Parallelrad (rollt in x-Richtung des Roboters)
     bool parallel_valid = true;
+    double parallel2_in = 0.0;  // Wegsumme zweites Parallelrad (nur mit parallel_count = 2)
+    bool parallel2_valid = true;
     double perpendicular_in = 0.0;  // Wegsumme Querrad (rollt in y-Richtung)
     bool perpendicular_valid = true;
     double imu_heading_deg = 0.0;  // schon im Feldsinn (gegen den Uhrzeigersinn positiv)
@@ -60,7 +66,15 @@ struct SensorScale {
     int parallel_sign = 1;                   // +1/-1: Drehrichtung des Sensors gegenüber "Roboter fährt vorwärts"
     int perpendicular_sign = 1;              // +1/-1: gegenüber "Roboter fährt nach links"
     int imu_sign = 1;                        // +1/-1: gegenüber "gegen den Uhrzeigersinn positiv"
-    int imu2_sign = 0;                       // wie imu_sign für die zweite IMU; nur mit imu_count = 2 geprüft
+    int parallel2_sign = 0;  // wie parallel_sign für das zweite Parallelrad; nur mit parallel_count = 2 geprüft
+    int imu2_sign = 0;       // wie imu_sign für die zweite IMU; nur mit imu_count = 2 geprüft
+};
+
+// Zweites Parallelrad (D-28, ADR-057). enabled kommt in config/ aus sensors.parallel_count == 2 (eine Quelle). y_in: Lage des
+// zweiten Rads (links positiv); das erste liegt bei odometry.geometry.parallel_y_in. Ohne zweites Rad nicht geprüft.
+struct ParallelPairConfig {
+    bool enabled = false;
+    double y_in = 0.0;
 };
 
 // Zweite IMU (D-19, ADR-055). enabled kommt in config/ aus sensors.imu_count == 2 (eine Quelle). Ohne zweite IMU werden
@@ -86,6 +100,7 @@ struct LocalizationConfig {
     int reset_wait_cycles = 0;
     GpsConfig gps{};
     double cycle_s = 0.0;  // Steuertakt in Sekunden (Tempo der Odometrie für die GPS-Tempo-Grenze)
+    ParallelPairConfig parallel2{};
     ImuPairConfig imu2{};
 };
 
@@ -96,11 +111,16 @@ struct LocalizationDevices {
     const hal::RotationSensor* parallel = nullptr;
     const hal::RotationSensor* perpendicular = nullptr;
     const hal::Imu* imu = nullptr;
-    const hal::Gps* gps = nullptr;   // nur mit has_gps nötig
-    const hal::Imu* imu2 = nullptr;  // nur mit imu_count = 2 nötig
+    const hal::Gps* gps = nullptr;                   // nur mit has_gps nötig
+    const hal::RotationSensor* parallel2 = nullptr;  // nur mit parallel_count = 2 nötig
+    const hal::Imu* imu2 = nullptr;                  // nur mit imu_count = 2 nötig
 
     bool complete(bool with_gps = false, bool with_imu2 = false) const {
         return left && right && parallel && perpendicular && imu && (!with_gps || gps) && (!with_imu2 || imu2);
+    }
+    // Alle Geräte, die diese Ausstattung braucht (benannt statt weiterer Bool-Parameter).
+    bool complete(const SensorSuite& s) const {
+        return complete(s.has_gps, s.imu_count == 2) && (s.parallel_count < 2 || parallel2);
     }
 };
 
@@ -117,6 +137,9 @@ inline LocalizationInputs read_localization_inputs(const LocalizationDevices& d,
     in.parallel_valid = d.parallel && d.parallel->connected();
     if (in.parallel_valid)
         in.parallel_in = s.parallel_sign * d.parallel->position_deg() * track_in_per_deg;
+    in.parallel2_valid = d.parallel2 && d.parallel2->connected();
+    if (in.parallel2_valid)
+        in.parallel2_in = s.parallel2_sign * d.parallel2->position_deg() * track_in_per_deg;
     in.perpendicular_valid = d.perpendicular && d.perpendicular->connected();
     if (in.perpendicular_valid)
         in.perpendicular_in = s.perpendicular_sign * d.perpendicular->position_deg() * track_in_per_deg;
@@ -152,10 +175,12 @@ public:
         : ready_(valid(c)),
           wait_cycles_(c.reset_wait_cycles),
           gps_enabled_(c.gps.enabled),
+          par2_enabled_(c.parallel2.enabled),
           imu2_enabled_(c.imu2.enabled),
           cycle_s_(c.cycle_s),
-          odo_(c.odometry),
+          odo_(odometry_params(c)),
           fusion_(c.gps.fusion),
+          pars_(pair_params(c)),
           imus_(ImuPairParams{c.odometry.drive, c.imu2.disagree_deg}) {}
 
     // Alle Werte aus config/ endlich und sinnvoll? Sonst bleiben reset() und update() ohne Wirkung.
@@ -172,7 +197,9 @@ public:
             return false;
         last_left_in_ = in.left_in;
         last_right_in_ = in.right_in;
-        odo_.reset(pose, in.left_in, in.right_in, in.parallel_in, in.perpendicular_in, reset_imus(in, true, true));
+        const double heading0 = reset_imus(in, true, true);
+        odo_.reset(pose, in.left_in, in.right_in, reset_parallel(in, true, true, heading0), in.perpendicular_in,
+                   heading0);
         started_ = true;
         reset_pending_ = false;
         event_ = nullptr;
@@ -191,6 +218,7 @@ public:
         reset_waited_ = 0;
         started_ = false;
         event_ = nullptr;
+        par_event_ = nullptr;
         imu_event_ = nullptr;
         reset_gps();
     }
@@ -221,8 +249,19 @@ public:
             if (!was_single && imus_.reason() != ImuPairReason::none)
                 imu_event_ = imu_pair_token(imus_.reason());
         }
-        odo_.update(last_left_in_, last_right_in_, in.parallel_in, in.parallel_valid, in.perpendicular_in,
-                    in.perpendicular_valid, heading_deg, heading_valid);
+        double par_in = in.parallel_in;
+        bool par_valid = in.parallel_valid;
+        if (par2_enabled_) {
+            const bool was_single = pars_.reason() != ParallelPairReason::none;
+            pars_.update(in.parallel_in, in.parallel_valid, in.parallel2_in, in.parallel2_valid, last_left_in_,
+                         last_right_in_, heading_deg, heading_valid);
+            par_in = pars_.total_in();
+            par_valid = pars_.valid();
+            if (!was_single && pars_.reason() != ParallelPairReason::none)
+                par_event_ = parallel_pair_token(pars_.reason());
+        }
+        odo_.update(last_left_in_, last_right_in_, par_in, par_valid, in.perpendicular_in, in.perpendicular_valid,
+                    heading_deg, heading_valid);
         if (!was_degraded && odo_.degraded())
             event_ = fallback_token(odo_.fallback_reason());
         if (gps_enabled_) {
@@ -262,6 +301,11 @@ public:
     const char* pending_event() const { return event_; }
     // Offenes GPS-Token (letzter Wechsel des Ergebnisses, ohne no_data); nur mit has_gps.
     const char* pending_gps_event() const { return gps_events_.pending(); }
+    // Offenes Token ODO:SINGLE:… (nur noch ein Parallelrad, einmal je Lauf); nur mit parallel_count = 2.
+    const char* pending_parallel_event() const { return par_event_; }
+    ParallelPairReason parallel_pair_reason() const {
+        return par2_enabled_ ? pars_.reason() : ParallelPairReason::none;
+    }
     // Offenes Token IMU:SINGLE:… (nur noch eine IMU, einmal je Lauf); nur mit imu_count = 2.
     const char* pending_imu_event() const { return imu_event_; }
     // Grund, warum nur noch eine IMU benutzt wird; none mit einer IMU oder solange beide gut sind.
@@ -269,6 +313,7 @@ public:
     // Alle Token sind aufgezeichnet.
     void clear_event() {
         event_ = nullptr;
+        par_event_ = nullptr;
         imu_event_ = nullptr;
         gps_events_.clear();
     }
@@ -282,21 +327,48 @@ private:
         const bool par_ok = in.parallel_valid && std::isfinite(in.parallel_in);
         const bool perp_ok = in.perpendicular_valid && std::isfinite(in.perpendicular_in);
         const bool imu_ok = in.imu_valid && std::isfinite(in.imu_heading_deg);
+        const bool par2_ok = in.parallel2_valid && std::isfinite(in.parallel2_in);
         const bool imu2_ok = in.imu2_valid && std::isfinite(in.imu2_heading_deg);
         last_left_in_ = in.left_in;
         last_right_in_ = in.right_in;
-        odo_.reset(reset_pose_, in.left_in, in.right_in, par_ok ? in.parallel_in : 0.0,
-                   perp_ok ? in.perpendicular_in : 0.0, reset_imus(in, imu_ok, imu2_ok));
+        const double heading0 = reset_imus(in, imu_ok, imu2_ok);
+        odo_.reset(reset_pose_, in.left_in, in.right_in, reset_parallel(in, par_ok, par2_ok, heading0),
+                   perp_ok ? in.perpendicular_in : 0.0, heading0);
         started_ = true;
         reset_pending_ = false;
         event_ = nullptr;
         reset_gps();
         LocalizationInputs same = in;
         same.parallel_valid = par_ok;
+        same.parallel2_valid = par2_ok;
         same.perpendicular_valid = perp_ok;
         same.imu_valid = imu_ok;
         same.imu2_valid = imu2_ok;
         update(same);
+    }
+
+    // Neuer Lauf, Parallelrad-Seite: Bezugswert für die Odometrie. Ein Rad: sein Rohwert (0 wenn ungültig, wie bisher). Zwei:
+    // ParallelPair mit dem benutzten Heading zurücksetzen (Summe 0); ist eins ungültig, steht sein Token sofort an.
+    double reset_parallel(const LocalizationInputs& in, bool par_ok, bool par2_ok, double heading_deg) {
+        par_event_ = nullptr;
+        if (!par2_enabled_)
+            return par_ok ? in.parallel_in : 0.0;
+        pars_.reset(in.parallel_in, par_ok, in.parallel2_in, par2_ok, in.left_in, in.right_in, heading_deg);
+        par_event_ = parallel_pair_token(pars_.reason());
+        return 0.0;
+    }
+    // Odometrie: mit zwei Parallelrädern rechnet sie mit dem virtuellen Rad bei y_mid.
+    static FallbackOdometryParams odometry_params(const LocalizationConfig& c) {
+        FallbackOdometryParams o = c.odometry;
+        if (c.parallel2.enabled)
+            o.geometry.parallel_y_in = (c.odometry.geometry.parallel_y_in + c.parallel2.y_in) / 2.0;
+        return o;
+    }
+    static ParallelPairParams pair_params(const LocalizationConfig& c) {
+        return ParallelPairParams{
+            c.odometry.geometry.parallel_y_in, c.parallel2.y_in,       c.odometry.drive.track_width_in,
+            c.odometry.drive.jump_deg,         c.odometry.jump_in,     c.odometry.still_wheel_in,
+            c.odometry.still_drive_in,         c.odometry.still_cycles};
     }
 
     // Neuer Lauf, IMU-Seite: Bezugs-Heading für die Odometrie. Eine IMU: ihr Rohwert unverändert (0 wenn ungültig, wie
@@ -323,6 +395,7 @@ private:
         return in.drive_valid && in.parallel_valid && in.perpendicular_valid && in.imu_valid &&
                std::isfinite(in.left_in) && std::isfinite(in.right_in) && std::isfinite(in.parallel_in) &&
                std::isfinite(in.perpendicular_in) && std::isfinite(in.imu_heading_deg) &&
+               (!par2_enabled_ || (in.parallel2_valid && std::isfinite(in.parallel2_in))) &&
                (!imu2_enabled_ || (in.imu2_valid && std::isfinite(in.imu2_heading_deg)));
     }
     static double finite_or(double v, double fallback, bool valid) { return valid && std::isfinite(v) ? v : fallback; }
@@ -336,6 +409,12 @@ private:
         return gps_mount_valid(g.mount) && pos(f.max_error_in) && pos(f.max_speed_in_s) && pos(f.gate_in) &&
                gain(f.position_gain) && gain(f.heading_gain) && f.resync_samples > 0;
     }
+    // Zweites Parallelrad: Vorzeichen gemessen, Lage endlich und nicht dieselbe wie Rad 1 (sonst kein Paar).
+    static bool parallel2_valid(const LocalizationConfig& c) {
+        return !c.parallel2.enabled || (sign(c.scale.parallel2_sign) && std::isfinite(c.parallel2.y_in) &&
+                                        c.parallel2.y_in != c.odometry.geometry.parallel_y_in);
+    }
+
     static bool imu2_valid(const LocalizationConfig& c) {
         return !c.imu2.enabled || (sign(c.scale.imu2_sign) && pos(c.imu2.disagree_deg));
     }
@@ -348,12 +427,13 @@ private:
                std::isfinite(o.geometry.perpendicular_x_in) && pos(o.drive.track_width_in) && pos(o.drive.jump_deg) &&
                pos(o.drive.still_imu_deg) && pos(o.drive.still_encoder_deg) && o.drive.still_cycles > 0 &&
                pos(o.jump_in) && pos(o.still_wheel_in) && pos(o.still_drive_in) && o.still_cycles > 0 &&
-               c.reset_wait_cycles > 0 && pos(c.cycle_s) && gps_valid(c.gps) && imu2_valid(c);
+               c.reset_wait_cycles > 0 && pos(c.cycle_s) && gps_valid(c.gps) && parallel2_valid(c) && imu2_valid(c);
     }
 
     bool ready_;
     int wait_cycles_;
     bool gps_enabled_;
+    bool par2_enabled_;
     bool imu2_enabled_;
     double cycle_s_;
     bool started_ = false;
@@ -362,12 +442,14 @@ private:
     Pose reset_pose_;
     FallbackOdometry odo_;
     GpsFusion fusion_;
+    ParallelPair pars_;
     ImuPair imus_;
     GpsEventTracker gps_events_;
     GpsReading last_gps_{};
     double last_left_in_ = 0.0;
     double last_right_in_ = 0.0;
     const char* event_ = nullptr;
+    const char* par_event_ = nullptr;
     const char* imu_event_ = nullptr;
 };
 
@@ -390,13 +472,15 @@ bool record_with_localization(Log& log, LogRecord& rec, Localization& loc) {
         rec.g_err_in = g.error_in;
     }
     const char* imu_token = loc.pending_imu_event();
+    const char* par_token = loc.pending_parallel_event();
     const char* token = loc.pending_event();
     const char* gps_token = loc.pending_gps_event();
     LogRecord::append_event(rec.event, imu_token);
+    LogRecord::append_event(rec.event, par_token);
     LogRecord::append_event(rec.event, token);
     LogRecord::append_event(rec.event, gps_token);
     const bool ok = log.record(rec);
-    if (ok && (imu_token || token || gps_token))
+    if (ok && (imu_token || par_token || token || gps_token))
         loc.clear_event();
     return ok;
 }

@@ -35,9 +35,12 @@ inline constexpr double track_width_in = 11.57;             // Mitte Rad links b
 // sensors: umgesetzt sind 2 Tracking-Raeder + 1 oder 2 IMUs (D-19), GPS optional (D-20), bis 4 Distanzsensoren (D-21, unten
 // `distance`).
 // imu_count = 2 erst, wenn die zweite IMU verbaut ist (Hardware-Entscheidung); dann scale.imu2_sign und Port (D-13) eintragen.
-inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
+// parallel_count: 1 Parallelrad (2 Tracking-Raeder) oder 2 (3 Tracking-Raeder, D-28). TODO(HW): welcher Roboter 3 Raeder
+//   bekommt, entscheidet die Hardware; dann parallel_count = 2, localization.parallel2.y_in, scale.parallel2_sign, Port (D-13).
+inline constexpr frostbyte::SensorSuite sensors{
+    .imu_count = 1, .has_gps = false, .distance_count = 0, .parallel_count = 1};
 static_assert(frostbyte::sensors_supported(sensors),
-              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren)");
+              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren, 2 Parallelraeder)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -77,6 +80,8 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweites Parallelrad (D-28, ADR-057): an/aus nur ueber sensors.parallel_count. TODO(HW): Lage (y, links positiv) messen.
+    .parallel2 = {.enabled = sensors.parallel_count == 2, .y_in = std::numeric_limits<double>::quiet_NaN()},
     // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
     // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
     // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
