@@ -33,8 +33,10 @@ Stand: fertig, Branch ticket/sim-53. Entscheidung und Messung: ADR-008 Nachtrag 
   fehlerquellen, Pflicht bei aktiv (Fixtures 0, sim_params.json Schätzung 0,05 / 0,5). Tests in test/test_sim_faults.cpp.
 - Byte-gleich: aus, --demo und aktiv mit neuen Feldern 0 gegen die Logs vor SIM-53.
 - Prüfstand --fehler vorher → nachher (Fehler in Ruhe / bestanden): Geraden unverändert; Stacker turn_90 2,69° / 0 % →
-  0,06° / 100 %, turn_180 2,44° / 0 % → 0,61° / 90 %; Runner turn_180 1,41° → 0,40°. Drehungen dauern länger
-  (Stacker turn_180 1,5 → 2,8 s). Nachrechnen: `python3 tools/bench.py --robot stacker --runs 10 --fehler` (vorher: main).
+  0,05° / 100 %, turn_180 2,44° / 0 % → 0,61° / 90 %; Runner turn_180 1,41° → 0,40°. Dauer je Winkel in beide
+  Richtungen (Tabelle im ADR). Ursache Schrubben (Lauf „nur f“). Nachrechnen: `python3 tools/bench.py --robot stacker
+  --runs 10 --fehler` (vorher: main).
+- Nach Advisor-Review: Schrubben auch in brake/coast (brake = wie 0 V), treibt kein stehendes Rad an (f > kS), Welt-Test.
 - Offen: Robot-Build lokal nicht prüfbar (keine ARM-Toolchain), nur sim/ und test/ geändert; CI baut beide Roboter.
 
 Am echten Roboter: Akkuspannung bei einem Vollgas-Start loggen (ergibt akku_einbruch_V_pro_V); bei gleicher Spannung

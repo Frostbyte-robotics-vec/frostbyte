@@ -55,15 +55,34 @@ Status: angenommen (1. Nov 2026), Ticket SIM-02. Der Advisor (Opus) hat den Entw
   - Verworfen: f als zusätzliche Haftreibung je Seite in Fahrtrichtung. Kürzt sich in der Drehrate heraus
     (beide Seiten gleich gebremst) und bremst auf Bögen fälschlich die Vorwärtsfahrt (der Bogen-Test fand das).
   - Kein sgn(ω): d ist stetig, kleine Lenkkorrekturen flattern nicht.
+  - Ein stehendes Rad treibt das Schrubben nie allein an: steht eine Seite, verringert die Gegenspannung nur eine
+    Spannung in Gegenrichtung (bis 0). Sonst führe bei f > kS (z. B. `--perturb` mit kS −30 %) das innere Rad einer
+    Schwenkdrehung durch Reibung los (Test „Schwenkdrehung, f > kS“).
+  - Bremsmodi (D-16): `brake` bleibt „wie 0 V“, also mit Schrubben; `coast` bekommt die Gegenspannung in der
+    Verzögerung; `hold` unverändert (der Motor hält ohnehin bis zum Stillstand). Ohne SIM-53-Effekte rechnen alle
+    Modi wörtlich wie vorher.
   - Messung: bei gleicher Spannung Radtempo bei Punktdrehung und geradeaus vergleichen, f = kV · (v_gerade − v_dreh).
 - Aus = byte-gleich geprüft: Skills (3 Läufe), `--demo` (2 Läufe) und Skills mit `aktiv: true` und beiden neuen Feldern 0
-  gegen die Logs vor SIM-53; `test/cli_faults.cmake` grün.
-- Prüfstand `bench.py --fehler --runs 10` (pid, realistic), Fehler in Ruhe Mittel, bestanden, vorher → nachher:
-  Geraden und diag/offset unverändert (± 0,1 cm). Drehungen: Stacker turn_90 2,69° / 0 % → 0,06° / 100 %,
-  turn_180 2,44° / 0 % → 0,61° / 90 %, turn_45 0,40° → 0,87° (100 %); Runner turn_180 1,41° → 0,40°, turn_90 0,40° →
-  0,42°. Drehungen dauern länger (Stacker turn_180 1,5 → 2,8 s, Runner 1,2 → 1,7 s): Schrubben bremst das Ausrollen nach
-  done, kostet aber Tempo. Die Drehgüte im Prüfstand hängt also stark von f ab, das nie gemessen wurde. Regler nicht
-  auf diese Schätzung tunen (D-17 vergleicht pid/profile auch mit diesen Effekten).
+  gegen die Logs vor SIM-53; `test/cli_faults.cmake` grün. Ein Welt-Test (`run_match`) prüft, dass die Werte aus
+  `FaultParams` im Fahrmodell ankommen (schlägt ohne die Zeilen in `world.cpp` fehl).
+- Prüfstand `bench.py --fehler --runs 10` (pid, realistic), Fehler in Ruhe (Mittel) / bestanden / Dauer, vorher →
+  nachher; „nur f“ = Einbruch 0, nur Drehreibung:
+
+  | Roboter | Szenario | vorher | nachher | nur f |
+  | --- | --- | --- | --- | --- |
+  | Stacker | turn_45 | 0,40° / 100 % / 1,68 s | 0,87° / 100 % / 0,88 s | 0,87° / 100 % / 0,88 s |
+  | Stacker | turn_90 | 2,69° / 0 % / 1,24 s | 0,05° / 100 % / 1,72 s | 0,11° / 100 % / 1,72 s |
+  | Stacker | turn_180 | 2,44° / 0 % / 1,54 s | 0,61° / 90 % / 2,81 s | 0,35° / 100 % / 2,96 s |
+  | Runner | turn_45 | 0,60° / 100 % / 0,64 s | 0,89° / 100 % / 1,07 s | 0,89° / 100 % / 1,07 s |
+  | Runner | turn_90 | 0,40° / 100 % / 1,29 s | 0,42° / 100 % / 0,68 s | 0,43° / 100 % / 0,68 s |
+  | Runner | turn_180 | 1,41° / 100 % / 1,20 s | 0,40° / 100 % / 1,73 s | 0,40° / 100 % / 1,48 s |
+
+  Geraden, diag und offset unverändert (± 0,1 cm, gleiche Dauer); square_48x5 Runner 90 → 100 %. Die Dreh-Änderungen
+  kommen vom Schrubben (Spalte „nur f“), der Einbruch wirkt mit Nennakku kaum. Schrubben bremst das Ausrollen nach
+  done (kleinerer Fehler in Ruhe), ändert aber die Dauer je nach Winkel in beide Richtungen. Die Drehgüte im Prüfstand
+  hängt also stark von f ab, das nie gemessen wurde: Regler nicht auf diese Schätzung tunen.
+- `--fehler` umfasst ab SIM-53 auch Einbruch und Schrubben. Die `--fehler`-Zahlen im ADR-017-Nachtrag D-15 und im
+  ADR-052-Nachtrag SIM-51 sind ohne diese Effekte gemessen und nicht direkt vergleichbar (D-17 misst neu).
 - Rat des Advisors (Opus): Felder bei aktiv Pflicht, ein Akku für beide Seiten mit Kopplungstest, Einbruch nie
   negativ, Drehanteil einmal vor beiden Seiten und ohne sgn, Aus-Pfad wörtlich unverändert, Byte-Vergleich auch für
   „aktiv mit 0“, keine neuen Log-Spalten, bench.py nicht anfassen (Konflikt mit PR #148).
