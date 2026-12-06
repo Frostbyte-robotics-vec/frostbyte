@@ -72,6 +72,10 @@ nachgeholt. `imu_suspect()` meldet nur noch den wirksamen Verdacht (`FallbackOdo
   turn_90 0,21 → 0,08°. Leicht schlechter: square_48x5 Schätzfehler Stacker 0,24 → 0,29 cm, Runner 0,40 → 0,50 cm
   (bestanden Runner 100 → 95 %, ein Lauf); Stacker turn_45 bestanden 15 → 5 % bei kleinerem Schätzfehler (0,08 → 0,05°),
   dort entscheidet die Regelung (Fehler in Ruhe um die 2°-Grenze, vorher wie nachher).
+- Prüfstand, Häufigkeit (`ODO:SUSPECT` je Lauf mit Wert 1, also je Verdachtsfolge; untere Grenze für die Zahl der Takte,
+  weil das Log nur jeden zweiten Takt eine Zeile schreibt): Runner 11–14 je Lauf in allen kurzen Szenarien (auch turn_45,
+  der Roboter steht danach bis Matchende: Encoder-Rauschen im Stand, ohne festes Vorzeichen), square_48x5 26 je Lauf;
+  Stacker 1,4–2,2 je Lauf, square_48x5 12. Mit Wert 3: 0 Token in allen 440 Läufen.
 - Grenze der Aussage: Die Simulation kennt kein eingefrorenes IMU (ihr Ausfall-Szenario meldet „ungültig“). Dass der
   Ausfall mit Wert 3 erkannt und der Kurs nachgeholt wird, belegen nur die Unit-Tests. Schalter aus: 42 Sim-Logs
   (20 Skills-Läufe, `--demo --seed 1`) ab Zeile 2 byte-gleich zu main.
