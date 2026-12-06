@@ -92,3 +92,31 @@ TEST_CASE("Gains: ein Fehler lässt beide Roboter unverändert") {
     CHECK_THROWS(apply_gains(parse_json(R"({"stacker": {"angular": {"kp": 9}}, "runner": {"x": {}}})"), s, r));
     CHECK(s.angular.kp == doctest::Approx(0.2));
 }
+
+TEST_CASE("Gains D-15: Profilmodus und seine Felder sind erreichbar, mode nur pid/profile") {
+    RouteControl s = base(), r = base();
+    apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "profile", "ff_ks_v": 0.5, "ff_kv_v_per_in_s": 0.2,
+        "ff_ka_v_per_in_s2": 0.03, "profile_v_max_in_s": 30, "profile_a_max_in_s2": 50,
+        "profile_turn_v_max_deg_s": 150, "profile_turn_a_max_deg_s2": 300}}})"),
+                s, r);
+    CHECK(s.motion.mode == frostbyte::MotionMode::profile);
+    CHECK(s.motion.ff_ks_v == doctest::Approx(0.5));
+    CHECK(s.motion.ff_kv_v_per_in_s == doctest::Approx(0.2));
+    CHECK(s.motion.ff_ka_v_per_in_s2 == doctest::Approx(0.03));
+    CHECK(s.motion.profile_v_max_in_s == doctest::Approx(30.0));
+    CHECK(s.motion.profile_a_max_in_s2 == doctest::Approx(50.0));
+    CHECK(s.motion.profile_turn_v_max_deg_s == doctest::Approx(150.0));
+    CHECK(s.motion.profile_turn_a_max_deg_s2 == doctest::Approx(300.0));
+    CHECK(r.motion.mode == frostbyte::MotionMode::pid);
+    apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "pid"}}})"), s, r);
+    CHECK(s.motion.mode == frostbyte::MotionMode::pid);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "trapez"}}})"), s, r),
+                    std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"motion": {"mode": 1}}})"), s, r), std::runtime_error);
+    try {
+        apply_gains(parse_json(R"({"runner": {"motion": {"mode": "s"}}})"), s, r);
+        FAIL("erwartet: Fehler");
+    } catch (const std::runtime_error& e) {
+        CHECK(std::string(e.what()).find("runner.motion.mode") != std::string::npos);
+    }
+}
