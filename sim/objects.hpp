@@ -17,7 +17,8 @@ enum class Source { loader, floor };
 struct UnitEventParams {
     double duration_s = 0.0;
     double sigma_s = 0.0;
-    double fail = 0.0;  // Wahrscheinlichkeit, dass die Aufnahme scheitert
+    double fail = 0.0;       // Wahrscheinlichkeit, dass die Aufnahme scheitert
+    double min_share = 0.0;  // Untergrenze der Dauer als Anteil von duration_s (sim_params min_anteil, in [0, 1])
 };
 
 struct EventParams {
@@ -61,7 +62,7 @@ public:
     ObjectModel(const EventParams& p, std::uint64_t seed) : p_(p), rng_(seed) {}
 
     // Eine Einheit vom Loader bzw. vom Boden aufnehmen: Dauer gleichverteilt mit Mittel duration_s und Streuung
-    // sigma_s (nie unter 10 % der mittleren Dauer), Fehlschlag und Ausrichtung als Zufallsereignis.
+    // sigma_s (nie unter min_share × der mittleren Dauer), Fehlschlag und Ausrichtung als Zufallsereignis.
     PickResult pick(Source src, const PickMod& mod = {});
     bool grasp();
     // Setzen auf Ebene level >= 0: Erfolg = erfolg_ebene0 - abzug_pro_ebene * level, begrenzt auf [0, 1].

@@ -107,8 +107,8 @@
     "quelle": "schaetzung (cup_undurchsichtig_unten: Cup-Lage ungeklärt, ADR-024; toggle_dauer_s: nie gemessen, SIM-23; toggle_reichweite_in: nie gemessen, Arm am Runner, M-11/TGL, SIM-25; toggle_anfang siehe toggle_anfang_quelle)"
   },
   "ereignisse": {
-    "loader_einheit":   { "dauer_s": 1.2, "sigma_s": 0.3, "fehlschlag": 0.05, "quelle": "schaetzung" },
-    "boden_einheit":    { "dauer_s": 1.8, "sigma_s": 0.5, "fehlschlag": 0.10, "quelle": "schaetzung" },
+    "loader_einheit":   { "dauer_s": 1.2, "sigma_s": 0.3, "fehlschlag": 0.05, "min_anteil": 0.1, "quelle": "schaetzung" },
+    "boden_einheit":    { "dauer_s": 1.8, "sigma_s": 0.5, "fehlschlag": 0.10, "min_anteil": 0.1, "quelle": "schaetzung" },
     "pin_gelb_oben":    { "loader": 0.95, "boden": 0.50, "quelle": "schaetzung" },
     "greifer_fasst":    { "erfolg": 0.98, "quelle": "schaetzung" },
     "setzen":           { "erfolg_ebene0": 0.98, "abzug_pro_ebene": 0.01, "quelle": "schaetzung" },

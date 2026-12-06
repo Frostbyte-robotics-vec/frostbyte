@@ -38,7 +38,7 @@ MidfieldSpec load_midfield(const Json& field) {
 int robots_in_midfield(const MidfieldSpec& m, const std::vector<Box>& robots) {
     if (!m.present)
         return 0;
-    const Box field{m.x_in, m.y_in, m.side_in, m.side_in, 45.0};
+    const Box field{m.x_in, m.y_in, m.side_in, m.side_in, MidfieldSpec::rotation_deg};
     int n = 0;
     for (const Box& r : robots)
         n += penetration(r, field).has_value();

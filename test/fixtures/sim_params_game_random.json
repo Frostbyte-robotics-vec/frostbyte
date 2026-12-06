@@ -133,12 +133,12 @@
     "loader_einheit": {
       "dauer_s": 1.0,
       "sigma_s": 0.3,
-      "fehlschlag": 0.3
+      "fehlschlag": 0.3, "min_anteil": 0.1
     },
     "boden_einheit": {
       "dauer_s": 2.0,
       "sigma_s": 0.5,
-      "fehlschlag": 0.3
+      "fehlschlag": 0.3, "min_anteil": 0.1
     },
     "pin_gelb_oben": {
       "loader": 0.5,
