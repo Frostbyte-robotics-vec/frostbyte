@@ -28,6 +28,22 @@ def write_log(rows):
     return p
 
 
+class LogV2Test(unittest.TestCase):
+    def test_v2_log_wird_gelesen(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "run000_stacker.csv")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("# frostbyte-log v2 robot=stacker source=sim seed=1 build=x\n" + COLS +
+                    ",d_front_in,d_back_in,d_left_in,d_right_in\n")
+            f.write(row(0.0, (1.0, 2.0, 3.0), (1.0, 2.0, 3.0), "0:x", "") + ",,,,31.0\n")
+        rows = bench.read_log(p)
+        self.assertEqual(rows[0]["est"], (1.0, 2.0, 3.0))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("# frostbyte-log v3 robot=stacker source=sim seed=1 build=x\n" + COLS + "\n")
+        with self.assertRaises(bench.BenchError):
+            bench.read_log(p)
+
+
 MOVE = bench.Scenario("straight_10", "move", (0.0, 0.0, 0.0), target_xy=(10.0, 0.0))
 TURN = bench.Scenario("turn_90", "turn", (0.0, 0.0, 0.0), target_h=90.0)
 

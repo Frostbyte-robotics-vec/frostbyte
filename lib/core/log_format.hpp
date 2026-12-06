@@ -6,19 +6,21 @@
 #include <cstdio>
 #include <limits>
 
-// Log-Format v1 (docs/log_format.md). Roboter (Logger-Task) und Simulation formatieren beide hier,
+// Log-Format v2 (docs/log_format.md). Roboter (Logger-Task) und Simulation formatieren beide hier,
 // damit die Dateien identisch sind. Kein new: geschrieben wird in einen Puffer des Aufrufers.
-// Spalten nie umbenennen oder umsortieren ohne neue Versionsnummer.
+// Spalten nie umbenennen oder umsortieren ohne neue Versionsnummer. v2 (D-27) hängt nur die vier Distanz-Spalten hinter
+// `event` an: ohne sie ist eine v2-Zeile byte-gleich zur v1-Zeile.
 namespace frostbyte::logfmt {
 
-constexpr int version = 1;
+constexpr int version = 2;
 constexpr std::int64_t no_seed = -1;
 constexpr double none = std::numeric_limits<double>::quiet_NaN();
 constexpr int no_flag = -1;
 
 constexpr const char* columns =
     "t_s,robot,x_in,y_in,h_deg,gx_in,gy_in,gh_deg,g_err_in,tx_in,ty_in,th_deg,lift_deg,arm_deg,claw_in,"
-    "lift_set_deg,arm_set_deg,cycle,route_step,has_cup,has_pin,pin_yellow_up,score,cpu_ms,batt_v,temp_max_c,event";
+    "lift_set_deg,arm_set_deg,cycle,route_step,has_cup,has_pin,pin_yellow_up,score,cpu_ms,batt_v,temp_max_c,event,"
+    "d_front_in,d_back_in,d_left_in,d_right_in";
 
 // Ein Takt eines Roboters. NaN, no_flag oder nullptr = Wert nicht vorhanden (leere Zelle).
 struct Row {
@@ -35,6 +37,7 @@ struct Row {
     int score = no_flag;
     double cpu_ms = none, batt_v = none, temp_max_c = none;
     const char* event = nullptr;
+    double d_front_in = none, d_back_in = none, d_left_in = none, d_right_in = none;  // v2, D-27
 };
 
 // Schreibt die Kopfzeile ohne Zeilenende. Rückgabe wie snprintf.
@@ -72,7 +75,7 @@ public:
             put(std::snprintf(cur(), room(), "%d", v));
     }
 
-    // Log v1 trennt mit Komma und kennt keine Anführungszeichen: ein gültiges Textfeld enthält also weder ',' noch
+    // Log v1/v2 trennt mit Komma und kennt keine Anführungszeichen: ein gültiges Textfeld enthält also weder ',' noch
     // '"' noch ein Zeilenende. Der Schreiber setzt das durch und ersetzt sie durch '_' (';' trennt schon Ereignisse).
     // Das ändert das Format nicht, gültige Felder bleiben byte-gleich (ADR-007).
     void text(const char* s) {
@@ -144,6 +147,10 @@ inline int format_row(char* buf, std::size_t n, const Row& r) {
     w.num(r.batt_v);
     w.num(r.temp_max_c);
     w.text(r.event);
+    w.num(r.d_front_in);
+    w.num(r.d_back_in);
+    w.num(r.d_left_in);
+    w.num(r.d_right_in);
     return w.length();
 }
 

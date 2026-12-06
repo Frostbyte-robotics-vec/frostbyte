@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zeichnet ein Log (Format v1, docs/log_format.md) von Roboter oder Simulation (F-05).
+"""Zeichnet ein Log (Format v1 oder v2, docs/log_format.md) von Roboter oder Simulation (F-05).
 
   python3 tools/log_plot.py DATEI.csv [--html plot.html]
 
@@ -13,12 +13,15 @@ import html
 import math
 import sys
 
-COLUMNS = (
+COLUMNS_V1 = (
     "t_s,robot,x_in,y_in,h_deg,gx_in,gy_in,gh_deg,g_err_in,tx_in,ty_in,th_deg,lift_deg,arm_deg,claw_in,"
     "lift_set_deg,arm_set_deg,cycle,route_step,has_cup,has_pin,pin_yellow_up,score,cpu_ms,batt_v,temp_max_c,event"
 ).split(",")
+DISTANCE_COLUMNS = ["d_front_in", "d_back_in", "d_left_in", "d_right_in"]  # v2 (D-27): hinter event angehängt
+COLUMNS = COLUMNS_V1 + DISTANCE_COLUMNS  # aktuelle Version (v2)
+COLUMNS_BY_VERSION = {1: COLUMNS_V1, 2: COLUMNS}
 SERIES = ["cpu_ms", "batt_v", "temp_max_c", "lift_deg", "lift_set_deg", "arm_deg", "arm_set_deg", "claw_in", "score",
-          "g_err_in", "h_deg"]
+          "g_err_in", "h_deg", "d_front_in", "d_back_in", "d_left_in", "d_right_in"]
 
 
 class LogError(Exception):
@@ -29,19 +32,25 @@ def read_log(path):
     """Gibt (Kopf-Dict, Zeilen als Liste von Dicts) zurück. Leere Zelle -> None, Zahlen -> float."""
     with open(path, newline="", encoding="utf-8") as f:
         first = f.readline().rstrip("\r\n")
-        if not first.startswith("# frostbyte-log v1 "):
-            raise LogError("Kopfzeile fehlt oder ist nicht Log v1: %r" % first[:60])
+        version = None
+        for v in COLUMNS_BY_VERSION:
+            if first.startswith("# frostbyte-log v%d " % v):
+                version = v
+        if version is None:
+            raise LogError("Kopfzeile fehlt oder ist weder Log v1 noch v2: %r" % first[:60])
+        columns = COLUMNS_BY_VERSION[version]
         head = dict(p.split("=", 1) for p in first.split()[3:] if "=" in p)
+        head["version"] = version
         reader = csv.reader(f)
         names = next(reader, None)
-        if names != COLUMNS:
-            raise LogError("Spaltenzeile weicht von docs/log_format.md ab")
+        if names != columns:
+            raise LogError("Spaltenzeile weicht von docs/log_format.md (v%d) ab" % version)
         rows = []
         for n, cells in enumerate(reader, start=3):
-            if len(cells) != len(COLUMNS):
-                raise LogError("Zeile %d: %d statt %d Spalten" % (n, len(cells), len(COLUMNS)))
-            row = {}
-            for name, cell in zip(COLUMNS, cells):
+            if len(cells) != len(columns):
+                raise LogError("Zeile %d: %d statt %d Spalten" % (n, len(cells), len(columns)))
+            row = {name: None for name in COLUMNS}  # v1: Distanzspalten leer
+            for name, cell in zip(columns, cells):
                 if cell == "":
                     row[name] = None
                 elif name in ("robot", "cycle", "route_step", "event"):

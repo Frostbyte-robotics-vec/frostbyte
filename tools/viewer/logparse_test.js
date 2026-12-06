@@ -31,11 +31,20 @@ function runLogparseTests(FBLog) {
   check('leer = NaN', Number.isNaN(S.num.tx_in[0]) && Number.isNaN(S.num.gx_in[1]));
   check('Text-Spalte', S.text.cycle[0] === 'BEREIT');
 
-  // 3 andere Version → Warnung, trotzdem gelesen
-  L = FBLog.parseLog(csv('# frostbyte-log v2 robot=runner source=robot seed=- build=x', [row(0, 'runner', 0, 0, 0)]));
-  check('v2 warnt', L.warnings.some(w => /v2/.test(w)), L.warnings.join(' | '));
-  check('v2 gelesen', L.robots.runner && L.robots.runner.n === 1);
+  // 3 unbekannte Version → Warnung, trotzdem gelesen
+  L = FBLog.parseLog(csv('# frostbyte-log v3 robot=runner source=robot seed=- build=x', [row(0, 'runner', 0, 0, 0)]));
+  check('v3 warnt', L.warnings.some(w => /v3/.test(w)), L.warnings.join(' | '));
+  check('v3 gelesen', L.robots.runner && L.robots.runner.n === 1);
   check('seed - bleibt Text', L.meta.seed === '-');
+
+  // 3b v2 (D-27): vier Distanzspalten hinter event, ohne Warnung; v1 liefert dort NaN
+  const COLS2 = COLS + ',d_front_in,d_back_in,d_left_in,d_right_in';
+  const row2 = (t, d) => row(t, 'stacker', 0, 0, 0).split(',').concat(d).join(',');
+  L = FBLog.parseLog(['# frostbyte-log v2 robot=stacker source=sim seed=1 build=x', COLS2, row2(0, ['', '', '', '30.5']), row2(0.02, ['12', '', '', ''])].join('\n') + '\n');
+  check('v2 ohne Warnung', L.meta.version === 2 && L.warnings.length === 0, L.warnings.join(' | '));
+  check('v2 Distanz rechts', L.robots.stacker.num.d_right_in[0] === 30.5 && Number.isNaN(L.robots.stacker.num.d_right_in[1]));
+  check('v2 Distanz vorn', Number.isNaN(L.robots.stacker.num.d_front_in[0]) && L.robots.stacker.num.d_front_in[1] === 12);
+  check('v1 ohne Distanzspalten = NaN', Number.isNaN(S.num.d_right_in[0]));
 
   // 4 fehlende Kopfzeile → Warnung, Spaltenzeile trotzdem erkannt
   L = FBLog.parseLog([COLS, row(0, 'stacker', 1, 1, 0)].join('\n'));

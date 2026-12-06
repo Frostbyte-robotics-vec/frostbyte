@@ -48,6 +48,9 @@ struct SimConfig {
     int steuer_ms = 0;
     int log_ms = 0;
     std::string build = "-";
+    // Nur für Tests (D-27): false = das Log liest keine Distanzsensoren (d_*_in leer). Keine Modellzahl; Vergleich mit/ohne
+    // belegt, dass die Log-Messungen den Zufallsstrom von wall_reset nicht verschieben.
+    bool log_distance = true;
     std::string noise_profile = "realistic";  // none | realistic | harsh (rauschen_profile in sim_params.json)
     double field_in = 144.0;                  // Kantenlänge des Feldquadrats; load_config nimmt feld_in aus field.json
     RobotSetup stacker;

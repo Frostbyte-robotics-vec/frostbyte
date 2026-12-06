@@ -4,7 +4,7 @@ import unittest
 
 import log_plot
 
-HEAD = "# frostbyte-log v1 robot=runner source=robot seed=- build=abc\n"
+HEAD = "# frostbyte-log v2 robot=runner source=robot seed=- build=abc\n"
 COLS = ",".join(log_plot.COLUMNS) + "\n"
 
 
@@ -15,7 +15,7 @@ def row(t, x="", y="", cpu="", event=""):
     cells[2] = x
     cells[3] = y
     cells[log_plot.COLUMNS.index("cpu_ms")] = cpu
-    cells[-1] = event
+    cells[log_plot.COLUMNS.index("event")] = event
     return ",".join(cells) + "\n"
 
 
@@ -42,8 +42,33 @@ class LogPlotTest(unittest.TestCase):
         _, rows = log_plot.read_log(p)
         self.assertEqual([t for _, t in log_plot.events(rows)], ["BLOCKED", "LOGDROP:3", "NEU:ding"])
 
+    def test_v1_wird_gelesen_distanzspalten_sind_leer(self):
+        head1 = HEAD.replace("v2", "v1")
+        cols1 = ",".join(log_plot.COLUMNS_V1) + "\n"
+        cells = [""] * len(log_plot.COLUMNS_V1)
+        cells[0], cells[1], cells[2] = "0.000", "runner", "1.5"
+        p = self.write(head1 + cols1 + ",".join(cells) + "\n")
+        head, rows = log_plot.read_log(p)
+        self.assertEqual(head["version"], 1)
+        self.assertEqual(rows[0]["x_in"], 1.5)
+        for name in log_plot.DISTANCE_COLUMNS:
+            self.assertIsNone(rows[0][name])
+        # v1-Kopf mit v2-Spalten (oder umgekehrt) ist ein Fehler
+        with self.assertRaises(log_plot.LogError):
+            log_plot.read_log(self.write(head1 + COLS + row("0.000")))
+        with self.assertRaises(log_plot.LogError):
+            log_plot.read_log(self.write(HEAD + cols1 + ",".join(cells) + "\n"))
+
+    def test_v2_distanzwerte_werden_gelesen(self):
+        cells = [""] * len(log_plot.COLUMNS)
+        cells[0], cells[1] = "0.000", "runner"
+        cells[log_plot.COLUMNS.index("d_right_in")] = "30.250"
+        head, rows = log_plot.read_log(self.write(HEAD + COLS + ",".join(cells) + "\n"))
+        self.assertEqual(rows[0]["d_right_in"], 30.25)
+        self.assertIsNone(rows[0]["d_front_in"])
+
     def test_falsche_kopfzeile_spalten_und_zahl_werden_abgelehnt(self):
-        for text in ("# anderes\n" + COLS, HEAD + "t_s,robot\n", HEAD + COLS + "x," + "," * 26 + "\n",
+        for text in ("# anderes\n" + COLS, HEAD + "t_s,robot\n", HEAD + COLS + "x," + "," * (len(log_plot.COLUMNS) - 1) + "\n",
                      HEAD + COLS + "0.0,runner\n"):
             with self.assertRaises(log_plot.LogError):
                 log_plot.read_log(self.write(text))

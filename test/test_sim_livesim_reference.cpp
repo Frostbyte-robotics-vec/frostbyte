@@ -68,7 +68,7 @@ TEST_CASE("Livesim-Referenz: frostbyte_sim fährt den Eingabeverlauf wie eingech
         REQUIRE(i < log.size());
         const auto& l = log[i];
         INFO("Zeile ", rows, " ", c[1], " t=", c[0]);
-        REQUIRE(l.size() == 27);
+        REQUIRE(l.size() == 31);
         CHECK(l[0] == c[0]);
         CHECK(std::abs(std::stod(l[9]) - std::stod(c[2])) < 2e-3);
         CHECK(std::abs(std::stod(l[10]) - std::stod(c[3])) < 2e-3);

@@ -40,7 +40,7 @@ class TestSpec(unittest.TestCase):
     def test_spalten_aus_spec_gelesen(self):
         cols = spec_columns()
         self.assertEqual(cols[0], "t_s")
-        self.assertEqual(cols[-1], "event")
+        self.assertEqual(cols[-5:], ["event", "d_front_in", "d_back_in", "d_left_in", "d_right_in"])  # v2: hinter event
         self.assertEqual(len(cols), len(set(cols)))
 
     def test_generator_kennt_dieselbe_version(self):
