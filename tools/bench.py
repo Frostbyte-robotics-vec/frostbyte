@@ -164,8 +164,8 @@ def read_log(path):
             lines = f.read().splitlines()
     except OSError as e:
         raise BenchError(f"Log nicht lesbar: {path}: {e}")
-    if len(lines) < 2 or not lines[0].startswith("# frostbyte-log v1"):
-        raise BenchError(f"kein Log v1: {path}")
+    if len(lines) < 2 or not lines[0].startswith(("# frostbyte-log v1 ", "# frostbyte-log v2 ")):
+        raise BenchError(f"kein Log v1 oder v2: {path}")
     rows = []
     for r in csv.DictReader(lines[1:]):
         try:

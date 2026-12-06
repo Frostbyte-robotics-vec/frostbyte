@@ -7,10 +7,11 @@ var FBLive = (function () {
   var START_ID = { stacker: 'START_STACKER', runner: 'START_RUNNER' };
   var MAX_FRAME_MS = 100;   // längere Bildpausen (Tab war im Hintergrund) werden nicht nachgeholt
   var EPS = 1e-9;
-  // Spaltenreihenfolge nach docs/log_format.md v1 (test_livesim.py vergleicht mit make_test_logs.COLUMNS)
+  // Spaltenreihenfolge nach docs/log_format.md v2 (test_livesim.py vergleicht mit make_test_logs.COLUMNS)
   var LOG_COLUMNS = ['t_s', 'robot', 'x_in', 'y_in', 'h_deg', 'gx_in', 'gy_in', 'gh_deg', 'g_err_in', 'tx_in', 'ty_in', 'th_deg',
     'lift_deg', 'arm_deg', 'claw_in', 'lift_set_deg', 'arm_set_deg', 'cycle', 'route_step', 'has_cup', 'has_pin', 'pin_yellow_up',
-    'score', 'cpu_ms', 'batt_v', 'temp_max_c', 'event'];
+    'score', 'cpu_ms', 'batt_v', 'temp_max_c', 'event',
+    'd_front_in', 'd_back_in', 'd_left_in', 'd_right_in'];  // v2 (D-27), hier leer: Live-Handsteuerung hat keine Distanzsensoren
   var LOG_BUILD = 'live';
 
   function wrap(deg) {
@@ -304,7 +305,7 @@ var FBLive = (function () {
       });
     }
     function csvOf(n) {
-      var out = ['# frostbyte-log v1 robot=' + n + ' source=sim seed=- build=' + LOG_BUILD, LOG_COLUMNS.join(',')];
+      var out = ['# frostbyte-log v2 robot=' + n + ' source=sim seed=- build=' + LOG_BUILD, LOG_COLUMNS.join(',')];
       var list = rows[n].slice();
       if (pending[n].length) {   // noch nicht abgeholte Ereignisse nie verwerfen: letzte Zeile mit aktuellem Stand
         var r = robots[n], now = stepNo * stepMs / 1000, last = list[list.length - 1];

@@ -12,7 +12,7 @@ import math
 import random
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 DT_S = 0.02
 MATCH_S = 60.0
 BUILD = "testlog"
@@ -22,6 +22,7 @@ COLUMNS = [
     "tx_in", "ty_in", "th_deg", "lift_deg", "arm_deg", "claw_in", "lift_set_deg", "arm_set_deg",
     "cycle", "route_step", "has_cup", "has_pin", "pin_yellow_up", "score",
     "cpu_ms", "batt_v", "temp_max_c", "event",
+    "d_front_in", "d_back_in", "d_left_in", "d_right_in",  # v2 (D-27), hier leer: kein Distanzsensor erfunden
 ]
 
 # Erfundene Wegpunkte (Zoll, Ursprung Feldmitte) mit Namen für route_step. Keine Feldwahrheit.
@@ -157,6 +158,7 @@ def make_log(robot, source, seed):
             fmt(s["lift"], 1), fmt(s["arm"], 1), fmt(s["claw"]), fmt(s["lift_set"], 1), fmt(s["arm_set"], 1),
             s["cycle"], s["step"], str(s["has_cup"]), str(s["has_pin"]), str(s["pin_yellow_up"]), str(s["score"]),
             fmt(rng.uniform(0.8, 2.6)), fmt(batt), fmt(temp, 1), ";".join(events),
+            "", "", "", "",
         ]
         lines.append(",".join(row))
     return "\n".join(lines) + "\n"
