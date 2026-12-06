@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "estimation/localization.hpp"
 #include "sim/drive.hpp"
@@ -36,6 +37,9 @@ public:
     // Ein Steuertakt: wahre Pose vorher/nachher und Weg der Antriebsseiten in diesem Takt.
     void step(const Pose& before, const Pose& after, double dleft_in, double dright_in);
 
+    // Zweite IMU (nur mit imu2.aktiv): misst die wahre Blickrichtung dieses Takts; ohne imu2 ohne Wirkung (kein Zufall).
+    void measure_imu2(double true_heading_deg, double t_s);
+
     // Rohwerte für Localization; imu_deg schon gemessen (ImuModel), gps schon am Drehmittelpunkt. Ausfall nach t_s.
     LocalizationInputs inputs(double imu_deg, const GpsReading& gps, double t_s) const;
 
@@ -45,6 +49,8 @@ private:
     OdometryModel perpendicular_;
     OdometryModel left_;
     OdometryModel right_;
+    std::optional<ImuModel> imu2_;
+    double imu2_deg_ = 0.0;
 };
 
 }  // namespace frostbyte::sim

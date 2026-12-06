@@ -25,8 +25,9 @@
 namespace frostbyte {
 
 struct ImuPairParams {
-    DriveOdometryParams watch{};  // Wächter je IMU: Spurbreite und Schwellen wie die Odometrie (config/: odometry.drive)
-    double disagree_deg = 0.0;    // Abstand der IMUs (Einbau-Nullpunkt herausgerechnet), ab dem eine ausscheidet
+    DriveOdometryParams
+        watch{};                // Wächter je IMU: Spurbreite und Schwellen wie die Odometrie (config/: odometry.drive)
+    double disagree_deg = 0.0;  // Abstand der IMUs (Einbau-Nullpunkt herausgerechnet), ab dem eine ausscheidet
 };
 
 enum class ImuPairReason {
@@ -63,12 +64,13 @@ public:
 
     // Neuer Lauf: Bezugswerte setzen, Ausfälle aufheben. Eine ungültige IMU ist von Anfang an draußen (mit Grund), sind
     // beide ungültig, ist das Heading ungültig.
-    void reset(double left_total_in, double right_total_in, double h1_deg, bool h1_valid, double h2_deg, bool h2_valid) {
+    void reset(double left_total_in, double right_total_in, double h1_deg, bool h1_valid, double h2_deg,
+               bool h2_valid) {
         const bool ok1 = finite(h1_deg, h1_valid);
         const bool ok2 = finite(h2_deg, h2_valid);
         use1_ = ok1;
         use2_ = ok2;
-        reason_ = ok1 && !ok2 ? ImuPairReason::imu2_invalid
+        reason_ = ok1 && !ok2   ? ImuPairReason::imu2_invalid
                   : !ok1 && ok2 ? ImuPairReason::imu1_invalid
                                 : ImuPairReason::none;
         last1_ = ok1 ? h1_deg : 0.0;
@@ -88,8 +90,8 @@ public:
     // Einmal je Steuertakt mit den Rohwerten (schon im Feldsinn, gegen den Uhrzeigersinn positiv).
     void update(double left_total_in, double right_total_in, double h1_deg, bool h1_valid, double h2_deg,
                 bool h2_valid) {
-        encoder_deg_ += rad_to_deg(((right_total_in - last_right_in_) - (left_total_in - last_left_in_)) /
-                                   p_.watch.track_width_in);
+        encoder_deg_ +=
+            rad_to_deg(((right_total_in - last_right_in_) - (left_total_in - last_left_in_)) / p_.watch.track_width_in);
         last_left_in_ = left_total_in;
         last_right_in_ = right_total_in;
         const bool ok1 = finite(h1_deg, h1_valid);
@@ -153,7 +155,8 @@ private:
 
     static ImuPairReason reason_of(FallbackReason r, int imu) {
         switch (r) {
-            case FallbackReason::imu_invalid: return imu == 1 ? ImuPairReason::imu1_invalid : ImuPairReason::imu2_invalid;
+            case FallbackReason::imu_invalid:
+                return imu == 1 ? ImuPairReason::imu1_invalid : ImuPairReason::imu2_invalid;
             case FallbackReason::imu_jump: return imu == 1 ? ImuPairReason::imu1_jump : ImuPairReason::imu2_jump;
             case FallbackReason::imu_frozen: return imu == 1 ? ImuPairReason::imu1_frozen : ImuPairReason::imu2_frozen;
             case FallbackReason::none: break;

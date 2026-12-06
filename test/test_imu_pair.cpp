@@ -146,7 +146,8 @@ TEST_CASE("ImuPair: langsame Drift einer IMU -> Widerspruch, die zur Encoder-Dre
         CAPTURE(which);
         Rig rig;
         rig.start(0.0, 0.0, 0.0);
-        (which == 1 ? rig.drift1 : rig.drift2) = 0.01;  // 1° je Sekunde: unter jump/still, nur der Widerspruch fällt auf
+        (which == 1 ? rig.drift1 : rig.drift2) =
+            0.01;  // 1° je Sekunde: unter jump/still, nur der Widerspruch fällt auf
         double last_mean = 0.0;
         for (int i = 0; i < 1000 && !rig.pair.single(); ++i) {
             last_mean = rig.pair.heading_deg();
@@ -223,7 +224,7 @@ TEST_CASE("ImuPair: Reset mit einer ungültigen IMU startet mit der anderen; res
 
 TEST_CASE("imu_pair_token: jeder Grund hat ein eigenes Token mit Präfix IMU:SINGLE:") {
     CHECK(imu_pair_token(ImuPairReason::none) == nullptr);
-    const ImuPairReason all[] = {ImuPairReason::imu1_invalid, ImuPairReason::imu1_jump,   ImuPairReason::imu1_frozen,
+    const ImuPairReason all[] = {ImuPairReason::imu1_invalid, ImuPairReason::imu1_jump,    ImuPairReason::imu1_frozen,
                                  ImuPairReason::imu1_drift,   ImuPairReason::imu2_invalid, ImuPairReason::imu2_jump,
                                  ImuPairReason::imu2_frozen,  ImuPairReason::imu2_drift};
     for (ImuPairReason a : all) {

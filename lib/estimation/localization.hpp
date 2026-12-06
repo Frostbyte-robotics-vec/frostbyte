@@ -171,8 +171,7 @@ public:
             return false;
         last_left_in_ = in.left_in;
         last_right_in_ = in.right_in;
-        odo_.reset(pose, in.left_in, in.right_in, in.parallel_in, in.perpendicular_in,
-                   reset_imus(in, true, true));
+        odo_.reset(pose, in.left_in, in.right_in, in.parallel_in, in.perpendicular_in, reset_imus(in, true, true));
         started_ = true;
         reset_pending_ = false;
         event_ = nullptr;
