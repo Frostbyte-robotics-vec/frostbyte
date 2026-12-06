@@ -174,6 +174,7 @@ public:
         last_right_in_ = in.right_in;
         odo_.reset(pose, in.left_in, in.right_in, in.parallel_in, in.perpendicular_in, reset_imus(in, true, true));
         started_ = true;
+        ++starts_;
         reset_pending_ = false;
         event_ = nullptr;
         reset_gps();
@@ -244,13 +245,24 @@ public:
     bool apply_wall_fix(const WallFix& f) {
         if (!started_ || f.result != WallResult::accepted || f.axis == WallAxis::none || !std::isfinite(f.jump_in))
             return false;
+        return f.axis == WallAxis::x ? shift_pose(f.jump_in, 0.0) : shift_pose(0.0, f.jump_in);
+    }
+
+    // Verschiebt die benutzte Pose um (dx, dy) Zoll; Heading, Bezugswerte, Rückfall und GPS-Korrektur bleiben (wie beim
+    // Wand-Reset; auch für den Partikelfilter, D-22). false (nichts geändert): nicht gestartet oder nicht endlich.
+    bool shift_pose(double dx_in, double dy_in) {
+        if (!started_ || !std::isfinite(dx_in) || !std::isfinite(dy_in))
+            return false;
         Pose p = odo_.pose();
-        (f.axis == WallAxis::x ? p.x_in : p.y_in) += f.jump_in;
+        p.x_in += dx_in;
+        p.y_in += dy_in;
         odo_.set_pose(p);
         if (gps_enabled_)
             fusion_.follow(odo_.pose());
         return true;
     }
+    // Zählt die Starts (reset(), start_degraded()): wer eine Pose über Läufe hinweg mitführt, erkennt so den neuen Lauf.
+    unsigned start_count() const { return starts_; }
     GpsResult gps_result() const { return gps_enabled_ ? fusion_.last_result() : GpsResult::no_data; }
     // GPS-Messung des letzten Takts (Drehmittelpunkt); valid = false ohne GPS oder ohne Messung.
     const GpsReading& last_gps() const { return last_gps_; }
@@ -288,6 +300,7 @@ private:
         odo_.reset(reset_pose_, in.left_in, in.right_in, par_ok ? in.parallel_in : 0.0,
                    perp_ok ? in.perpendicular_in : 0.0, reset_imus(in, imu_ok, imu2_ok));
         started_ = true;
+        ++starts_;
         reset_pending_ = false;
         event_ = nullptr;
         reset_gps();
@@ -357,6 +370,7 @@ private:
     bool imu2_enabled_;
     double cycle_s_;
     bool started_ = false;
+    unsigned starts_ = 0;
     bool reset_pending_ = false;
     int reset_waited_ = 0;
     Pose reset_pose_;
