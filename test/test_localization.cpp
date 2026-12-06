@@ -524,6 +524,35 @@ TEST_CASE("Fake-HAL: Drehung auf der Stelle um 90° über die Geräte (Vorzeiche
     CHECK(loc.pose().heading_deg == doctest::Approx(90.0));
 }
 
+TEST_CASE("Fake-HAL: Geradeausfahrt 24 in über die Geräte") {
+    FakeMotor left, right;
+    FakeRotation par, perp;
+    FakeImu imu;
+    const LocalizationDevices dev{&left, &right, &par, &perp, &imu};
+    const LocalizationConfig c = test_config();
+    const SensorScale s = c.scale;
+    const double track_deg_per_in = 360.0 / (pi * s.tracking_wheel_diameter_in);
+    const double drive_deg_per_in = 360.0 / (pi * s.drive_wheel_diameter_in * s.drive_wheel_per_motor_rev);
+
+    Localization loc(c);
+    loc.request_reset(Pose{12.0, 24.0, 0.0});
+    imu.deg = 15.0;  // IMU-Versatz zum Feld fällt beim Reset heraus
+    for (int i = 0; i <= 100; ++i) {
+        const double d_in = 0.24 * i;
+        left.pos_deg = d_in * drive_deg_per_in;
+        right.pos_deg = d_in * drive_deg_per_in;
+        par.pos_deg = d_in * track_deg_per_in;
+        perp.pos_deg = 0.0;
+        loc.update(read_localization_inputs(dev, s));
+    }
+    REQUIRE(loc.started());
+    CHECK_FALSE(loc.degraded());
+    CHECK(loc.pending_event() == nullptr);
+    CHECK(loc.pose().x_in == doctest::Approx(36.0).epsilon(1e-9));
+    CHECK(loc.pose().y_in == doctest::Approx(24.0).epsilon(1e-9));
+    CHECK(loc.pose().heading_deg == doctest::Approx(0.0));
+}
+
 TEST_CASE("Localization: IMU den ganzen Lauf getrennt -> nach der Wartezeit Start auf den Encodern, Rückfall imu") {
     const LocalizationConfig c = test_config();
     Localization loc(c);
