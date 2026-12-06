@@ -213,3 +213,64 @@ TEST_CASE("load_localization_params: aktiv false mit gesetztem Ausfall bleibt au
         "ausfall": {"sensor": "quer", "ab_s": 3.0}}})"));
     CHECK_FALSE(p.enabled);
 }
+
+// D-28: zweites Parallelrad in der Simulation (Testwerte).
+namespace {
+LocalizationSimParams with_par2(double y_in) {
+    LocalizationSimParams p = sim_params();
+    p.parallel2 = Parallel2SimParams{.enabled = true, .y_in = y_in};
+    return p;
+}
+}  // namespace
+
+TEST_CASE("load_localization_params: Block parallel2; Ausfall parallel2 ohne parallel2.aktiv abgelehnt") {
+    const LocalizationSimParams p = load_localization_params(parse_json(R"({"lokalisierung": {
+        "aktiv": true, "parallel_y_in": 4.0, "perpendicular_x_in": -2.0,
+        "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0},
+        "ausfall": {"sensor": "parallel2", "ab_s": 1.0}, "parallel2": {"aktiv": true, "y_in": -4.0}}})"));
+    CHECK(p.parallel2.enabled);
+    CHECK(p.parallel2.y_in == -4.0);
+    CHECK(p.fault.sensor == FaultSensor::parallel2);
+    CHECK_THROWS(load_localization_params(parse_json(R"({"lokalisierung": {"aktiv": true, "parallel_y_in": 1.0,
+        "perpendicular_x_in": 1.0, "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0},
+        "ausfall": {"sensor": "parallel2", "ab_s": 1.0}}})")));
+}
+
+TEST_CASE(
+    "sim_localization_config: parallel2 folgt nur der Simulation (beide Richtungen), Lage aus config/ wenn endlich") {
+    frostbyte::LocalizationConfig two = robot_config();
+    two.parallel2 = frostbyte::ParallelPairConfig{.enabled = true, .y_in = nan_v};  // config/ mit 3 Rädern, Lage offen
+    two.scale.parallel2_sign = 0;
+    const frostbyte::LocalizationConfig off = sim_localization_config(two, sim_params(), 12.0, false, 0.01);
+    CHECK_FALSE(off.parallel2.enabled);
+    CHECK(frostbyte::Localization(off).ready());
+    const frostbyte::LocalizationConfig on = sim_localization_config(two, with_par2(-4.0), 12.0, false, 0.01);
+    CHECK(on.parallel2.enabled);
+    CHECK(on.parallel2.y_in == -4.0);
+    CHECK(on.scale.parallel2_sign == 1);
+    CHECK(frostbyte::Localization(on).ready());
+    two.parallel2.y_in = -3.5;  // gemessen: bleibt
+    CHECK(sim_localization_config(two, with_par2(-4.0), 12.0, false, 0.01).parallel2.y_in == -3.5);
+}
+
+TEST_CASE("Simulation mit zwei Parallelrädern ohne Rauschen: Schätzpose = Wahrheit, kein Token") {
+    SimConfig cfg = arc_config();
+    cfg.stacker.sensors.localization = with_par2(-4.0);
+    const std::string log = run_log(cfg);
+    CHECK(last_error_in(log) < 0.05);
+    CHECK(count(log, "ODO:SINGLE") == 0);
+    CHECK(count(log, "ODO:FALLBACK") == 0);
+}
+
+TEST_CASE("Simulation mit zwei Parallelrädern: Ausfall von Rad 2 -> genau ein ODO:SINGLE, kein ODO:FALLBACK") {
+    SimConfig cfg = arc_config("realistic");
+    cfg.stacker.sensors.localization = with_par2(-4.0);
+    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel2, .from_s = 1.0};
+    const std::string log = run_log(cfg);
+    CHECK(count(log, "ODO:SINGLE:PARALLEL2_INVALID") == 1);
+    CHECK(count(log, "ODO:SINGLE") == 1);
+    CHECK(count(log, "ODO:FALLBACK") == 0);
+    const double single_in = last_error_in(run_log(arc_config("realistic")));
+    CHECK(last_error_in(log) < single_in + 1.0);
+    CHECK(run_log(cfg, 1) == log);
+}

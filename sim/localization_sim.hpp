@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "estimation/localization.hpp"
 #include "sim/drive.hpp"
@@ -45,6 +46,7 @@ private:
     OdometryModel perpendicular_;
     OdometryModel left_;
     OdometryModel right_;
+    std::optional<OdometryModel> parallel2_;  // D-28, nur mit parallel2.aktiv
 };
 
 }  // namespace frostbyte::sim
