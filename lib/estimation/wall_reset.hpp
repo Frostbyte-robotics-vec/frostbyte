@@ -169,9 +169,14 @@ void wall_fix_token(const WallFix& f, char (&buf)[N]) {
     static_assert(N >= 32, "Puffer für WALL-Token zu klein");
     const char* why = "INVALID";
     switch (f.result) {
-        case WallResult::accepted:
-            std::snprintf(buf, N, "WALL:ACCEPTED:%s:%+.2f", f.axis == WallAxis::x ? "X" : "Y", f.jump_in);
+        case WallResult::accepted: {
+            // Ganzzahlig formatiert (kein Fließkomma-printf: läuft am Roboter im Steuer-Task, newlib-dtoa könnte Heap holen).
+            const long c = std::isfinite(f.jump_in) ? std::lround(f.jump_in * 100.0) : 0;
+            const long a = c < 0 ? -c : c;
+            std::snprintf(buf, N, "WALL:ACCEPTED:%s:%c%ld.%02ld", f.axis == WallAxis::x ? "X" : "Y", c < 0 ? '-' : '+',
+                          a / 100, a % 100);
             return;
+        }
         case WallResult::invalid: why = "INVALID"; break;
         case WallResult::low_confidence: why = "LOW_CONFIDENCE"; break;
         case WallResult::out_of_range: why = "OUT_OF_RANGE"; break;

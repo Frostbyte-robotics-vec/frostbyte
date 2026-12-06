@@ -143,15 +143,14 @@ TEST_CASE("sensors_supported: bis 4 Distanzsensoren") {
     CHECK_FALSE(sensors_supported(SensorSuite{.imu_count = 1, .distance_count = -1}));
 }
 
-TEST_CASE("config: Distanzsensoren je Roboter (Einbaulage nicht gemessen, Schwellen sinnvoll)") {
+TEST_CASE("config: Distanzsensoren je Roboter – nur Invarianten (Einbaulagen sind Platzhalter, TODO(HW))") {
     for (const DistanceConfig* d : {&config::stacker::distance, &config::runner::distance}) {
         CHECK(distance_params_valid(d->wall));
-        CHECK(d->samples > 0);
-        for (const DistanceMount& m : d->mount)
-            CHECK_FALSE(distance_mount_valid(m));  // TODO(HW): NaN bis gemessen
+        CHECK(d->samples >= 1);
+        CHECK(d->samples <= WallResetStep::kMaxSamples);
     }
-    CHECK(config::stacker::sensors.distance_count == 0);
-    CHECK(config::runner::sensors.distance_count == 0);
+    CHECK(sensors_supported(config::stacker::sensors));
+    CHECK(sensors_supported(config::runner::sensors));
 }
 
 namespace {

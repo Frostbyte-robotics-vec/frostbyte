@@ -64,4 +64,9 @@ gleicher Menge gezogen, unabhängig von der Geometrie.
 - LogRecord::event am Roboter (96 Zeichen) reicht für die längste Token-Kombination plus `WALL:REJECTED:NO_LOCALIZATION` nicht
   (A-10 beachten).
 - Feldmaß (SIM-33) vor dem Event klären, sonst liegt jeder Wand-Reset um ≈1,75 in daneben.
+- Am Roboter kommt `feld_in` heute nicht in den Build (route2cpp exportiert nur Routen, config/ hat kein Feldmaß). A-10 muss
+  dafür einen Weg schaffen (z. B. Export aus field.json), keine Zahl von Hand eintragen.
+- Das Sensormodell kennt Wände, stehende Cups/Pins und den anderen Roboter, aber keine Loader, Toggles oder Goals. Ein Toggle
+  steht laut field.json ≈0,5 in vor der Wand: trifft ihn der Strahl, liegt der Fehler unter max_jump_in und der Reset würde
+  still um diesen Abstand falsch angenommen. Deshalb wall_reset nicht vor Loadern oder Toggles (route_format.md).
 
