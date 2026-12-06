@@ -12,6 +12,8 @@ struct ProfileSample {
     double acc = 0.0;
 };
 
+// Einheitenfrei: dist, v_max, a_max sind Zoll, Zoll/s, Zoll/s² (Fahren) oder Grad, Grad/s, Grad/s² (Drehen); der Aufrufer
+// bleibt in einer Einheit. Deshalb ohne Suffix im Namen (F-14).
 // Trapezprofil aus dem Stand in den Stand (v0 = v_end = 0). Ist die Strecke zu kurz für v_max, wird es ein Dreieck.
 // sample(t) ist eine reine Funktion der Zeit seit dem Start; ab duration_s() steht es exakt auf der Strecke.
 class TrapezProfile {

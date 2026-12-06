@@ -1,6 +1,6 @@
 # ADR-035: Öffentliche Teamseite an der Pages-Wurzel, Board unter /board/
 
-Status: angenommen (4. Nov 2026), Ticket W-01.
+Status: angenommen (4. Nov 2026), Ticket W-01. Gestaltung und Bau ersetzt durch ADR-036 (kein `tools/web_build.py`, Seite liegt in `web/`).
 
 ## Entscheidung
 - Die öffentliche Seite (Sponsoren, Hauptsponsor, Team) liegt in `web/` und wird von `tools/web_build.py` nach `site/index.html` gebaut. Veröffentlicht wird sie im bestehenden Pages-Workflow `dashboard.yml`.

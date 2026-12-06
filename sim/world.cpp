@@ -10,6 +10,7 @@
 #include "config/runner.hpp"
 #include "config/stacker.hpp"
 #include "core/log_format.hpp"
+#include "estimation/mcl_localizer.hpp"
 #include "sim/json.hpp"
 #include "sim/localization_sim.hpp"
 #include "sim/route_parser.hpp"
@@ -29,6 +30,10 @@ double Rng::uniform() { return static_cast<double>(next() >> 11) * (1.0 / 900719
 namespace {
 
 constexpr double pi = 3.14159265358979323846;
+
+// D-22: Partikelzahl des Filters in der Simulation = config/ (beide Roboter gleich, sonst müsste der Typ je Roboter wechseln).
+constexpr int kSimParticles = config::stacker::mcl_particles;
+static_assert(config::runner::mcl_particles == kSimParticles, "mcl_particles muss in beiden Robotern gleich sein");
 
 int positive_ms(const Json& welt, const char* key) {
     const double v = welt.at(key).as_number();
@@ -156,7 +161,9 @@ struct RobotRun {
     std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
     WallResetHook wall;                  // D-21: Routen-Befehl wall_reset (Localization, Distanzsensoren)
     std::optional<DistanceModel> dist;   // D-21: nur mit sensoren.distanz.aktiv
-    std::string route_step;              // Stand beim letzten Steuertakt
+    std::unique_ptr<frostbyte::MclLocalizer<kSimParticles>>
+        mcl;                 // D-22: nur mit sensoren.mcl.aktiv (Heap ist in der Simulation ok)
+    std::string route_step;  // Stand beim letzten Steuertakt
     bool wall_contact = false;
     bool robot_contact = false;
     bool height_over = false;  // SG3 gerade überschritten (SIM-32)
@@ -439,6 +446,17 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                 };
             }
             r.route->set_wall_hook(&r.wall);
+            if (r.setup.sensors.mcl_enabled) {
+                // D-22: Partikelfilter wie am Roboter (config/ mcl), nur der Schalter kommt aus sim_params.json.
+                if (!r.loc || !r.dist)
+                    throw std::runtime_error("mcl: braucht sensoren.lokalisierung.aktiv und sensoren.distanz.aktiv");
+                frostbyte::MclConfig mc =
+                    r.setup.self == RouteRobot::stacker ? config::stacker::mcl : config::runner::mcl;
+                mc.enabled = true;
+                if (!frostbyte::mcl_config_valid(mc))
+                    throw std::runtime_error("mcl: config/ mcl ungueltig");
+                r.mcl = std::make_unique<frostbyte::MclLocalizer<kSimParticles>>(mc, r.sensor_seed ^ 0x4D434C4D434CULL);
+            }
         }
     const double dt_s = cfg.schritt_ms / 1000.0;
     const auto truth_of = [](const RobotRun& r) {
@@ -471,6 +489,19 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                                              r.gps_sample.heading_deg, r.gps_sample.error_in};
                     }
                     r.loc->update(r.loc_sensors->inputs(h_deg, reading, t_ms / 1000.0));
+                    if (r.mcl) {
+                        frostbyte::MclMounts mounts;
+                        for (int i = 0; i < frostbyte::kDistanceSides; ++i)
+                            mounts[i] = r.wall.cfg.mount[i];
+                        RobotRun* self = &r;
+                        r.mcl->step(*r.loc, mounts, r.wall.half_field_in, [self] {
+                            frostbyte::MclReadings rd{};
+                            for (int i = 0; i < frostbyte::kDistanceSides; ++i)
+                                if (self->wall.present(static_cast<DistanceSide>(i)))
+                                    rd[i] = self->wall.read(static_cast<DistanceSide>(i));
+                            return rd;
+                        });
+                    }
                     const frostbyte::Pose& lp = r.loc->pose();
                     r.est = Pose{lp.x_in, lp.y_in, lp.heading_deg};
                 } else {
@@ -586,8 +617,10 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     const Pose p = r.drive->pose();
                     r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
                 }
-                if (r.loc) {  // D-25: Token wie record_with_localization (IMU:SINGLE, ODO:SUSPECT, ODO:FALLBACK, GPS), Zeile gelingt immer
+                if (r.loc) {  // D-25: Token wie record_with_localization (IMU:SINGLE, ODO:SINGLE, ODO:SUSPECT, ODO:FALLBACK, GPS), Zeile gelingt immer
                     if (const char* t = r.loc->pending_imu_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_parallel_event())
                         r.add_event(t);
                     if (const char* t = r.loc->pending_suspect_event())
                         r.add_event(t);

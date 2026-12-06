@@ -156,8 +156,6 @@ TEST_CASE("Sim fährt ein Quadrat und kommt am Start an") {
     cfg.deadband = 0.0;
     cfg.exponent = 1.0;
     DriveSubsystem d(cfg, 0.0);
-    DriveOutput out;
-
     constexpr double dt = 0.001;
     double t = 0.0;
     auto step = [&](double forward, double turn) {

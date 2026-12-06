@@ -70,6 +70,8 @@ SensorParams load_sensor_params(const Json& params, const std::string& robot, co
     }
     out.localization = load_localization_params(s);
     out.distance = load_distance_params(s);
+    if (const Json* m = s.find("mcl"))
+        out.mcl_enabled = m->at("aktiv").as_bool();
     if (out.localization.enabled && !out.odometry_is_tracking)
         throw std::runtime_error("sim_params lokalisierung: braucht sensoren.tracking (Tracking-Räder)");
     return out;
