@@ -70,12 +70,14 @@ inline constexpr frostbyte::MotionConfig motion{
     .ff_kv_v_per_in_s = 0.205,
     .ff_ka_v_per_in_s2 = 0.05,
     // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
-    // test_motion_controller.cpp). Stacker 14 in Spur: 0,6 + 0,205*35 + 0,05*40 = 9,8 V; Drehung 0,6 + 0,205*24,4 + 0,05*48,9 = 8,0 V.
+    // test_motion_controller.cpp). D-17: Paare auf dieser Grenze im Pruefstand gesucht (ADR-017 Nachtrag D-17).
+    // Stacker 14 in Spur: 0,6 + 0,205*31,2 + 0,05*60 = 10,0 V; Drehung 0,6 + 0,205*39,8 + 0,05*24,4 = 10,0 V
+    // (326 grad/s bzw. 200 grad/s2 mal 0,1222 in/grad Radweg).
     // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
-    .profile_v_max_in_s = 35.0,
-    .profile_a_max_in_s2 = 40.0,
-    .profile_turn_v_max_deg_s = 200.0,
-    .profile_turn_a_max_deg_s2 = 400.0,
+    .profile_v_max_in_s = 31.2,
+    .profile_a_max_in_s2 = 60.0,
+    .profile_turn_v_max_deg_s = 326.0,
+    .profile_turn_a_max_deg_s2 = 200.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{
