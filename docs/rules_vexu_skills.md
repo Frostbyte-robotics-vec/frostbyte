@@ -13,7 +13,7 @@ die wenigen Änderungen stehen in Abschnitt 10. Seitenzahlen in dieser Datei bez
 
 **Nicht im PDF / nicht geprüft:** Section 7 (VEX AI) steht nur im Inhaltsverzeichnis, der Text fehlt im PDF; für VEX U nicht nötig.
 Die Maßzeichnungen in Appendix A sind Bilder; die Zahlen unten stammen aus den Zeichnungen (S. 102–113), nicht aus Text.
-Die Abbildungen zum Stapeln (SC2, SC3) habe ich nicht im Detail geprüft. Das Q&A-System war nicht erreichbar.
+Die Abbildungen zum Stapeln (SC2, SC3) habe ich nicht im Detail geprüft. Das Q&A-System war beim ersten Lesen nicht erreichbar; durchsucht am 6. Dez 2026 (Abschnitt 8).
 
 ## 1. Unser Lauf in einem Absatz
 Ein Autonomous Coding Skills Match dauert **60 s ohne Fahrer** (S. 51, Glossar S. 120). In VEX U fahren **beide Roboter** (VURS2, S. 88),
@@ -153,7 +153,8 @@ Keine der sechs Fragen ist vollständig beantwortet; Stand je Frage unten („�
    → offen. [Q&A 3221](https://events.vex.com/VURC/2026-2027/QA/3221) (9. Sep 2026) bestätigt SG7 für die Autonomous Period in VEX-U-**Head-to-Head**-Matches. Für Skills nimmt das
    Komitee einzelne SG-Regeln ausdrücklich aus (SG9/SG10: Q&A 3270, SG12: Q&A 3242), für SG7 gibt es keine solche Antwort. Bis zur Antwort: Routen so planen, dass sie mit und ohne SG7 gültig sind.
 5. **Midfield-Grenze:** Zählt SC6 „zumindest teilweise im Midfield“ ab der Innenkante des Bands, und zählt ein Roboter, der nur das Band berührt?
-   → offen, kein Q&A gefunden. Hängt mit SIM-54 zusammen (Lesart der 34,05″).
+   → **teilweise beantwortet durch das Glossar** (v2.1 und v2.2 gleich): das Midfield ist „bounded by the inner edges of the white tape line square“, ein Roboter nur über
+   dem Band zählt danach nicht (Lesart der KI). Offen und für SIM-54 entscheidend: an welcher Bandkante die 34,05″ der Zeichnung gemessen sind. Kein Q&A gefunden.
 6. **Redaktionell:** Glossar „Pin Ø 1,6″“ gegen Zeichnung Ø 3,16″ (S. 123 gegen S. 102).
    → offen; die Definition in v2.2 nennt weiter „approximately 1.6” (40mm) in diameter“.
 
@@ -165,9 +166,8 @@ dann hart bewertet, wenn er die Punktzahl erhöht; eine Disqualifikation setzt d
 ## 10. Änderungen v2.1 → v2.2 (Abgleich 6. Dez 2026, DOC-04)
 Quelle: die offiziellen Vergleichsseiten `https://manuals.vex.com/compare/v5/override/v2.1/<abschnitt>/` (game, skills, vex-u, definitions, appendix-a,
 appendix-c, appendix-d, robot, event, introduction). Die Seiten waren nur über ein Abrufwerkzeug lesbar, das Text in Teilen liefert (ein direkter Abruf wird von der Website
-gesperrt). **Wörtlich gelesen:** skills, appendix-a, appendix-c, appendix-d, introduction ganz; game bis etwa 240 000 von 303 000 Zeichen; vex-u, definitions, robot, event
-und vex-ai nur die ersten ~40 000 Zeichen, der Rest als Zusammenfassung des Werkzeugs (in der Tabelle mit „Zusammenfassung“ markiert). Ein Mensch sollte die Vergleichsseite
-`game` am Ende und `vex-u` ganz einmal selbst durchsehen.
+gesperrt, siehe docs/notes.md). **Ganz wörtlich gelesen:** game, skills, vex-u, definitions (Glossar), robot, appendix-a, appendix-c, appendix-d, introduction.
+Nur teilweise: event und vex-ai (für Skills ohne Belang; in der Tabelle mit „Zusammenfassung“ markiert).
 
 | Regel | v2.1 | v2.2 | Folge für uns |
 | --- | --- | --- | --- |
@@ -178,12 +178,14 @@ und vex-ai nur die ersten ~40 000 Zeichen, der Rest als Zusammenfassung des Werk
 | GG1.1.3 (Hilfsmittel in der Alliance Station) | Beispiel „device to **align or** add Scoring Objects to a Loader“ | „device to add Scoring Objects to a Loader“ | Hinweis fürs Team am Loader: ein Hilfsmittel nur zum Ausrichten steht nicht mehr als Beispiel da; keine Software-Folge |
 | Appendix C (Violations) | „Multiple Minor Violations within a Match or Tournament …“ | „Multiple Minor Violations **of the same rule** …“ | keine |
 | Introduction (Q&A) | Bezug auf das „English-language PDF of the Game Manual“ | „English-language Game Manual at manuals.vex.com“ | bestätigt docs/notes.md (C-08): maßgeblich ist die Webversion |
-| R19, R26, R28 (Zusammenfassung) | – | Reinigungsmittel (R19.11), Teilenummern Druckmesser (R26), neue Ausnahme und Punkt 7 für Sensoren mit Flansch-Montageplatte (R28) | nicht wörtlich geprüft; R28 vor dem Bau der Sensorhalter vom Hardware-Team lesen lassen |
+| R19.11, R26 | Reinigungsmittel; Druckmesser „276-8748“ | Reinigungsmittel nur, wenn sie verdunsten oder abgewischt werden und nichts zurücklassen; Druckmesser aus den Kits 276-8750 und 276-8748 | keine (keine Pneumatik in der Software) |
+| R28 (Änderungen an Elektronik) | keine Änderung an elektrischen/pneumatischen Teilen | „… except where noted below“; **neuer Punkt 7** für Sensoren mit Flansch-Montageplatte (Distance, Optical, Bumper): nur Flansche kürzen/abschneiden oder den Sensor auf seiner Platte gedreht wieder anschrauben; „The sensor must still be used with its original mounting plate“, eigene Platten verboten | Hardware: betrifft die Halter der Distanzsensoren (D-21/D-22). **Achtung VEX U:** VUR12 Punkt 7 (v2.2, ohne Änderungsmarkierung) sagt „R28 still applies in VEX U“, erlaubt aber das Drehen der Distance-/Optical-Sensorblöcke und **eigene Rückplatten** für diese Sensoren. Welche Lesart gilt, vor dem Bau der Halter klären (Mensch) |
 | T10 (Zusammenfassung) | „approved by VEX Robotics“ | „approved by Global Robotics and Science Foundation“ | keine |
 
-**Ohne Änderungsmarkierung:** RSC1–RSC5 (skills), SG1–SG4, SG6, SG8, SG10–SG13, SC1–SC6, SC8, GG2–GG18 (game, soweit wörtlich gelesen), Appendix A ganz
-(auch die Zeichnung „Tape Line Specifications“ mit 34,05 in; der Vergleich zeigt aber nur Text und Bildbeschriftung, geänderte Bilder erkennt er nicht), Appendix D,
-VURS1–VURS3, VUR1, VUG1 (vex-u, Anfang wörtlich, Rest Zusammenfassung), Pin-, Cup- und Goal-Definition.
+**Ohne Änderungsmarkierung:** RSC1–RSC5 (skills), SG1–SG4, SG6, SG8, SG10–SG13, SC1–SC6, SC8, GG2–GG18 (game), die ganze Seite vex-u (VURS1–VURS3, VUR, VUG),
+das ganze Glossar (Owned, Pin, Pin Half, Placed, Possession, Scored, Midfield, Cup, Goal), Appendix A und Appendix D. Die Zeichnung „Tape Line Specifications“ (Midfield, 34,05 in)
+ist in v2.1 und v2.2 **dieselbe Bilddatei** (`…/online-manual/assets/image/TapeLineSpecs.png`, gleicher Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“).
+Das Glossar sagt zum Midfield: „bounded by the inner edges of the white tape line square“ (Innenkante zählt, vgl. Frage 5 und SIM-54).
 
 **Folgen:** RuleGuard (SG2 24″, SG3 50″, SG6) und Scorer (RSC3, SC2–SC6) bleiben unverändert; kein Code und kein neues Ticket nötig. SIM-54 (Midfield) bleibt wie es ist.
 Neu aus dem Q&A und für Routen wichtig: in Skills sind **alle** Goals nutzbar (SG9/SG10 gelten nicht, Q&A 3270); der Scorer hat ohnehin keine Allianz-Sperre.
