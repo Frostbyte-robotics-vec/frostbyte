@@ -155,6 +155,7 @@ struct RobotRun {
     std::string events;                  // seit dem letzten Log-Takt, mit ';' getrennt
     std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
     WallResetHook wall;                  // D-21: Routen-Befehl wall_reset (Localization, Distanzsensoren)
+    std::optional<DistanceModel> dist;   // D-21: nur mit sensoren.distanz.aktiv
     std::string route_step;              // Stand beim letzten Steuertakt
     bool wall_contact = false;
     bool robot_contact = false;
@@ -406,10 +407,32 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             r.route = std::make_unique<RouteRunner>(r.setup.cmds, cfg.points, bus, r.setup.self, r.setup.control,
                                                     game ? &*game : nullptr,
                                                     FloorObjects{&objects, r.setup.length_in, r.setup.width_in});
-            // D-21: wall_reset braucht Localization (sensoren.lokalisierung.aktiv) und ein Distanz-Sensormodell (Schritt 5).
+            // D-21: wall_reset braucht Localization (sensoren.lokalisierung.aktiv) und das Distanz-Sensormodell
+            // (sensoren.distanz.aktiv). Der Strahl sieht Wände, stehende Feldobjekte und den anderen Roboter (wahre Lage).
             r.wall.loc = r.loc ? &*r.loc : nullptr;
-            r.wall.cfg = r.setup.self == RouteRobot::stacker ? config::stacker::distance : config::runner::distance;
+            const DistanceConfig& robot_dist =
+                r.setup.self == RouteRobot::stacker ? config::stacker::distance : config::runner::distance;
+            r.wall.cfg = sim_distance_config(robot_dist, r.setup.sensors.distance);
             r.wall.half_field_in = cfg.field_in / 2.0;
+            if (r.setup.sensors.distance.enabled) {
+                r.dist.emplace(r.setup.sensors.distance, r.setup.sensors.noise_scale, r.sensor_seed);
+                RobotRun* self = &r;
+                const RobotRun* other = &r == &runs[0] ? &runs[1] : &runs[0];
+                const double half_in = cfg.field_in / 2.0;
+                r.wall.present = [self](DistanceSide side) { return self->dist->present(side); };
+                r.wall.read = [self, other, half_in, &objects](DistanceSide side) {
+                    std::vector<Circle> circles;
+                    for (const FieldObject& o : objects.objects())
+                        if (o.standing && !o.taken)
+                            circles.push_back(Circle{o.x_in, o.y_in, o.r_in});
+                    std::vector<Box> boxes;
+                    if (other->drive) {
+                        const Pose op = other->drive->pose();
+                        boxes.push_back(Box{op.x_in, op.y_in, other->setup.length_in, other->setup.width_in, op.h_deg});
+                    }
+                    return self->dist->measure(side, self->drive->pose(), half_in, circles, boxes);
+                };
+            }
             r.route->set_wall_hook(&r.wall);
         }
     const double dt_s = cfg.schritt_ms / 1000.0;

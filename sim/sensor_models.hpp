@@ -6,6 +6,7 @@
 
 #include "estimation/gps_fusion.hpp"
 #include "estimation/odometry.hpp"
+#include "sim/distance_model.hpp"
 #include "sim/json.hpp"
 #include "sim/rng.hpp"
 
@@ -69,6 +70,7 @@ struct SensorParams {
     GpsParams gps;
     FusionSimParams fusion;
     LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
+    DistanceSimParams distance;          // D-21, sim/distance_model.hpp
     double noise_scale = 1.0;
 };
 
