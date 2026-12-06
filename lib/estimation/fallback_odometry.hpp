@@ -6,6 +6,7 @@
 #include "estimation/drive_odometry.hpp"
 #include "estimation/odometry.hpp"
 #include "estimation/pose.hpp"
+#include "estimation/wheel_check.hpp"
 
 // Odometrie Stacker mit Rückfall (D-08, ADR-018): Tracking-Räder plus IMU im Normalbetrieb, bei Ausfall eines
 // Tracking-Rads (oder des IMU) endgültig DriveOdometry (Antriebsencoder). Die aktive Pose gehört dieser Klasse; die
@@ -105,23 +106,19 @@ public:
 private:
     static bool finite(double total_in, bool valid) { return valid && std::isfinite(total_in); }
 
-    // Prüft ein Rad gegen seinen Erwartungswert. Ungültig und Sprung schalten sofort um, Stillstand nach still_cycles.
+    // Prüft ein Rad gegen seinen Erwartungswert (estimation/wheel_check.hpp). Ungültig und Sprung schalten sofort um, Stillstand
+    // nach still_cycles.
     void check(double total_in, bool valid, double last_in, double expected_in, int& still,
                TrackedFallbackReason invalid, TrackedFallbackReason jump, TrackedFallbackReason stall) {
         if (degraded())
             return;  // der erste Befund bleibt als Grund stehen
-        if (!finite(total_in, valid)) {
-            reason_ = invalid;
-            return;
-        }
-        const double measured_in = total_in - last_in;
-        if (std::fabs(measured_in - expected_in) > p_.jump_in) {
-            reason_ = jump;
-        } else if (std::fabs(expected_in) > p_.still_drive_in && std::fabs(measured_in) < p_.still_wheel_in) {
-            if (++still >= p_.still_cycles)
-                reason_ = stall;
-        } else {
-            still = 0;
+        const WheelCheckParams wp{p_.jump_in, p_.still_wheel_in, p_.still_drive_in, p_.still_cycles};
+        switch (check_wheel(finite(total_in, valid), total_in - last_in, expected_in, wp, still)) {
+            case WheelVerdict::invalid: reason_ = invalid; break;
+            case WheelVerdict::jump: reason_ = jump; break;
+            case WheelVerdict::stall: reason_ = stall; break;
+            case WheelVerdict::ok:
+            case WheelVerdict::suspect: break;
         }
     }
 
