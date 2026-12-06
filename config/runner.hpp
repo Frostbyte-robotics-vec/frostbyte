@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include "control/motion_controller.hpp"
+#include "estimation/localization.hpp"
 #include "estimation/odometry.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
@@ -28,6 +30,36 @@ inline constexpr double footprint_in = 15.0;
 inline constexpr frostbyte::TrackingGeometry tracking_geometry{.parallel_y_in = 2.1, .perpendicular_x_in = 3.7};
 inline constexpr double tracking_wheel_diameter_in = 2.75;  // nominell 2.752, CAD
 inline constexpr double track_width_in = 11.57;             // Mitte Rad links bis Mitte Rad rechts, CAD
+
+// Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
+// sensors: heute nur 2 Tracking-Raeder + 1 IMU umgesetzt; zweite IMU D-19, GPS D-20, Distanzsensoren D-21.
+inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
+static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-20/D-21)");
+// NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
+// TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
+//   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
+//   Roboter aus Logs nachstellen (D-24).
+inline constexpr frostbyte::LocalizationConfig localization{
+    .scale = {.tracking_wheel_diameter_in = tracking_wheel_diameter_in,
+              .drive_wheel_diameter_in = std::numeric_limits<double>::quiet_NaN(),
+              .drive_wheel_per_motor_rev = std::numeric_limits<double>::quiet_NaN(),
+              .parallel_sign = 0,
+              .perpendicular_sign = 0,
+              .imu_sign = 0},
+    .odometry = {.geometry = tracking_geometry,
+                 .drive = {.track_width_in = track_width_in,
+                           .jump_deg = 10.0,
+                           .still_imu_deg = 0.05,
+                           .still_encoder_deg = 0.2,
+                           .still_cycles = 20},
+                 .jump_in = 1.0,
+                 .still_wheel_in = 0.01,
+                 .still_drive_in = 0.1,
+                 .still_cycles = 10},
+    // Software-Entscheidung (Startwert): 2 s auf gueltige Rohwerte warten, danach Start auf den Antriebsencodern.
+    // TODO(HW): gegen die IMU-Kalibrierzeit am Roboter pruefen (D-13).
+    .reset_wait_cycles = 200,
+};
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
 inline constexpr frostbyte::Binding bindings[] = {
