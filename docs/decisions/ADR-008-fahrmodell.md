@@ -32,3 +32,38 @@ Status: angenommen (1. Nov 2026), Ticket SIM-02. Der Advisor (Opus) hat den Entw
   [−a, a] aus eigenem Zufallsstrom (Kennzahl 4). Nicht mit dem Rauschprofil skaliert (ist ein Bauteil-, kein Rauschwert).
 - Nicht hier: Bremsmodus (D-16: braucht einen Bremswunsch vom Regler bis `brake()` in der HAL, sonst bremst nur die
   Simulation), Akku-Einbruch und Drehschlupf (SIM-53). Browser-Livesim liest den Block nicht (Parität unverändert).
+
+## Nachtrag SIM-53 (6. Dez 2026): Akku-Einbruch und Drehreibung, schaltbar
+- Zwei weitere Felder im Block `roboter.<name>.fehlerquellen`, bei `aktiv: true` Pflicht (wie die SIM-50-Felder;
+  0 = aus): `akku_einbruch_V_pro_V` und `dreh_reibung_V`. In `sim_params.json` Schätzungen 0,05 und 0,5 (je Roboter),
+  in den Test-Fixtures 0. `DriveParams` und `load_drive_params` bleiben unverändert (Motion-Tests, `closed_loop`,
+  Livesim unberührt). Die Livesim im Browser liest den Block weiterhin nicht.
+- **Akku-Einbruch:** ein Akku für beide Seiten, einmal je Schritt vor beiden Seiten berechnet:
+  U_akku = max(0, akku_V − k · (|V_l − kV·v_l| + |V_r − kV·v_r|)), V auf ±motor_max begrenzt, wirksame Grenze
+  min(motor_max, U_akku). Die Momentanspannung |V − kV·v| (= kS + kA·a am Rad) ist das Maß für den Strom; ein Durchgang,
+  keine algebraische Schleife. Herleitung für SIM-08: Strom je Seite ≈ n_Motoren · |V − kV·v| / R_Wicklung, Einbruch =
+  R_innen · Strom, also k = R_innen · n_Motoren / R_Wicklung (Schätzung 0,15 Ω · 3 / ~9 Ω ≈ 0,05). Messung: Akkuspannung
+  bei einem Vollgas-Start loggen, k = ΔU / Σ|V − kV·v|.
+  - |…| zählt Rückspeisung (Bremsen, Gegenlenken) als Verbrauch: konservativ, der Akku steigt nie über den Nennwert.
+  - Wirkt erst, wenn U_akku < motor_max (12 V). Bei 12,8 V nominal kaum (Vollgas-Start 1,2 V Einbruch → 11,6 V), bei
+    11,5 V (`--perturb`) deutlich. Darum ändert er im Prüfstand mit Nennakku fast nichts.
+  - Nur Antriebsmotoren; Lift, Arm und Intake ziehen am Roboter auch Strom (bewusst ausgelassen).
+- **Drehreibung (Reifen schrubben):** Gegenspannung auf den Drehanteil, rechts −f·d, links +f·d mit
+  d = (v_r − v_l)/(|v_l| + |v_r|) ∈ [−1, 1], im Stand aus den Spannungen, 0/0 = 0. Nach Begrenzung und Asymmetrie
+  (wirkt am Boden). Punktdrehung: Radtempo (V − kS − f)/kV; im Stand hält eine Drehspannung bis kS + f; geradeaus
+  exakt unverändert (d = 0); auf Bögen bremst sie nur die Drehung, die Vorwärtsgeschwindigkeit bleibt (Test).
+  - Verworfen: f als zusätzliche Haftreibung je Seite in Fahrtrichtung. Kürzt sich in der Drehrate heraus
+    (beide Seiten gleich gebremst) und bremst auf Bögen fälschlich die Vorwärtsfahrt (der Bogen-Test fand das).
+  - Kein sgn(ω): d ist stetig, kleine Lenkkorrekturen flattern nicht.
+  - Messung: bei gleicher Spannung Radtempo bei Punktdrehung und geradeaus vergleichen, f = kV · (v_gerade − v_dreh).
+- Aus = byte-gleich geprüft: Skills (3 Läufe), `--demo` (2 Läufe) und Skills mit `aktiv: true` und beiden neuen Feldern 0
+  gegen die Logs vor SIM-53; `test/cli_faults.cmake` grün.
+- Prüfstand `bench.py --fehler --runs 10` (pid, realistic), Fehler in Ruhe Mittel, bestanden, vorher → nachher:
+  Geraden und diag/offset unverändert (± 0,1 cm). Drehungen: Stacker turn_90 2,69° / 0 % → 0,06° / 100 %,
+  turn_180 2,44° / 0 % → 0,61° / 90 %, turn_45 0,40° → 0,87° (100 %); Runner turn_180 1,41° → 0,40°, turn_90 0,40° →
+  0,42°. Drehungen dauern länger (Stacker turn_180 1,5 → 2,8 s, Runner 1,2 → 1,7 s): Schrubben bremst das Ausrollen nach
+  done, kostet aber Tempo. Die Drehgüte im Prüfstand hängt also stark von f ab, das nie gemessen wurde. Regler nicht
+  auf diese Schätzung tunen (D-17 vergleicht pid/profile auch mit diesen Effekten).
+- Rat des Advisors (Opus): Felder bei aktiv Pflicht, ein Akku für beide Seiten mit Kopplungstest, Einbruch nie
+  negativ, Drehanteil einmal vor beiden Seiten und ohne sgn, Aus-Pfad wörtlich unverändert, Byte-Vergleich auch für
+  „aktiv mit 0“, keine neuen Log-Spalten, bench.py nicht anfassen (Konflikt mit PR #148).
