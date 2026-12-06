@@ -36,6 +36,8 @@ struct MidfieldSpec {
     double x_in = 0.0;
     double y_in = 0.0;
     double side_in = 0.0;
+    // Spielfeldgeometrie laut Zeichnung (Kante nach 45° gedreht), keine Modellzahl; field.json beschreibt sie nur als Text.
+    static constexpr double rotation_deg = 45.0;
 };
 
 // Ein Toggle des Spielfelds: der Befehl toggle setzt ihn auf color (Zielfarbe des Quadranten); goals sind die Goals seines

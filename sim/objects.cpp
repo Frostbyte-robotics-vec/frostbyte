@@ -27,6 +27,7 @@ UnitEventParams unit_from_json(const Json& j) {
     u.duration_s = non_negative(j, "dauer_s");
     u.sigma_s = non_negative(j, "sigma_s");
     u.fail = probability(j, "fehlschlag");
+    u.min_share = probability(j, "min_anteil");
     return u;
 }
 
@@ -52,7 +53,7 @@ PickResult ObjectModel::pick(Source src, const PickMod& mod) {
     // Gleichverteilung mit Mittel duration_s und Standardabweichung sigma_s (Halbbreite sigma * sqrt(3)).
     const double spread = u.sigma_s * std::sqrt(3.0) * (2.0 * rng_.uniform() - 1.0);
     PickResult r;
-    r.time_s = std::max(u.duration_s + spread, 0.1 * u.duration_s) + mod.extra_time_s;
+    r.time_s = std::max(u.duration_s + spread, u.min_share * u.duration_s) + mod.extra_time_s;
     // Feste Zahl Ziehungen je Aufruf: ein Fehlschlag verschiebt die Folge der übrigen nicht.
     const double fail_draw = rng_.uniform();
     const double yellow_draw = rng_.uniform();
