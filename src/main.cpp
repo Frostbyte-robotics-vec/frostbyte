@@ -86,7 +86,12 @@ frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 // und Getriebe/Bremsmodus feststehen (TODO(HW)); bis dahin sind alle Zeiger leer und es wird nicht gerechnet. Ebenso, solange
 // config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
 frostbyte::Localization g_localization(config::localization);
-frostbyte::LocalizationDevices g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU
+frostbyte::LocalizationDevices
+    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS
+// Taktzeit der Lokalisierung (GPS-Tempo-Grenze, D-20) muss zum Steuertakt passen.
+static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &&
+                  control_period_ms - config::localization.cycle_s * 1000.0 < 1e-9,
+              "config::localization.cycle_s passt nicht zum Steuertakt");
 
 // Release-Stand (L-03): Defines kommen aus dem Makefile; fehlen sie (z. B. IDE-Build), steht "?" bzw. "-" da.
 #ifndef FB_VERSION
@@ -133,10 +138,11 @@ void control_task(void*) {
         }
         // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
         // im ersten Takt mit gueltigen Rohwerten erfuellt (z. B. erst nach der IMU-Kalibrierung); sonst fortschreiben.
-        if (g_localization.ready() && g_loc_devices.complete()) {
+        if (g_localization.ready() && g_loc_devices.complete(config::sensors.has_gps)) {
             if (phase_entered && phase != frostbyte::Phase::Disabled)
                 g_localization.request_reset(frostbyte::Pose{});  // TODO(A-12): Startpose aus der gewaehlten Route
-            g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale));
+            g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale,
+                                                                      config::localization.gps.mount));
         }
         // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).

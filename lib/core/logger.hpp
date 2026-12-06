@@ -30,7 +30,7 @@ struct LogCadence {
 struct LogRecord {
     static constexpr std::size_t cycle_len = 12;
     static constexpr std::size_t route_step_len = 32;
-    static constexpr std::size_t event_len = 64;
+    static constexpr std::size_t event_len = 96;  // längste Kombination siehe test_localization_gps.cpp (D-20)
 
     double t_s = logfmt::none;
     double x_in = logfmt::none, y_in = logfmt::none, h_deg = logfmt::none;
