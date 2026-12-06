@@ -29,7 +29,8 @@ Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte la
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
   --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
-                              (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold), z. B.
+                              (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold;
+                              motion.mode=pid,profile), z. B.
                               --robot stacker --sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1"
   Rangfolge: Anteil bestanden (alle Szenarien) ↓, dann schlechtestes P95 in Ruhe / Grenze ↑, dann mittlere Dauer ↑.
   Ausgabe: <out>/sweep.md, <out>/sweep.csv, je Kandidat <out>/cand_NN/ (gains.json, bench.md). Ergebnis ist ein
@@ -463,7 +464,8 @@ def worst_variants(results, limit_in, limit_deg):
 
 
 GAIN_BLOCKS = ("lateral", "angular", "motion", "drive")
-BRAKE_MODES = ("off", "coast", "brake", "hold")  # drive.brake_mode (D-16), einziges Textfeld
+BRAKE_MODES = ("off", "coast", "brake", "hold")  # drive.brake_mode (D-16), Textfeld
+MOTION_MODES = ("pid", "profile")  # motion.mode (D-15), Textfeld
 
 
 def parse_sweep(spec):
@@ -483,6 +485,10 @@ def parse_sweep(spec):
             values = [v.strip() for v in vals.split(",")]
             if keys[2] != "brake_mode" or not values or any(v not in BRAKE_MODES for v in values):
                 raise BenchError(f"--sweep: drive kennt nur brake_mode={','.join(BRAKE_MODES)}: '{part}'")
+        elif keys[1:] == ("motion", "mode"):
+            values = [v.strip() for v in vals.split(",")]
+            if not values or any(v not in MOTION_MODES for v in values):
+                raise BenchError(f"--sweep: motion.mode kennt nur {','.join(MOTION_MODES)}: '{part}'")
         else:
             try:
                 values = [float(v) for v in vals.split(",")]

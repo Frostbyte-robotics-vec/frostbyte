@@ -197,6 +197,10 @@ public:
             case MotionKind::follow: in_tol = follow(pose, dt_s, out); break;
         }
 
+        // D-15: im Profilmodus erst beruhigen, wenn die Referenz am Ziel steht; sonst endet die Fahrt mit Restgeschwindigkeit
+        // und der Roboter rollt nach done weiter (Prüfstand: Fehler in Ruhe größer als bei done).
+        if (in_tol && profile_active_ && now_s - profile_start_s_ < profile_.duration_s())
+            in_tol = false;
         if (in_tol) {
             if (!settling_) {
                 settling_ = true;

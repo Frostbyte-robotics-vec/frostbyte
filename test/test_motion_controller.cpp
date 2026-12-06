@@ -604,3 +604,24 @@ TEST_CASE("Motion D-15: config/ – Standard bleibt pid; im Profilmodus gültige
         CHECK(c.profile_turn_a_max_deg_s2 > 0.0);
     }
 }
+
+TEST_CASE("Motion D-15: im Profilmodus beginnt die Beruhigung erst nach dem Profilende") {
+    // Pose steht schon innerhalb der Toleranz. Modus pid: done nach settle_s. Modus profile: erst, wenn das Profil
+    // (Startfehler 1,5°) abgelaufen ist und dann settle_s vergangen sind.
+    MotionConfig cfg = profile_config();
+    cfg.profile_turn_v_max_deg_s = 1.0;  // langsames Profil: Dreieck, 2·√(1,5/0,5) ≈ 3,46 s
+    cfg.profile_turn_a_max_deg_s2 = 0.5;
+    Pid lat(zero_gains()), ang(zero_gains());
+    MotionController mc(cfg, lat, ang);
+    REQUIRE(mc.request(MotionCommand::turn_to(1.5, 10.0), 0.0));
+    TrapezProfile prof;
+    REQUIRE(prof.plan(1.5, 1.0, 0.5));
+    double done_at = -1.0;
+    for (int k = 0; k < 600 && done_at < 0.0; ++k) {
+        mc.update(k * 0.01, Pose{0.0, 0.0, 0.0});  // Pose fest, 1,5° vor dem Ziel = innerhalb turn_tol_deg 2°
+        if (mc.state() == MotionState::done)
+            done_at = k * 0.01;
+    }
+    CHECK(done_at >= prof.duration_s() + cfg.settle_s - 1e-9);
+    CHECK(done_at <= prof.duration_s() + cfg.settle_s + 0.02);
+}

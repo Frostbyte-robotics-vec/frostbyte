@@ -379,5 +379,19 @@ class BrakeSweepTest(unittest.TestCase):
                 bench.parse_sweep(bad)
 
 
+class MotionModeSweepTest(unittest.TestCase):
+    def test_motion_mode_values_are_text(self):
+        axes = bench.parse_sweep("stacker.motion.mode=pid,profile;stacker.motion.turn_tol_deg=1")
+        self.assertEqual(axes[0], (("stacker", "motion", "mode"), ["pid", "profile"]))
+        label, g = bench.candidates(axes, {})[1]
+        self.assertEqual(g["stacker"]["motion"], {"mode": "profile", "turn_tol_deg": 1.0})
+        self.assertEqual(label, "stacker.motion.mode=profile stacker.motion.turn_tol_deg=1")
+
+    def test_motion_mode_errors(self):
+        for bad in ["stacker.motion.mode=trapez", "stacker.motion.mode=1", "stacker.motion.mode="]:
+            with self.assertRaises(bench.BenchError, msg=bad):
+                bench.parse_sweep(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
