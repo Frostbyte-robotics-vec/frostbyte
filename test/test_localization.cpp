@@ -9,47 +9,16 @@
 #include "core/units.hpp"
 #include "doctest/doctest.h"
 #include "estimation/localization.hpp"
+#include "fake_localization_hal.hpp"
 
 // D-18: Localization (Pose aus FallbackOdometry), Umrechnung der HAL-Rohwerte, Rückfall-Token fürs Log.
 // Alle Zahlen sind Testwerte, bewusst nicht aus config/ (dort stehen Schätzungen bzw. TODO(HW)).
 using namespace frostbyte;
+using namespace frostbyte::test;
 
 namespace {
 
 constexpr double nan_v = std::numeric_limits<double>::quiet_NaN();
-
-class FakeMotor : public hal::Motor {
-public:
-    void set_voltage_v(double) override {}
-    void stop() override {}
-    double position_deg() const override { return pos_deg; }
-    double velocity_deg_s() const override { return 0.0; }
-    double temperature_c() const override { return 30.0; }
-    double current_a() const override { return 0.0; }
-    bool connected() const override { return is_connected; }
-    double pos_deg = 0.0;
-    bool is_connected = true;
-};
-
-class FakeRotation : public hal::RotationSensor {
-public:
-    double position_deg() const override { return pos_deg; }
-    double velocity_deg_s() const override { return 0.0; }
-    void reset() override { pos_deg = 0.0; }
-    bool connected() const override { return is_connected; }
-    double pos_deg = 0.0;
-    bool is_connected = true;
-};
-
-class FakeImu : public hal::Imu {
-public:
-    double heading_deg() const override { return deg; }
-    bool calibrating() const override { return is_calibrating; }
-    bool connected() const override { return is_connected; }
-    double deg = 0.0;
-    bool is_calibrating = false;
-    bool is_connected = true;
-};
 
 SensorScale test_scale() {
     SensorScale s;
@@ -72,6 +41,7 @@ LocalizationConfig test_config() {
     c.odometry.still_drive_in = 0.1;
     c.odometry.still_cycles = 10;
     c.reset_wait_cycles = 50;
+    c.cycle_s = 0.01;
     return c;
 }
 
@@ -394,20 +364,6 @@ TEST_CASE("Localization: neuer Lauf verwirft Pose, Rückfall und offenes Token d
     CHECK_FALSE(loc.degraded());
     CHECK(loc.pose().x_in == doctest::Approx(-10.0));
 }
-
-namespace {
-// Log-Attrappe: nimmt Zeilen an oder lehnt sie ab (wie eine volle Schlange) und merkt sich die letzte.
-struct FakeLog {
-    bool accept = true;
-    int records = 0;
-    LogRecord last;
-    bool record(const LogRecord& r) {
-        last = r;
-        ++records;
-        return accept;
-    }
-};
-}  // namespace
 
 TEST_CASE("Fake-HAL bis Logzeile: Querrad abgezogen -> Rückfall, Token in genau einer angenommenen Zeile") {
     FakeMotor left, right;

@@ -22,16 +22,15 @@ inline constexpr double footprint_in = 24.0;  // SG2
 // TODO(HW): Lage der Tracking-Raeder (Versatz vom Drehmittelpunkt, Zoll) fuer FallbackOdometry (estimation/fallback_odometry.hpp, ADR-018):
 //   parallel_y_in (Parallelrad, links positiv), perpendicular_x_in (Querrad, vorn positiv). Ebenso Rad-Durchmesser,
 //   Ports, Drehrichtung und das IMU-Vorzeichen (Feld: gegen den Uhrzeigersinn positiv).
-// TODO(HW): GPS-Fusion (estimation/gps_fusion.hpp, ADR-016): max_error_in, max_speed_in_s, gate_in, position_gain, heading_gain
-//   und Einbaulage/Versatz des GPS-Sensors am Roboter; Werte aus echten GPS-Logs ableiten.
+// GPS-Fusion (ADR-016): Werte und Einbaulage stehen seit D-20 in `localization.gps` (unten), TODO(HW) dort.
 // TODO(HW): Ports, Drehrichtungen, Uebersetzungen, Radgroessen folgen mit dem Antriebs-Ticket
 // TODO(HW): Rueckfall auf Antriebsencoder (FallbackOdometry, ADR-015/-018): track_width_in und Erkennungsschwellen,
 //   sobald die Odometrie verdrahtet wird (Ticket D-13).
 
 // Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
-// sensors: heute nur 2 Tracking-Raeder + 1 IMU umgesetzt; zweite IMU D-19, GPS D-20, Distanzsensoren D-21.
+// sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, Distanzsensoren D-21.
 inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
-static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-20/D-21)");
+static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-21)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -57,6 +56,21 @@ inline constexpr frostbyte::LocalizationConfig localization{
     // Software-Entscheidung (Startwert): 2 s auf gueltige Rohwerte warten, danach Start auf den Antriebsencodern.
     // TODO(HW): gegen die IMU-Kalibrierzeit am Roboter pruefen (D-13).
     .reset_wait_cycles = 200,
+    // GPS (D-20, ADR-016-Nachtrag): an/aus nur ueber sensors.has_gps. Diese Fusionswerte benutzt auch die Simulation (eine Quelle;
+    // sim_params.json schaltet dort nur "aktiv"). Startwerte aus SIM-44 (Schaetzung), TODO(HW): aus echten GPS-Logs ableiten (D-24).
+    // TODO(HW): Einbaulage des GPS-Sensors messen (Versatz zum Drehmittelpunkt, x vorn / y links; Drehwinkel gegen den
+    //   Uhrzeigersinn). NaN = nicht gemessen; mit has_gps = true ist die Lokalisierung dann "nicht bereit".
+    .gps = {.enabled = sensors.has_gps,
+            .mount = {.x_in = std::numeric_limits<double>::quiet_NaN(),
+                      .y_in = std::numeric_limits<double>::quiet_NaN(),
+                      .heading_offset_deg = std::numeric_limits<double>::quiet_NaN()},
+            .fusion = {.max_error_in = 2.0,
+                       .max_speed_in_s = 10.0,
+                       .gate_in = 12.0,
+                       .position_gain = 0.05,
+                       .heading_gain = 0.0,
+                       .resync_samples = 25}},
+    .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
 };
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
@@ -103,12 +117,14 @@ inline constexpr frostbyte::MotionConfig motion{
     .ff_kv_v_per_in_s = 0.205,
     .ff_ka_v_per_in_s2 = 0.05,
     // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
-    // test_motion_controller.cpp). Stacker 14 in Spur: 0,6 + 0,205*35 + 0,05*40 = 9,8 V; Drehung 0,6 + 0,205*24,4 + 0,05*48,9 = 8,0 V.
+    // test_motion_controller.cpp). D-17: Paare auf dieser Grenze im Pruefstand gesucht (ADR-017 Nachtrag D-17).
+    // Stacker 14 in Spur: 0,6 + 0,205*31,2 + 0,05*60 = 10,0 V; Drehung 0,6 + 0,205*39,8 + 0,05*24,4 = 10,0 V
+    // (326 grad/s bzw. 200 grad/s2 mal 0,1222 in/grad Radweg).
     // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
-    .profile_v_max_in_s = 35.0,
-    .profile_a_max_in_s2 = 40.0,
-    .profile_turn_v_max_deg_s = 200.0,
-    .profile_turn_a_max_deg_s2 = 400.0,
+    .profile_v_max_in_s = 31.2,
+    .profile_a_max_in_s2 = 60.0,
+    .profile_turn_v_max_deg_s = 326.0,
+    .profile_turn_a_max_deg_s2 = 200.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{
