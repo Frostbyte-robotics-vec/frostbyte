@@ -83,6 +83,8 @@ SCENARIOS = [
     Scenario("straight_79", "move", (-39.37, 0.0, 0.0), target_xy=(39.37, 0.0)),
     Scenario("diag_34", "move", (-12.0, -12.0, 0.0), target_xy=(12.0, 12.0)),  # erst drehen (45°), dann fahren
     Scenario("offset_24x3", "move", (-12.0, 0.0, 0.0), target_xy=(12.0, 3.0)),  # kleiner Querversatz (SIM-48)
+    # D-17: 60° schräg zum Ziel, 40 in. Das Profil startet sofort, der Roboter muss erst eindrehen.
+    Scenario("skew60_40", "move", (-20.0, 0.0, 60.0), target_xy=(20.0, 0.0)),
     Scenario("turn_45", "turn", (0.0, 0.0, 0.0), target_h=45.0),
     Scenario("turn_90", "turn", (0.0, 0.0, 0.0), target_h=90.0),
     Scenario("turn_180", "turn", (0.0, 0.0, 0.0), target_h=179.0),  # 179: Drehrichtung eindeutig

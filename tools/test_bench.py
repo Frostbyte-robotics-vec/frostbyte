@@ -62,6 +62,19 @@ class ScenarioTest(unittest.TestCase):
                 self.assertLessEqual(abs(x), half, sc.name)
                 self.assertLessEqual(abs(y), half, sc.name)
 
+    def test_skewed_start_scenario(self):
+        # D-17: Start 60° schräg zum Ziel, 36–48 in. Prüft, ob der Profilmodus beim Eindrehen davonläuft.
+        sc = {s.name: s for s in bench.SCENARIOS}["skew60_40"]
+        self.assertEqual(sc.kind, "move")
+        length = bench.math.dist(sc.start[:2], sc.target_xy)
+        self.assertGreaterEqual(length, 36.0)
+        self.assertLessEqual(length, 48.0)
+        bearing = bench.math.degrees(bench.math.atan2(sc.target_xy[1] - sc.start[1], sc.target_xy[0] - sc.start[0]))
+        self.assertAlmostEqual(abs(bench.wrap_deg(bearing - sc.start[2])), 60.0)
+        r = bench.scenario_route(sc)
+        self.assertIn("start pose x=-20 y=0 h=60", r)
+        self.assertIn("goto pose x=20 y=0 h=0", r)
+
 
 class MoveMetricsTest(unittest.TestCase):
     def test_errors_are_separated(self):
