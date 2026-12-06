@@ -2,9 +2,9 @@
 id: SIM-53
 phase: "5"
 titel: Fahrmodell: Akku-Spannung sinkt mit Strom, Drehschlupf/-reibung (schaltbar wie SIM-50)
-status: todo
-owner:
-branch:
+status: review
+owner: arjanssen
+branch: ticket/sim-53
 depends: [SIM-50]
 hw: nein
 ---
@@ -32,3 +32,4 @@ ADR-052, ADR-008, SIM-50, sim/drive.*, `motoren.v5` in sim_params.json.
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (aus SIM-50 abgespalten) · –
+2026-12-06 · arjanssen (Claude) · PR #149 geöffnet, CI grün (beide Roboter), Status review · –
