@@ -26,7 +26,14 @@ DOC-03 (Q&A-Fragen, bleibt beim Menschen), docs/rules_vexu_skills.md, docs/rules
 —
 
 ## Übergabe
-—
+Stand 6. Dez 2026 (DAVIDCOPCOP/Claude): Inhalt fertig, Ergebnis in docs/rules_vexu_skills.md (Kopf, Abschnitt 2, 7, 8, neuer Abschnitt 10) und docs/rules_scoring.md (Kopf).
+- Änderungsliste: über die Vergleichsseiten https://manuals.vex.com/compare/v5/override/v2.1/<abschnitt>/ (die Webversion hat keine eigene Liste je Regel; Tabelle in /v2.2/introduction/ nennt nur Datum).
+  Direkter Abruf (curl) wird von Cloudflare gesperrt (403), nur über das Web-Abrufwerkzeug lesbar; nicht alles wörtlich gelesen (Umfang in Abschnitt 10).
+- Ergebnis: keine Änderung an RSC1–5, SC2–6, SG2/SG3/SG6, VURS → RuleGuard und Scorer unverändert, kein neues Ticket.
+- Q&A (nur gelesen): 3196 (Match Loads auch im Autonomous Coding Skills), 3270 (SG9/SG10 gelten nicht in Skills), 3242 (SG12 nicht in Skills), 3221 (SG7 in VEX-U-Head-to-Head).
+  Die sechs Fragen bleiben offen (Frage 1 nur teilweise); Post-Entwürfe stehen in tasks/DOC-03.md.
+- Advisor-Rat (prägte das Vorgehen): DOC-03 teilen (Q&A beim Menschen, v2.2-Abgleich hier), Änderungen aus der Vergleichsquelle statt aus Zusammenfassungen, keine RuleGuard/Scorer-Änderung ohne eigenes Ticket.
+- Für einen Menschen: Vergleichsseite game (Ende) und vex-u einmal selbst durchsehen; R28 (Sensoren mit Flansch-Montageplatte) vom Hardware-Team lesen lassen.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
