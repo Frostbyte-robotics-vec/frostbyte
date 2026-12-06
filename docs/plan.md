@@ -123,7 +123,7 @@ Jedes Modul hat einen Verantwortlichen, eine schmale Schnittstelle und deckt kon
 | --- | --- | --- | --- | --- |
 | `hal::Motor`, `hal::Sensor` | 5 | Einheitliche Schnittstelle, Einheiten umrechnen, Ausfall melden | SEN-05, SYS-12 | offen |
 | `Odometry` | 4 | Pose aus Tracking-Rädern + Inertialsensor, Korrektur per Wand-Distanz | SEN-01, SEN-02 | offen |
-| `MotionProfile`, `Pid` | 4 | Trapez-/S-Profile, Regler mit Begrenzung und Anti-Windup | SW-02, DRV-02 | offen |
+| `MotionProfile`, `Pid` | 4 | Trapez-Profil mit Vorsteuerung (D-15; S-Profil nicht gebaut, ADR-017), Regler mit Begrenzung und Anti-Windup | SW-02, DRV-02 | offen |
 | `PathFollower` | 4 | Pfade abfahren, Ziel erreicht / Timeout melden | AUT-01–AUT-03 | offen |
 | `Drive` | 3 | Fahrerfahrt, Hold-Modus, Bewegung zu Pose | DRV-01–DRV-06, MID-03 | offen |
 | `Intake` | 3 | Greifen, Orientierung erkennen, Besitz zählen | INT-01–INT-06, SYS-04 | offen |

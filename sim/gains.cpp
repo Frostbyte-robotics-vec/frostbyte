@@ -21,11 +21,11 @@ void require_object(const Json& j, const std::string& path) {
 }
 
 template <std::size_t N>
-void apply_fields(const Json& j, const std::string& path, const Field (&fields)[N]) {
+void apply_fields(const Json& j, const std::string& path, const Field (&fields)[N], std::string_view text_key = {}) {
     require_object(j, path);
     for (std::size_t i = 0; i < j.size(); ++i) {
         const std::string& key = j.key(i);
-        if (comment(key))
+        if (comment(key) || (!text_key.empty() && key == text_key))
             continue;
         const std::string where = path + "." + key;
         double* target = nullptr;
@@ -63,8 +63,31 @@ void apply_motion(const Json& j, const std::string& path, MotionConfig& m) {
                             {"blocked_window_s", &m.blocked_window_s},
                             {"blocked_min_effort_v", &m.blocked_min_effort_v},
                             {"blocked_min_motion_in", &m.blocked_min_motion_in},
-                            {"blocked_min_motion_deg", &m.blocked_min_motion_deg}};
-    apply_fields(j, path, fields);
+                            {"blocked_min_motion_deg", &m.blocked_min_motion_deg},
+                            {"ff_ks_v", &m.ff_ks_v},
+                            {"ff_kv_v_per_in_s", &m.ff_kv_v_per_in_s},
+                            {"ff_ka_v_per_in_s2", &m.ff_ka_v_per_in_s2},
+                            {"profile_v_max_in_s", &m.profile_v_max_in_s},
+                            {"profile_a_max_in_s2", &m.profile_a_max_in_s2},
+                            {"profile_turn_v_max_deg_s", &m.profile_turn_v_max_deg_s},
+                            {"profile_turn_a_max_deg_s2", &m.profile_turn_a_max_deg_s2}};
+    // D-15: mode ist Text (pid, profile), alle anderen Felder sind Zahlen.
+    require_object(j, path);
+    for (std::size_t i = 0; i < j.size(); ++i) {
+        if (j.key(i) != "mode")
+            continue;
+        const std::string where = path + ".mode";
+        if (j[i].type() != Json::Type::String)
+            throw std::runtime_error("--gains: " + where + " muss Text sein (pid, profile)");
+        const std::string& v = j[i].as_string();
+        if (v == "pid")
+            m.mode = MotionMode::pid;
+        else if (v == "profile")
+            m.mode = MotionMode::profile;
+        else
+            throw std::runtime_error("--gains: " + where + " = " + v + " ist unbekannt (pid, profile)");
+    }
+    apply_fields(j, path, fields, "mode");
 }
 
 // D-16: einziges Textfeld, Bremsmodus des Antriebs.
