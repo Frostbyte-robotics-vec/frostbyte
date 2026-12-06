@@ -191,3 +191,25 @@ TEST_CASE("Lokalisierung an mit Fusion: GPS läuft über Localization (Token wie
     CHECK(count(log, "GPS:") > 0);
     CHECK(last_error_in(log) < 2.0);
 }
+
+TEST_CASE("Schalter aus: byte-gleiches Log wie ohne Block (auch mit Einbaulage und Ausfall gesetzt)") {
+    SimConfig without = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
+                                    fixtures + "/empty.route", fixtures + "/empty.route");
+    without.stacker.closed_loop = [](int t_ms, const Pose&) {
+        return t_ms < 2000 ? std::make_pair(4.0, 6.0) : std::make_pair(0.0, 0.0);
+    };
+    SimConfig off = without;
+    off.stacker.sensors.localization = sim_params();
+    off.stacker.sensors.localization.enabled = false;
+    off.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel, .from_s = 1.0};
+    off.runner.sensors.localization = off.stacker.sensors.localization;
+    CHECK(run_log(without, 5) == run_log(off, 5));
+}
+
+TEST_CASE("load_localization_params: aktiv false mit gesetztem Ausfall bleibt aus") {
+    const LocalizationSimParams p = load_localization_params(parse_json(R"({"lokalisierung": {
+        "aktiv": false, "parallel_y_in": 1.5, "perpendicular_x_in": -2.0,
+        "antriebsencoder": {"skalierung_fehler": 0.01, "sigma_in_pro_takt": 0.02},
+        "ausfall": {"sensor": "quer", "ab_s": 3.0}}})"));
+    CHECK_FALSE(p.enabled);
+}

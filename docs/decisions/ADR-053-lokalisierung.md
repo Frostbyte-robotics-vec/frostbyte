@@ -72,6 +72,9 @@ kein zweiter Fusionspfad; Gegenprobe Vorzeichen; Fehlalarme zählen, Schwellen n
     Punkte (Teamsumme) Median 81 → 81, P10 70,5 → 66. `ODO:FALLBACK`: **0** in 40 Logs.
   - Prüfstand (`bench.py --runs 20 --lokalisierung`): Stacker gleich oder besser (Schätzfehler square_48x5 0,32 → 0,24 cm);
     Runner auf langen Geraden schlechter (straight_48 Schätzfehler 0,26 → 0,58 cm, bestanden 100 → 95 %; straight_79 100 → 80 %).
+  - Ausfall-Szenario (Parallelrad ab 20 s, 20 Skills-Läufe): genau ein `ODO:FALLBACK:PARALLEL_INVALID` je Log (40/40),
+    Punkte unverändert (Median 81, P10 66), Odometriefehler max. Stacker 0,97 in, Runner 1,38 in (im Rückfall weniger als im
+    Normalbetrieb, weil die Verdachtstakte unten entfallen).
 - **Befund (→ D-26)**: Der Mehrfehler des Runners kommt aus den Verdachtstakten der FallbackOdometry
   (`DriveOdometry::imu_suspect`): Bei schneller Geradeausfahrt täuschen Seitenungleichheit und Rauschen der Antriebsencoder
   eine Drehung vor, der Takt rechnet mit dem Encoder-Kurs, der Kurs wandert still (kein Token). Gegenprobe: Encoder ohne
