@@ -136,3 +136,51 @@ prüfen; LemLib-Adapter muss im Roboter-Build wirklich linken (geprüft: mit `mo
   Die Totzeit (SIM-50) verzögert den Bremswunsch wie die Spannung. `closed_loop`/`motion_adapter` bremst nie.
   `off` ist byte-gleich zu vorher (Skills, `--demo`, Antriebsprüfungen; `test/cli_gains.cmake`).
 - Welcher V5-Modus `move_voltage(0)` entspricht, ist nicht gemessen; „brake = wie 0 V“ ist eine Annahme des Modells.
+
+## Nachtrag D-15 (6. Dez 2026): Trapezprofil und Vorsteuerung als eigener Modus
+- `lib/control/motion_profile.hpp`: `TrapezProfile` (aus dem Stand in den Stand, Dreieck bei kurzer Strecke, `sample(t)`
+  ist eine reine Funktion der Zeit, ab `duration_s()` exakt auf der Strecke) und `Feedforward`
+  (V = kS·sgn(v) + kV·v + kA·a; in Ruhe wirkt kS in Beschleunigungsrichtung). Kein PROS, kein dynamischer Speicher.
+- `MotionConfig::mode` (`pid` | `profile`) und die Felder `ff_ks_v`, `ff_kv_v_per_in_s`, `ff_ka_v_per_in_s2`,
+  `profile_v_max_in_s`, `profile_a_max_in_s2`, `profile_turn_v_max_deg_s`, `profile_turn_a_max_deg_s2`, alle am Ende
+  (Designated Initializers in config/ bleiben gültig). Standard und Wert in config/: **pid** (byte-gleiche Sim-Logs).
+- Im Modus profile planen `move_to` und `turn_to` das Profil im ersten gültigen Pose-Takt (`request()` kennt die Pose
+  nicht) über den Startabstand bzw. den gewrappten Startwinkel. Der PID regelt nur den Abstand zur Referenz
+  (Restweg − Referenz-Restweg), dazu kommt die Vorsteuerung. Drehung: dieselben kS/kV/kA je Rad, umgerechnet über
+  `track_width_in/2` (keine eigenen Dreh-Werte). `move_to`: die Vorsteuerung wird mit max(0, cos Lenkfehler) gewichtet,
+  damit sie quer oder abgewandt nicht in die falsche Richtung schiebt.
+- Nach Profilende greift exakt der alte Weg (Referenz 0): `near_in`, `approached_`, `min_move_v` (gilt weiter, damit
+  der Endanflug vergleichbar bleibt), Blocked, Timeout. **Beruhigung (settle) zählt erst nach Profilende**: ohne das
+  meldete der Regler done mit Restgeschwindigkeit, und der Roboter rollte aus (erster Prüfstandslauf: Stacker
+  straight_48 in Ruhe 70 % bestanden, Überschwingen klein, Fehler in Ruhe groß).
+- Ungültige Grenzen (≤ 0, NaN) → dieser Befehl fährt wie im Modus pid (Test). config/ wird per Test geprüft: Grenzen > 0
+  und Vorsteuerung bei v_max und a_max ≤ max_volts − 2 V (Reserve für den PID; sonst kappt `mix()` die Korrektur).
+- Annahme: jedes Profil startet aus dem Stand (v0 = 0). In Ketten ohne Halt (follow, direkt folgende goto) stimmt das
+  nicht genau; `follow` bleibt ohne Profil.
+- S-Profil (Ruckbegrenzung) **nicht gebaut**: das Trapez gewinnt im Prüfstand schon klar; S kostet Zeit, die in den
+  Skills-Routen bereits fehlt (siehe unten). Kommt nur mit eigenem Ticket, wenn am Roboter Rucken stört (Räder rutschen).
+- `--gains`: `motion.mode` ist Text (`pid`, `profile`), die Zahlfelder heißen wie im C++-Code; `bench.py --sweep` kennt
+  `<roboter>.motion.mode=pid,profile`.
+
+Prüfstand (tools/bench.py, 10 Szenarien × 10 Seeds, nominal + 8 gestreute Varianten `--perturb 8`, realistic,
+Grenze 2 cm / 2° in Ruhe). Die Vorsteuerwerte in config/ sind die Nennwerte aus sim_params.json; darum zählt die
+schlechteste Variante (kS/kA ±30 %, kV ±15 %), nicht der Nennlauf.
+
+| Roboter | Modus | bestanden | schlechteste Variante | mit `--fehler` (bestanden / schlechteste) | Dauer Mittel |
+| --- | --- | --- | --- | --- | --- |
+| Stacker | pid | 85 % | 73 % | 84 % / 71 % | 6,7 s |
+| Stacker | profile | **96 %** | **80 %** | **98 % / 83 %** | 7,3 s |
+| Runner | pid | 94 % | 83 % | 93 % / 79 % | 5,1 s |
+| Runner | profile | **99 %** | **90 %** | **99 % / 90 %** | 6,4 s |
+
+- Größter Gewinn bei Drehungen (Stacker turn_180 41 → 89 %, Runner 79 → 100 %) und kurzen Geraden (Stacker straight_12
+  73 → 100 %). Schwach bleibt turn_90 (Stacker 78 %, Runner 89 %).
+- Preis: Geraden dauern länger (Runner straight_79 2,2 → 3,2 s), weil v_max (35/36 in/s) unter der Höchstgeschwindigkeit
+  (~58 in/s) liegt, um 2 V Reserve zu halten.
+- Skills-Routen (20 Läufe, `--gains` beide profile): Punkte Median 81 = 81, aber 10-%-Quantil 70,5 → 61; keine
+  Regelverstöße. Genauer, aber langsamer kostet in den heutigen Routen Punkte.
+- **Entscheidung: Standard bleibt pid.** Profile ist wählbar (`config::*::motion.mode` bzw. `--gains`). Umschalten erst,
+  wenn kS/kV/kA gemessen sind (SIM-08/D-10) und die Profilgrenzen auf Zeit getunt sind (Folgeticket D-17).
+- Rat des Advisors (Opus): nur Trapez, Felder ans Ende, Regressionstest pid und reine Vorsteuer-Prüfung mit PID = 0,
+  Vergleich nur mit `--perturb` (sonst kennt die Vorsteuerung das Modell perfekt), `min_move_v` nach Profilende
+  unverändert, Byte-Gleichheit prüfen, ohne klaren Gewinn bleibt pid Standard.
