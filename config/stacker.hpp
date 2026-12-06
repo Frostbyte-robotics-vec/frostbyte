@@ -29,7 +29,10 @@ inline constexpr double footprint_in = 24.0;  // SG2
 
 // Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
 // sensors: umgesetzt sind 2 Tracking-Raeder + 1 IMU, GPS optional (D-20); zweite IMU D-19, Distanzsensoren D-21.
-inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
+// parallel_count: 1 Parallelrad (2 Tracking-Raeder) oder 2 (3 Tracking-Raeder, D-28). TODO(HW): welcher Roboter 3 Raeder
+//   bekommt, entscheidet die Hardware; dann parallel_count = 2, localization.parallel2.y_in, scale.parallel2_sign, Port (D-13).
+inline constexpr frostbyte::SensorSuite sensors{
+    .imu_count = 1, .has_gps = false, .distance_count = 0, .parallel_count = 1};
 static_assert(frostbyte::sensors_supported(sensors), "Sensor-Ausstattung noch nicht umgesetzt (D-19/D-21)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
@@ -71,6 +74,8 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweites Parallelrad (D-28, ADR-057): an/aus nur ueber sensors.parallel_count. TODO(HW): Lage (y, links positiv) messen.
+    .parallel2 = {.enabled = sensors.parallel_count == 2, .y_in = std::numeric_limits<double>::quiet_NaN()},
 };
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
