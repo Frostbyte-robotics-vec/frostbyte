@@ -26,3 +26,58 @@ Status: angenommen (2. Nov 2026), Ticket D-08. Hinweis (F-14): Die Klasse heißt
 
 ## Nachtrag (D-11, 2026-11-07): Klasse für beide Roboter, umbenannt
 Der Runner bekommt zwei Tracking-Räder (CAD-01) und nutzt dieselbe Odometrie wie der Stacker. Die Klasse heißt deshalb nicht mehr `StackerOdometry`, sondern `FallbackOdometry` (`lib/estimation/fallback_odometry.hpp`); der Ausfallgrund `StackerFallback` heißt `TrackedFallbackReason` (`FallbackReason` ist durch ADR-015 belegt). Rat des Advisors (Opus): umbenennen, solange noch keine Verdrahtung in `src/` existiert und kein offener Branch die Klasse nutzt (geprüft); einen Namen wählen, der nicht mit `TrackingOdometry` verwechselbar ist; kein Alias. Verhalten und Schwellen unverändert; die Tests laufen jetzt für zwei Geometrien (Querrad hinter bzw. vor der Drehmitte).
+
+## Nachtrag (D-26, 2026-12-06): IMU-Verdacht wirkt erst ab 3 Takten in Folge, Drehung wird nachgeholt
+**Befund (aus D-25, hier nachgemessen).** Mit `lokalisierung.aktiv` schlägt `DriveOdometry` bei schneller Geradeausfahrt
+einzelne Takte lang an („IMU steht, Encoder drehen“): Seitenungleichheit und Rauschen der Antriebsencoder täuschen mehr als
+`still_encoder_deg` Drehung vor. Jeder solche Takt rechnete bisher mit der Encoder-Drehung; die Fehler haben wegen der
+Seitenungleichheit ein festes Vorzeichen und summieren sich. Gemessen (20 Skills-Läufe, realistic, Schalter an):
+
+| | Verdachtstakte Runner (Anteil, Median / Max) | Runner Pos.-Fehler max. (Median / Max, in) | Runner Kursfehler max. (Median / Max, °) | Stacker Pos.-Fehler | Stacker Kursfehler |
+| --- | --- | --- | --- | --- | --- |
+| vorher, Seeds 1–20 | 0,32 % / 0,58 % | 1,94 / 4,48 | 3,48 / 6,75 | 0,64 / 1,40 | 1,30 / 2,96 |
+| nachher, Seeds 1–20 | 0,32 % / 0,53 % | 0,69 / 0,87 | 1,10 / 1,22 | 0,58 / 0,71 | 1,12 / 1,26 |
+| vorher, Seeds 101–120 | 0,35 % / 0,53 % | 1,76 / 6,74 | 2,99 / 6,49 | 0,56 / 1,17 | 1,14 / 2,52 |
+| nachher, Seeds 101–120 | 0,32 % / 0,48 % | 0,72 / 0,88 | 1,13 / 1,21 | 0,58 / 0,76 | 1,08 / 1,22 |
+
+Stacker-Verdachtstakte: Median 0,08 % (Max 0,17 %). Es reichen also etwa 20 Takte je Minute für mehrere Grad Kursfehler.
+`ODO:FALLBACK` in allen Läufen 0; Punkte unverändert (Median gleich, schlechtester Lauf Seeds 1–20 besser).
+
+**Entscheidung** (mit Advisor, Opus): neuer Wert `DriveOdometryParams::suspect_min_cycles`. Der Verdacht wird erst wirksam,
+wenn er so viele Takte in Folge besteht; davor zählt weiter das IMU. Beim Wirksamwerden wird die bis dahin aufgelaufene
+Drehung (Encoder minus IMU) in einem Schritt nachgeholt, danach rechnet jeder Takt wie bisher mit den Encodern, bis das IMU
+wieder mitdreht oder nach `still_cycles` der Ausfall bestätigt ist. Endet eine noch nicht wirksame Folge durch einen Sprung
+oder eine ungültige Messung, wird ebenfalls nachgeholt (das IMU stand dann schon); löst sie sich normal, wird nichts
+nachgeholt. `imu_suspect()` meldet nur noch den wirksamen Verdacht (`FallbackOdometry` nimmt erst dann die Antriebsencoder).
+- Wert in `config/stacker.hpp` und `config/runner.hpp`: **3**. Kleinster Wert, der die Drift auf beiden Seed-Bereichen
+  beseitigt (2: Runner max. 1,15 in / 1,59°; 3, 5, 20: gleich, 0,87 in / 1,22°). Standard im Struct ist 1 (Verhalten vor
+  D-26), damit bestehende Tests und Aufrufer unverändert bleiben. `Localization` ist nur bereit mit
+  `1 ≤ suspect_min_cycles ≤ still_cycles`.
+- Preis: Ein wirklich eingefrorenes IMU wird (suspect_min_cycles − 1) = 2 Takte (20 ms) später berücksichtigt. In dieser
+  Zeit fehlt die Drehung von höchstens 2 Takten (bei 300°/s also 6°), danach ist der Kurs nachgeholt; der Weg dieser zwei
+  Takte wurde mit dem alten Kurs gerechnet (bei 60 in/s und 6° unter 0,1 in). Die Zusage aus D-11 „Kursfehler je Takt
+  höchstens `still_encoder_deg`“ gilt mit Wert 1; mit Wert 3 gilt die Grenze oben (Test in `test_odometry_suspect.cpp`).
+- Restrisiko: Erreicht eine vorgetäuschte Folge doch 3 Takte, wird ihre ganze falsche Drehung nachgeholt. In 80 Logs kam
+  das nicht vor (3, 5 und 20 liefern identische Zahlen: keine Folge erreichte 3 Takte). Die Seitenungleichheit der Encoder
+  ist geschätzt (`sim_params.json`, `lokalisierung.antriebsencoder`); mit den Messwerten aus D-24 neu prüfen.
+- Sichtbar am Roboter: neues Token **`ODO:SUSPECT`** (docs/log_format.md), einmal je wirksam gewordener Folge, vor einem
+  `ODO:FALLBACK` derselben Zeile. Mit dem alten Verhalten (Wert 1) stünde es in 79 von 80 Skills-Logs, mit Wert 3 in keinem.
+  Zähler für Tests und Auswertung: `suspect_cycles()` (alle Verdachtstakte), `suspect_streaks()` (wirksame Folgen).
+- **Verworfen**: Schwelle relativ zum Tempo (`still_encoder_deg` + Anteil des mittleren Wegs). Allein schlechter (Anteil 5 %:
+  Runner max. 2,33 in / 3,72°; 10 %: 1,48 in / 2,37°), zusammen mit 3 Takten kein Unterschied zu 3 Takten allein, und der
+  Anteil hinge an der geschätzten Seitenungleichheit. Ebenfalls verworfen: Kurs im Verdacht immer aus dem IMU bis zur
+  Bestätigung (entspricht Wert 20): gleiche Zahlen in der Simulation, aber 190 ms ohne Drehung bei echtem Ausfall.
+- Prüfstand (`bench.py --runs 20 --lokalisierung`, vorher → nachher): Runner straight_48 bestanden 95 → 100 %, Schätzfehler
+  0,58 → 0,49 cm; straight_79 80 → 100 %, 0,66 → 0,58 cm; Drehungen Schätzfehler Runner turn_90 0,08 → 0,05°, Stacker
+  turn_90 0,21 → 0,08°. Leicht schlechter: square_48x5 Schätzfehler Stacker 0,24 → 0,29 cm, Runner 0,40 → 0,50 cm
+  (bestanden Runner 100 → 95 %, ein Lauf); Stacker turn_45 bestanden 15 → 5 % bei kleinerem Schätzfehler (0,08 → 0,05°),
+  dort entscheidet die Regelung (Fehler in Ruhe um die 2°-Grenze, vorher wie nachher).
+- Prüfstand, Häufigkeit (`ODO:SUSPECT` je Lauf mit Wert 1, also je Verdachtsfolge; untere Grenze für die Zahl der Takte,
+  weil das Log nur jeden zweiten Takt eine Zeile schreibt): Runner 11–14 je Lauf in allen kurzen Szenarien (auch turn_45,
+  der Roboter steht danach bis Matchende: Encoder-Rauschen im Stand, ohne festes Vorzeichen), square_48x5 26 je Lauf;
+  Stacker 1,4–2,2 je Lauf, square_48x5 12. Mit Wert 3: 0 Token in allen 440 Läufen.
+- Grenze der Aussage: Die Simulation kennt kein eingefrorenes IMU (ihr Ausfall-Szenario meldet „ungültig“). Dass der
+  Ausfall mit Wert 3 erkannt und der Kurs nachgeholt wird, belegen nur die Unit-Tests. Schalter aus: 42 Sim-Logs
+  (20 Skills-Läufe, `--demo --seed 1`) ab Zeile 2 byte-gleich zu main.
+- Zusammenspiel mit D-19 (PR #155, `ImuPair`): `ImuPair` benutzt `imu_suspect()` zweier `DriveOdometry` mit denselben
+  Werten aus config/. Nach dem Merge beider PRs die ImuPair-Tests mit `suspect_min_cycles = 3` laufen lassen.
