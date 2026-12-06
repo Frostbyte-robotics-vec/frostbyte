@@ -2,7 +2,7 @@
 id: SIM-53
 phase: "5"
 titel: Fahrmodell: Akku-Spannung sinkt mit Strom, Drehschlupf/-reibung (schaltbar wie SIM-50)
-status: review
+status: done
 owner: arjanssen
 branch: ticket/sim-53
 depends: [SIM-50]
