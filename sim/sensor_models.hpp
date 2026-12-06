@@ -79,6 +79,7 @@ struct SensorParams {
     FusionSimParams fusion;
     LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
     DistanceSimParams distance;          // D-21, sim/distance_model.hpp
+    bool mcl_enabled = false;  // D-22: Partikelfilter (config/ mcl) an; braucht lokalisierung und distanz aktiv
     double noise_scale = 1.0;
 };
 
