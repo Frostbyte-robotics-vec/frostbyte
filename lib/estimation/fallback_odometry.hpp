@@ -10,7 +10,8 @@
 // Odometrie Stacker mit Rückfall (D-08, ADR-018): Tracking-Räder plus IMU im Normalbetrieb, bei Ausfall eines
 // Tracking-Rads (oder des IMU) endgültig DriveOdometry (Antriebsencoder). Die aktive Pose gehört dieser Klasse; die
 // jeweils andere Odometrie wird jeden Takt auf sie gesetzt, deshalb gibt es beim Umschalten keinen Posensprung.
-// Erst prüfen, dann integrieren: der Takt, der den Ausfall zeigt, und Verdachtstakte rechnen mit den Antriebsencodern.
+// Erst prüfen, dann integrieren: der Takt, der den Ausfall zeigt, und Verdachtstakte rechnen mit den Antriebsencodern
+// (IMU-Verdacht erst, wenn er wirksam ist: DriveOdometryParams::suspect_min_cycles, D-26).
 namespace frostbyte {
 
 struct FallbackOdometryParams {
@@ -101,6 +102,9 @@ public:
     const Pose& pose() const { return pose_; }
     bool degraded() const { return reason_ != TrackedFallbackReason::none; }
     TrackedFallbackReason fallback_reason() const { return reason_; }
+    // Verdachtstakte des IMU und wirksam gewordene Folgen seit reset() (DriveOdometry, D-26).
+    int imu_suspect_cycles() const { return drive_.suspect_cycles(); }
+    int imu_suspect_streaks() const { return drive_.suspect_streaks(); }
 
 private:
     static bool finite(double total_in, bool valid) { return valid && std::isfinite(total_in); }

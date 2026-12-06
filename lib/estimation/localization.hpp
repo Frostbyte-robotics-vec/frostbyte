@@ -155,6 +155,7 @@ public:
         started_ = true;
         reset_pending_ = false;
         event_ = nullptr;
+        suspect_event_ = false;
         reset_gps();
         return true;
     }
@@ -170,6 +171,7 @@ public:
         reset_waited_ = 0;
         started_ = false;
         event_ = nullptr;
+        suspect_event_ = false;
         reset_gps();
     }
 
@@ -187,9 +189,12 @@ public:
         last_left_in_ = finite_or(in.left_in, last_left_in_, in.drive_valid);
         last_right_in_ = finite_or(in.right_in, last_right_in_, in.drive_valid);
         const bool was_degraded = odo_.degraded();
+        const int streaks_before = odo_.imu_suspect_streaks();
         const Pose before = odo_.pose();
         odo_.update(last_left_in_, last_right_in_, in.parallel_in, in.parallel_valid, in.perpendicular_in,
                     in.perpendicular_valid, in.imu_heading_deg, in.imu_valid && std::isfinite(in.imu_heading_deg));
+        if (odo_.imu_suspect_streaks() != streaks_before)
+            suspect_event_ = true;
         if (!was_degraded && odo_.degraded())
             event_ = fallback_token(odo_.fallback_reason());
         if (gps_enabled_) {
@@ -210,15 +215,21 @@ public:
     const GpsReading& last_gps() const { return last_gps_; }
     bool degraded() const { return odo_.degraded(); }
     TrackedFallbackReason fallback_reason() const { return odo_.fallback_reason(); }
+    // Verdachtstakte des IMU seit dem Reset (D-26, Diagnose: Seitenungleichheit der Antriebsencoder).
+    int imu_suspect_cycles() const { return odo_.imu_suspect_cycles(); }
 
     // Token für das Log, bis clear_event() bestätigt, dass es aufgezeichnet ist (nicht jeder Takt ist ein Logtakt, und
     // record() kann scheitern). nullptr = nichts offen.
     const char* pending_event() const { return event_; }
+    // Offenes ODO:SUSPECT (D-26): seit der letzten Logzeile ist ein IMU-Verdacht wirksam geworden, der Kurs kommt in
+    // diesen Takten aus den Antriebsencodern. Steht vor einem ODO:FALLBACK derselben Zeile.
+    const char* pending_suspect_event() const { return suspect_event_ ? "ODO:SUSPECT" : nullptr; }
     // Offenes GPS-Token (letzter Wechsel des Ergebnisses, ohne no_data); nur mit has_gps.
     const char* pending_gps_event() const { return gps_events_.pending(); }
-    // Beide Token sind aufgezeichnet.
+    // Alle Token sind aufgezeichnet.
     void clear_event() {
         event_ = nullptr;
+        suspect_event_ = false;
         gps_events_.clear();
     }
 
@@ -238,6 +249,7 @@ private:
         started_ = true;
         reset_pending_ = false;
         event_ = nullptr;
+        suspect_event_ = false;
         reset_gps();
         LocalizationInputs same = in;
         same.parallel_valid = par_ok;
@@ -279,6 +291,7 @@ private:
                sign(s.imu_sign) && std::isfinite(o.geometry.parallel_y_in) &&
                std::isfinite(o.geometry.perpendicular_x_in) && pos(o.drive.track_width_in) && pos(o.drive.jump_deg) &&
                pos(o.drive.still_imu_deg) && pos(o.drive.still_encoder_deg) && o.drive.still_cycles > 0 &&
+               o.drive.suspect_min_cycles >= 1 && o.drive.suspect_min_cycles <= o.drive.still_cycles &&
                pos(o.jump_in) && pos(o.still_wheel_in) && pos(o.still_drive_in) && o.still_cycles > 0 &&
                c.reset_wait_cycles > 0 && pos(c.cycle_s) && gps_valid(c.gps);
     }
@@ -298,10 +311,11 @@ private:
     double last_left_in_ = 0.0;
     double last_right_in_ = 0.0;
     const char* event_ = nullptr;
+    bool suspect_event_ = false;
 };
 
 // Logzeile des Steuer-Tasks (D-18, D-20): Pose (falls gestartet) und GPS-Messung des Takts eintragen, offene Token
-// (Rückfall, GPS-Wechsel) anhängen, aufzeichnen. Die Token werden nur gelöscht, wenn die Zeile
+// (Verdacht, Rückfall, GPS-Wechsel) anhängen, aufzeichnen. Die Token werden nur gelöscht, wenn die Zeile
 // wirklich angenommen wurde; sonst stehen sie in der nächsten Logzeile.
 // Log: alles mit bool record(const LogRecord&), z. B. Logger<N>.
 template <typename Log>
@@ -318,12 +332,14 @@ bool record_with_localization(Log& log, LogRecord& rec, Localization& loc) {
         rec.gh_deg = g.heading_deg;
         rec.g_err_in = g.error_in;
     }
+    const char* suspect_token = loc.pending_suspect_event();
     const char* token = loc.pending_event();
     const char* gps_token = loc.pending_gps_event();
+    LogRecord::append_event(rec.event, suspect_token);
     LogRecord::append_event(rec.event, token);
     LogRecord::append_event(rec.event, gps_token);
     const bool ok = log.record(rec);
-    if (ok && (token || gps_token))
+    if (ok && (suspect_token || token || gps_token))
         loc.clear_event();
     return ok;
 }

@@ -48,7 +48,8 @@ inline constexpr frostbyte::LocalizationConfig localization{
                            .jump_deg = 10.0,
                            .still_imu_deg = 0.05,
                            .still_encoder_deg = 0.2,
-                           .still_cycles = 20},
+                           .still_cycles = 20,
+                           .suspect_min_cycles = 3},  // D-26, ADR-018-Nachtrag; mit Messwerten aus D-24 prüfen
                  .jump_in = 1.0,
                  .still_wheel_in = 0.01,
                  .still_drive_in = 0.1,

@@ -83,3 +83,5 @@ kein zweiter Fusionspfad; Gegenprobe Vorzeichen; Fehlalarme zählen, Schwellen n
 - **Entscheidung über den Standard: bleibt aus.** Gründe: Stacker-Geometrie und Antriebsencoder sind nur geschätzt, der Befund
   aus D-26 ist offen, und die Zahlen aus SIM-44/46 und den Prüfständen beruhen auf dem alten Modell. Einschalten, wenn D-24
   echte Werte geliefert und D-26 die Verdachtstakte geklärt hat; dann D-19/D-21/D-22 mit Schalter an.
+- **Nachtrag D-26 (2026-12-06)**: Der Befund ist behoben (`suspect_min_cycles = 3`, ADR-018-Nachtrag D-26): Runner Skills
+  Odometriefehler max. Median 1,94 → 0,69 in. Der Schalter bleibt aus, bis D-24 echte Werte geliefert hat.
