@@ -488,3 +488,36 @@ TEST_CASE("Localization: request_reset ohne gültige config bewirkt nichts") {
     loc.update(straight(1.0));
     CHECK_FALSE(loc.started());
 }
+
+TEST_CASE("Fake-HAL: Drehung auf der Stelle um 90° über die Geräte (Vorzeichen -1 an Rad und IMU)") {
+    FakeMotor left, right;
+    FakeRotation par, perp;
+    FakeImu imu;
+    const LocalizationDevices dev{&left, &right, &par, &perp, &imu};
+    SensorScale s = test_scale();
+    s.parallel_sign = -1;  // Sensor andersherum eingebaut
+    s.imu_sign = -1;       // IMU zählt im Uhrzeigersinn positiv
+    LocalizationConfig c = test_config();
+    c.scale = s;
+    const TrackingGeometry g = c.odometry.geometry;
+    const double track_in = c.odometry.drive.track_width_in;
+    const double track_deg_per_in = 360.0 / (pi * s.tracking_wheel_diameter_in);
+    const double drive_deg_per_in = 360.0 / (pi * s.drive_wheel_diameter_in * s.drive_wheel_per_motor_rev);
+
+    Localization loc(c);
+    loc.request_reset(Pose{12.0, 24.0, 0.0});
+    for (int i = 0; i <= 90; ++i) {
+        const double th = deg_to_rad(static_cast<double>(i));
+        left.pos_deg = -th * track_in / 2.0 * drive_deg_per_in;
+        right.pos_deg = th * track_in / 2.0 * drive_deg_per_in;
+        par.pos_deg = -(-th * g.parallel_y_in) * track_deg_per_in;  // Rohwert mit umgekehrtem Vorzeichen
+        perp.pos_deg = th * g.perpendicular_x_in * track_deg_per_in;
+        imu.deg = -static_cast<double>(i);  // im Uhrzeigersinn gezählt
+        loc.update(read_localization_inputs(dev, s));
+    }
+    REQUIRE(loc.started());
+    CHECK_FALSE(loc.degraded());
+    CHECK(loc.pose().x_in == doctest::Approx(12.0).epsilon(1e-6));
+    CHECK(loc.pose().y_in == doctest::Approx(24.0).epsilon(1e-6));
+    CHECK(loc.pose().heading_deg == doctest::Approx(90.0));
+}
