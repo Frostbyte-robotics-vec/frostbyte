@@ -291,6 +291,40 @@ class FaultsTest(unittest.TestCase):
             self.assertFalse(data["roboter"][r]["fehlerquellen"]["aktiv"], r)
 
 
+class LocalizationSwitchTest(unittest.TestCase):
+    """D-25: --lokalisierung schaltet roboter.<name>.sensoren.lokalisierung in einer Kopie ein."""
+
+    def _params(self, robots):
+        d = tempfile.mkdtemp()
+        src = os.path.join(d, "p.json")
+        data = {"roboter": {r: {"sensoren": {"tracking": {}, **({"lokalisierung": {"aktiv": False, "parallel_y_in": 1.0}}
+                                                              if has else {})}}
+                            for r, has in robots.items()}}
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return d, src
+
+    def test_switches_on_copy_and_keeps_original(self):
+        d, src = self._params({"stacker": True, "runner": True})
+        dst = os.path.join(d, "out.json")
+        bench.params_with_localization(src, dst)
+        out = json.load(open(dst, encoding="utf-8"))
+        for r in ("stacker", "runner"):
+            self.assertTrue(out["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"])
+            self.assertEqual(out["roboter"][r]["sensoren"]["lokalisierung"]["parallel_y_in"], 1.0)
+        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["stacker"]["sensoren"]["lokalisierung"]["aktiv"])
+
+    def test_missing_block_is_error(self):
+        d, src = self._params({"stacker": True, "runner": False})
+        with self.assertRaises(bench.BenchError):
+            bench.params_with_localization(src, os.path.join(d, "out.json"))
+
+    def test_repo_params_have_inactive_blocks(self):
+        data = json.load(open(os.path.join(bench.ROOT, "sim", "sim_params.json"), encoding="utf-8"))
+        for r in ("stacker", "runner"):
+            self.assertFalse(data["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"], r)
+
+
 class PerturbTest(unittest.TestCase):
     DATA = {"roboter": {
         "stacker": {"antrieb": {"kS_V": 1.0, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12.0,
