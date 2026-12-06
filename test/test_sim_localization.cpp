@@ -1,0 +1,193 @@
+#include <cmath>
+#include <limits>
+#include <sstream>
+#include <string>
+
+#include "config/runner.hpp"
+#include "config/stacker.hpp"
+#include "core/units.hpp"
+#include "doctest/doctest.h"
+#include "estimation/localization.hpp"
+#include "sim/json.hpp"
+#include "sim/localization_sim.hpp"
+#include "sim/world.hpp"
+
+// D-25: Die Simulation rechnet die Pose mit derselben Localization wie der Roboter. Alle Zahlen sind Testwerte (Fixture),
+// nicht die Schätzungen aus sim_params.json.
+using namespace frostbyte::sim;
+
+namespace {
+
+const std::string fixtures = FB_TEST_FIXTURES;
+constexpr double nan_v = std::numeric_limits<double>::quiet_NaN();
+
+LocalizationSimParams sim_params() {
+    LocalizationSimParams p;
+    p.enabled = true;
+    p.mount = frostbyte::TrackingGeometry{.parallel_y_in = 2.5, .perpendicular_x_in = -3.0};
+    return p;
+}
+
+frostbyte::LocalizationConfig robot_config() {
+    frostbyte::LocalizationConfig c = config::runner::localization;   // Schwellen wie am Roboter
+    c.odometry.geometry = frostbyte::TrackingGeometry{nan_v, nan_v};  // wie heute am Stacker: nicht gemessen
+    c.odometry.drive.track_width_in = nan_v;
+    return c;
+}
+
+// Wahre Bahn: Bogen (Radius 30 in) und Drehung auf der Stelle, Takt für Takt.
+Pose truth_at(int k) {
+    if (k <= 200) {
+        const double th = frostbyte::deg_to_rad(0.45 * k);  // 90° in 200 Takten
+        return Pose{30.0 * std::sin(th), 30.0 * (1.0 - std::cos(th)), 0.45 * k};
+    }
+    return Pose{30.0, 30.0, frostbyte::wrap_deg(90.0 + 1.2 * (k - 200))};
+}
+
+}  // namespace
+
+TEST_CASE("sim_localization_config: nicht endliche Werte aus config/ ersetzt, endliche bleiben, Umrechnung neutral") {
+    const frostbyte::LocalizationConfig c =
+        sim_localization_config(robot_config(), sim_params(), 12.0, /*gps=*/false, 0.01);
+    CHECK(c.odometry.geometry.parallel_y_in == 2.5);
+    CHECK(c.odometry.geometry.perpendicular_x_in == -3.0);
+    CHECK(c.odometry.drive.track_width_in == 12.0);
+    CHECK(c.odometry.jump_in == config::runner::localization.odometry.jump_in);  // Schwellen aus config/
+    CHECK(c.scale.parallel_sign == 1);
+    CHECK(frostbyte::Localization(c).ready());
+
+    frostbyte::LocalizationConfig finite = config::runner::localization;  // Runner: Geometrie aus CAD
+    const frostbyte::LocalizationConfig d = sim_localization_config(finite, sim_params(), 12.0, false, 0.01);
+    CHECK(d.odometry.geometry.parallel_y_in == config::runner::tracking_geometry.parallel_y_in);
+    CHECK(d.odometry.drive.track_width_in == config::runner::track_width_in);
+
+    const frostbyte::LocalizationConfig g = sim_localization_config(robot_config(), sim_params(), 12.0, true, 0.01);
+    CHECK(g.gps.enabled);
+    CHECK(g.gps.mount.x_in == 0.0);  // Sim-GPS misst am Drehmittelpunkt
+    CHECK(frostbyte::Localization(g).ready());
+
+    CHECK_THROWS(sim_localization_config(robot_config(), sim_params(), 12.0, false, 0.02));  // Takt passt nicht
+}
+
+TEST_CASE("Sensormodell ohne Rauschen: Localization folgt einer gekrümmten Bahn (Hebelarm und Vorzeichen stimmen)") {
+    const LocalizationSimParams p = sim_params();
+    TrackingSensorModel sensors(p, OdometryParams{}, /*noise_scale=*/0.0, /*seed=*/1);
+    frostbyte::Localization loc(sim_localization_config(robot_config(), p, 12.0, false, 0.01));
+    REQUIRE(loc.ready());
+    double max_err_in = 0.0;
+    double max_err_deg = 0.0;
+    for (int k = 0; k <= 300; ++k) {
+        const Pose t = truth_at(k);
+        if (k > 0) {
+            const Pose b = truth_at(k - 1);
+            const double dth = frostbyte::deg_to_rad(frostbyte::wrap_deg(t.h_deg - b.h_deg));
+            sensors.step(b, t, -dth * 6.0 + std::hypot(t.x_in - b.x_in, t.y_in - b.y_in),
+                         dth * 6.0 + std::hypot(t.x_in - b.x_in, t.y_in - b.y_in));
+        }
+        const frostbyte::LocalizationInputs in = sensors.inputs(t.h_deg, frostbyte::GpsReading{}, k * 0.01);
+        if (k == 0)
+            loc.request_reset(frostbyte::Pose{t.x_in, t.y_in, t.h_deg});
+        loc.update(in);
+        max_err_in = std::max(max_err_in, std::hypot(loc.pose().x_in - t.x_in, loc.pose().y_in - t.y_in));
+        max_err_deg = std::max(max_err_deg, std::fabs(frostbyte::wrap_deg(loc.pose().heading_deg - t.h_deg)));
+    }
+    REQUIRE(loc.started());
+    CHECK_FALSE(loc.degraded());
+    CHECK(max_err_in < 0.01);
+    CHECK(max_err_deg < 1e-6);
+}
+
+TEST_CASE("Sensormodell: Ausfall ab einer Zeit macht genau diese Quelle ungültig") {
+    LocalizationSimParams p = sim_params();
+    p.fault = LocalizationFault{.sensor = FaultSensor::perpendicular, .from_s = 1.0};
+    TrackingSensorModel sensors(p, OdometryParams{}, 0.0, 1);
+    CHECK(sensors.inputs(0.0, {}, 0.99).perpendicular_valid);
+    const frostbyte::LocalizationInputs in = sensors.inputs(0.0, {}, 1.0);
+    CHECK_FALSE(in.perpendicular_valid);
+    CHECK(in.parallel_valid);
+    CHECK(in.imu_valid);
+    CHECK(in.drive_valid);
+}
+
+TEST_CASE("load_localization_params: ohne Block aus, mit Block gelesen, Unsinn abgelehnt") {
+    CHECK_FALSE(load_localization_params(parse_json(R"({"tracking": {}})")).enabled);
+    const LocalizationSimParams p = load_localization_params(parse_json(R"({"lokalisierung": {
+        "aktiv": true, "parallel_y_in": 1.5, "perpendicular_x_in": -2.0,
+        "antriebsencoder": {"skalierung_fehler": 0.01, "sigma_in_pro_takt": 0.02},
+        "ausfall": {"sensor": "parallel", "ab_s": 12.5}, "quelle": "test"}})"));
+    CHECK(p.enabled);
+    CHECK(p.mount.parallel_y_in == 1.5);
+    CHECK(p.mount.perpendicular_x_in == -2.0);
+    CHECK(p.drive_encoder.scale_error == 0.01);
+    CHECK(p.drive_encoder.sigma_in_per_tick == 0.02);
+    CHECK(p.fault.sensor == FaultSensor::parallel);
+    CHECK(p.fault.from_s == 12.5);
+    CHECK_THROWS(load_localization_params(parse_json(R"({"lokalisierung": {"aktiv": true, "parallel_y_in": 1.0,
+        "perpendicular_x_in": 1.0, "antriebsencoder": {"skalierung_fehler": 0.0, "sigma_in_pro_takt": 0.0},
+        "ausfall": {"sensor": "rad3", "ab_s": 1.0}}})")));
+}
+
+namespace {
+// Stacker fährt einen Bogen (links langsamer), dann steht er. Lokalisierung an, Werte aus der Fixture.
+SimConfig arc_config(std::string noise = "none") {
+    SimConfig cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
+                                fixtures + "/empty.route", fixtures + "/empty.route", noise);
+    cfg.stacker.sensors.localization = sim_params();
+    cfg.stacker.closed_loop = [](int t_ms, const Pose&) {
+        return t_ms < 2000 ? std::make_pair(4.0, 6.0) : std::make_pair(0.0, 0.0);
+    };
+    return cfg;
+}
+
+std::string run_log(const SimConfig& cfg, std::uint64_t seed = 1) {
+    std::ostringstream s, r;
+    run_match(cfg, seed, s, r);
+    return s.str();
+}
+
+double last_error_in(const std::string& log) {
+    const std::string last = log.substr(log.rfind('\n', log.size() - 2) + 1);
+    std::istringstream row(last);
+    std::string c[12];
+    for (auto& x : c)
+        std::getline(row, x, ',');
+    return std::hypot(std::stod(c[2]) - std::stod(c[9]), std::stod(c[3]) - std::stod(c[10]));
+}
+
+int count(const std::string& s, const std::string& what) {
+    int n = 0;
+    for (std::size_t p = s.find(what); p != std::string::npos; p = s.find(what, p + 1))
+        ++n;
+    return n;
+}
+}  // namespace
+
+TEST_CASE("Simulation mit Lokalisierung, ohne Rauschen: Schätzpose = Wahrheit, kein Rückfall") {
+    const std::string log = run_log(arc_config());
+    CHECK(last_error_in(log) < 0.05);
+    CHECK(count(log, "ODO:FALLBACK") == 0);
+}
+
+TEST_CASE("Simulation mit Lokalisierung: Querrad fällt aus -> genau ein Token im Log, Pose bleibt endlich") {
+    SimConfig cfg = arc_config("realistic");
+    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::perpendicular, .from_s = 1.0};
+    const std::string log = run_log(cfg);
+    CHECK(count(log, "ODO:FALLBACK:PERPENDICULAR_INVALID") == 1);
+    CHECK(count(log, "ODO:FALLBACK") == 1);
+    CHECK(std::isfinite(last_error_in(log)));
+    CHECK(count(log, "nan") == 0);
+}
+
+TEST_CASE("Simulation mit Lokalisierung: gleicher Seed = byte-gleiches Log, anderer Seed anders") {
+    const SimConfig cfg = arc_config("realistic");
+    CHECK(run_log(cfg, 3) == run_log(cfg, 3));
+    CHECK(run_log(cfg, 3) != run_log(cfg, 4));
+}
+
+TEST_CASE("Lokalisierung an mit Fusion: GPS läuft über Localization (Token wie am Roboter), alter Pfad aus") {
+    SimConfig cfg = arc_config("realistic");
+    cfg.stacker.sensors.fusion = {true, {3.0, 5.0, 20.0, 0.1, 0.0, 20}};
+    const std::string log = run_log(cfg);
+    CHECK(count(log, "GPS:") > 0);
+    CHECK(last_error_in(log) < 2.0);
+}
