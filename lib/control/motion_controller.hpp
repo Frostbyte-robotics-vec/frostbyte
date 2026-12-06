@@ -299,10 +299,13 @@ private:
         if (cmd_.kind == MotionKind::move_to && profile_active_) {
             // D-15: Referenz-Restweg = Startabstand − Profilweg. Die Vorsteuerung zählt nur, soweit der Roboter zum
             // Ziel zeigt (cos des Lenkfehlers, nicht negativ): quer oder abgewandt schiebt sie nicht in die falsche Richtung.
+            // Die Planabweichung wird wie `along` auf die Blickrichtung projiziert: (d − Referenz-Restweg)·cos. Sonst
+            // ergäbe schon ein schräger Start einen negativen Fehler d₀·(cos − 1), und der Roboter führe beim Eindrehen
+            // rückwärts. Bei he = 0 und nach Profilende (Referenz 0) identisch zum Modus pid.
             const ProfileSample s = profile_now();
             const double ref_rem = profile_.distance() - s.pos;
-            const double facing = std::max(0.0, std::cos(deg_to_rad(he)));
-            lin = lat_.update(along - ref_rem, dt_s) + facing * feedforward().volts(s.vel, s.acc);
+            const double cos_he = std::cos(deg_to_rad(he));
+            lin = lat_.update((d - ref_rem) * cos_he, dt_s) + std::max(0.0, cos_he) * feedforward().volts(s.vel, s.acc);
         } else {
             lin = lat_.update(along, dt_s);
         }

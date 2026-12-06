@@ -625,3 +625,24 @@ TEST_CASE("Motion D-15: im Profilmodus beginnt die Beruhigung erst nach dem Prof
     CHECK(done_at >= prof.duration_s() + cfg.settle_s - 1e-9);
     CHECK(done_at <= prof.duration_s() + cfg.settle_s + 0.02);
 }
+
+TEST_CASE("Motion D-15: schräger Start – der Roboter entfernt sich nicht vom Ziel, auch im Profilmodus") {
+    struct Watch : Rig {
+        using Rig::Rig;
+        double max_d = 0.0;
+        void track() override { max_d = std::max(max_d, dist(model.pose(), 40.0, 0.0)); }
+    };
+    for (double h0 : {15.0, 35.0, 60.0, 90.0, -75.0}) {
+        for (MotionMode m : {MotionMode::pid, MotionMode::profile}) {
+            MotionConfig cfg = profile_config();
+            cfg.mode = m;
+            cfg.min_move_v = 0.8;  // wie in config/: verstärkt eine falsche Richtung
+            Watch r(sim::Pose{0.0, 0.0, h0}, 0.04, cfg);
+            REQUIRE(r.mc.request(MotionCommand::move_to(40.0, 0.0, 6.0), 0.0));
+            r.run_until_finished(8.0);
+            INFO("h0 = " << h0 << ", mode = " << (m == MotionMode::pid ? "pid" : "profile"));
+            CHECK(r.mc.state() == MotionState::done);
+            CHECK(r.max_d <= 40.0 + 0.1);  // vor dem Fix: profile bis 0,8 in rückwärts beim Eindrehen
+        }
+    }
+}
