@@ -38,7 +38,8 @@ struct GpsParams {
     double quality_loss_per_in_s = 0.0;  // Güteverlust je Zoll/Sekunde Fahrgeschwindigkeit
 };
 
-// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus.
+// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus. params setzt
+// load_config() aus config/<roboter>.hpp (localization.gps.fusion, D-20): eine Quelle für Roboter und Simulation.
 struct FusionSimParams {
     bool enabled = false;
     GpsFusionParams params{};

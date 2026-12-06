@@ -7,6 +7,8 @@
 #include <ostream>
 #include <stdexcept>
 
+#include "config/runner.hpp"
+#include "config/stacker.hpp"
 #include "core/log_format.hpp"
 #include "sim/json.hpp"
 #include "sim/route_parser.hpp"
@@ -282,6 +284,10 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
         }
         r.drive = load_drive_params(params, name);
         r.sensors = load_sensor_params(params, name, cfg.noise_profile);
+        // Fusionswerte wie am Roboter (D-20). Der Schalter bleibt in sim_params.json und hängt nicht an sensors.has_gps
+        // (beide Roboter haben heute kein GPS; die Sim-Zahlen aus SIM-44/SIM-46 setzen die Fusion voraus).
+        r.sensors.fusion.params = self == RouteRobot::stacker ? config::stacker::localization.gps.fusion
+                                                              : config::runner::localization.gps.fusion;
         r.faults = load_fault_params(params, name, cfg.schritt_ms);
         const Json& umriss = params.at("roboter").at(name).at("umriss_in");
         r.length_in = umriss.at("laenge").as_number();
