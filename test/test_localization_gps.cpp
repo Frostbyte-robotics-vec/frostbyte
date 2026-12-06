@@ -201,6 +201,51 @@ TEST_CASE("Fake-HAL: GPS-Sensor abseits der Mitte, Roboter dreht auf der Stelle 
     CHECK(std::hypot(naive.pose().x_in - cx, naive.pose().y_in - cy) > 1.0);
 }
 
+TEST_CASE(
+    "Fake-HAL: GPS-Ausreißer und Messung bei zu schneller Fahrt werden abgelehnt, Pose bleibt bei der Odometrie") {
+    FakeMotor left, right;
+    FakeRotation par, perp;
+    FakeImu imu;
+    FakeGps gps;
+    const LocalizationConfig c = gps_config();
+    const LocalizationDevices dev{&left, &right, &par, &perp, &imu, &gps};
+    const GpsMount m = c.gps.mount;
+    const double track_deg_per_in = 360.0 / (pi * c.scale.tracking_wheel_diameter_in);
+    const double drive_deg_per_in = 360.0 / (pi * c.scale.drive_wheel_diameter_in * c.scale.drive_wheel_per_motor_rev);
+    // Sensorlage bei Roboterpose (x, 0, 0°): Mittelpunkt plus Versatz, Heading plus Einbauwinkel.
+    auto sensor_at = [&](double x_in) {
+        return hal::GpsReading{
+            .valid = true, .x_in = x_in + m.x_in, .y_in = m.y_in, .heading_deg = m.heading_offset_deg, .error_in = 1.0};
+    };
+    auto drive_to = [&](double x_in) {
+        left.pos_deg = right.pos_deg = x_in * drive_deg_per_in;
+        par.pos_deg = x_in * track_deg_per_in;
+    };
+
+    Localization loc(c);
+    loc.request_reset(Pose{});
+    drive_to(0.0);
+    gps.reading = sensor_at(30.0);  // 30 in daneben, Tor 15 in
+    for (int i = 0; i < 5; ++i)
+        loc.update(read_localization_inputs(dev, c.scale, m));
+    REQUIRE(loc.started());
+    CHECK(loc.gps_result() == GpsResult::outlier);
+    CHECK(loc.pose().x_in == 0.0);
+    CHECK(std::string(loc.pending_gps_event()) == "GPS:OUTLIER");
+
+    // 0,25 in je 10 ms = 25 in/s > 20 in/s; GPS zeigt 3 in voraus (innerhalb des Tors), wird trotzdem nicht genommen.
+    double x = 0.0;
+    for (int i = 0; i < 20; ++i) {
+        x += 0.25;
+        drive_to(x);
+        gps.reading = sensor_at(x + 3.0);
+        loc.update(read_localization_inputs(dev, c.scale, m));
+    }
+    CHECK(loc.gps_result() == GpsResult::too_fast);
+    CHECK(loc.pose().x_in == doctest::Approx(x));
+    CHECK(std::string(loc.pending_gps_event()) == "GPS:TOO_FAST");
+}
+
 TEST_CASE("record_with_localization mit GPS: GPS-Spalten (Mittelpunkt) und beide Token, gelöscht erst nach Annahme") {
     Localization loc(gps_config());
     REQUIRE(loc.reset(Pose{}, standing(0.0, 0.0, false)));
