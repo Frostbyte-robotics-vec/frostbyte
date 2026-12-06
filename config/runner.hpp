@@ -6,6 +6,7 @@
 
 #include "control/motion_controller.hpp"
 #include "estimation/localization.hpp"
+#include "estimation/mcl_localizer.hpp"
 #include "estimation/odometry.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
@@ -35,9 +36,12 @@ inline constexpr double track_width_in = 11.57;             // Mitte Rad links b
 // sensors: umgesetzt sind 2 Tracking-Raeder + 1 oder 2 IMUs (D-19), GPS optional (D-20), bis 4 Distanzsensoren (D-21, unten
 // `distance`).
 // imu_count = 2 erst, wenn die zweite IMU verbaut ist (Hardware-Entscheidung); dann scale.imu2_sign und Port (D-13) eintragen.
-inline constexpr frostbyte::SensorSuite sensors{.imu_count = 1, .has_gps = false, .distance_count = 0};
+// parallel_count: 1 Parallelrad (2 Tracking-Raeder) oder 2 (3 Tracking-Raeder, D-28). TODO(HW): welcher Roboter 3 Raeder
+//   bekommt, entscheidet die Hardware; dann parallel_count = 2, localization.parallel2.y_in, scale.parallel2_sign, Port (D-13).
+inline constexpr frostbyte::SensorSuite sensors{
+    .imu_count = 1, .has_gps = false, .distance_count = 0, .parallel_count = 1};
 static_assert(frostbyte::sensors_supported(sensors),
-              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren)");
+              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren, 2 Parallelraeder)");
 // NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
 // TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
 //   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
@@ -77,6 +81,8 @@ inline constexpr frostbyte::LocalizationConfig localization{
                        .heading_gain = 0.0,
                        .resync_samples = 25}},
     .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweites Parallelrad (D-28, ADR-057): an/aus nur ueber sensors.parallel_count. TODO(HW): Lage (y, links positiv) messen.
+    .parallel2 = {.enabled = sensors.parallel_count == 2, .y_in = std::numeric_limits<double>::quiet_NaN()},
     // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
     // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
     // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
@@ -102,6 +108,32 @@ inline constexpr frostbyte::DistanceConfig distance{
              .min_confidence = 30},
     .samples = 5,
 };
+
+// Partikelfilter (MCL, D-22, ADR-058): aus, bis die Distanzsensoren verbaut und gemessen sind (sensors.distance_count > 0).
+// Software-Entscheidung (Startwerte, in der Simulation verglichen): Messstreuung 1,5 in (Wolke bei 10 in Startfehler braucht
+// ein breites Messmodell), 5 % Ausreisser, Korrektur hoechstens 1 in je Messung. mcl_particles: Partikelzahl (Rechenzeit).
+// TODO(HW): Rechenzeit am Brain messen (Hardware-Pruefung D-22); bei Ueberschreitung every_n_cycles erhoehen oder weniger Partikel.
+inline constexpr int mcl_particles = 150;
+inline constexpr frostbyte::MclConfig mcl{
+    .enabled = false,
+    .filter = {.sigma_range_in = 1.5,
+               .outlier_fraction = 0.05,
+               .min_range_in = 2.0,
+               .max_range_in = 78.0,
+               .min_confidence = 30,
+               .occlusion_margin_in = 4.0,
+               .motion_xy_per_in = 0.03,
+               .motion_xy_floor_in = 0.15,
+               .motion_heading_deg = 0.05,
+               .resample_n_eff = 0.5},
+    .every_n_cycles = 2,
+    .init_sigma_xy_in = 6.0,
+    .init_sigma_heading_deg = 1.0,
+    .gain = 0.5,
+    .max_correction_in = 1.0,
+};
+static_assert(!mcl.enabled || (sensors.distance_count > 0 && frostbyte::mcl_config_valid(mcl)),
+              "mcl.enabled braucht verbaute Distanzsensoren und gueltige Werte");
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
 inline constexpr frostbyte::Binding bindings[] = {

@@ -48,12 +48,19 @@ struct FusionSimParams {
 };
 
 // Lokalisierung wie am Roboter (D-25, sim/localization_sim.hpp). Ohne Block "lokalisierung" aus.
-enum class FaultSensor { none, parallel, perpendicular, imu, drive, imu2 };
+enum class FaultSensor { none, parallel, perpendicular, imu, drive, imu2, parallel2 };
 
 // Ausfall-Szenario: ab from_s ist diese Quelle ungültig (Kabel gezogen). none = kein Ausfall.
 struct LocalizationFault {
     FaultSensor sensor = FaultSensor::none;
     double from_s = 0.0;
+};
+
+// Zweites Parallelrad (D-28): aktiv schaltet in der Simulation parallel_count = 2 ein (an und aus, unabhängig von config/);
+// y_in = physische Lage im Sensormodell, gilt für die Software nur, solange config/ NaN hat.
+struct Parallel2SimParams {
+    bool enabled = false;
+    double y_in = 0.0;
 };
 
 // Zweite IMU (D-19): eigenes Modell mit eigenem Zufallsstrom. aktiv schaltet in der Simulation imu_count = 2 ein (wie
@@ -68,6 +75,7 @@ struct LocalizationSimParams {
     TrackingGeometry mount{};        // physische Lage der Tracking-Räder (Sensormodell), x vorn / y links, Zoll
     OdometryParams drive_encoder{};  // Antriebsencoder links/rechts: Skalierungsfehler und Rauschen je Takt
     LocalizationFault fault{};
+    Parallel2SimParams parallel2{};
     Imu2SimParams imu2{};
 };
 
@@ -79,6 +87,7 @@ struct SensorParams {
     FusionSimParams fusion;
     LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
     DistanceSimParams distance;          // D-21, sim/distance_model.hpp
+    bool mcl_enabled = false;  // D-22: Partikelfilter (config/ mcl) an; braucht lokalisierung und distanz aktiv
     double noise_scale = 1.0;
 };
 

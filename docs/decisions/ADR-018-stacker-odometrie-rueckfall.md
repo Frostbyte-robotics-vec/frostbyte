@@ -1,6 +1,6 @@
 # ADR-018: Stacker-Odometrie mit Rückfall bei Ausfall eines Tracking-Rads
 
-Status: angenommen (2. Nov 2026), Ticket D-08. Der Advisor (Opus) hat vorgegeben: eine aktive Pose, die andere Odometrie wird jeden Takt darauf gesetzt (kein Posensprung per Konstruktion); erst prüfen, dann integrieren, auch in der Wartezeit des Stillstands; `DriveOdometry` nicht per `reset()` angleichen (würde den IMU-Befund löschen); IMU nicht ungeprüft in `TrackingOdometry`.
+Status: angenommen (2. Nov 2026), Ticket D-08. Hinweis (F-14): Die Klasse heißt im Code `FallbackOdometry` (`lib/estimation/fallback_odometry.hpp`), weil sie auch für den Runner gilt; die Entscheidung unten gilt unverändert. Der Advisor (Opus) hat vorgegeben: eine aktive Pose, die andere Odometrie wird jeden Takt darauf gesetzt (kein Posensprung per Konstruktion); erst prüfen, dann integrieren, auch in der Wartezeit des Stillstands; `DriveOdometry` nicht per `reset()` angleichen (würde den IMU-Befund löschen); IMU nicht ungeprüft in `TrackingOdometry`.
 
 ## Entscheidung
 - `lib/estimation/stacker_odometry.hpp`, Klasse `StackerOdometry`, enthält `TrackingOdometry` (D-02) und `DriveOdometry` (ADR-015). Eingabe: Summen links/rechts, Parallel- und Querrad je mit Gültig-Flag, IMU-Heading mit Gültig-Flag.

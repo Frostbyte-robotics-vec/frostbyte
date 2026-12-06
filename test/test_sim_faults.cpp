@@ -118,11 +118,8 @@ TEST_CASE("Auflösung Encoder: auf die Summe gerundet, kleine Schritte gehen nic
     OdometryModel odo(p, 0.0, 1);
     odo.step(0.3);
     CHECK(odo.measured_in() == 0.0);
-    double sum = 0.0;
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 100; ++i)
         odo.step(0.25);
-        sum += 0.25;
-    }
     CHECK(odo.measured_in() == doctest::Approx(25.0));  // 0,3 + 25 = 25,3 → 25 (kein Driften durch Runden je Schritt)
     odo.step(-0.6);
     CHECK(odo.measured_in() == doctest::Approx(25.0));  // 24,7 → 25
