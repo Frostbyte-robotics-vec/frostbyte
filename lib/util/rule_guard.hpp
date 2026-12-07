@@ -16,6 +16,9 @@ constexpr double kMaxFootprintIn = 24.0;
 constexpr double kMaxHeightIn = 50.0;
 constexpr int kMaxPins = 1;
 constexpr int kMaxCups = 1;
+// Dauer eines Skills-Laufs (Fahrer und Autonomie). Nach so vielen Sekunden steht der Roboter, auch ohne Feldsteuerung
+// (Entscheidung 7. Dez 2026, ADR-027 Nachtrag M-10); gezählt wird mit util/run_clock.hpp.
+constexpr double kRunLimitS = 60.0;
 
 // Verletzte bzw. eingreifende Regel als Bitmaske; in der Simulation zu RULE:SG2 usw. abgebildet.
 enum RuleBit : std::uint8_t { kRuleSg2 = 1, kRuleSg3 = 2, kRuleSg6 = 4, kRuleMatchEnd = 8, kRuleDisabled = 16 };
@@ -68,6 +71,8 @@ struct GuardCommand {
     // D-16: nur der Antrieb bremst (MotionOutput::brake), Lift/Arm/Greifer nicht. Am Ende: bestehende Initialisierungen
     // bleiben gültig. Disabled und Matchende setzen weiter brake (alles).
     bool drive_brake = false;
+    double claw_v = 0.0;  // M-10: hinten angehängt, ältere Initialisierungen bleiben gültig
+    double intake_v = 0.0;
 };
 
 struct GuardResult {
@@ -150,7 +155,8 @@ public:
 private:
     // Hat der Befehl etwas bewegt oder die Bremse nicht gesetzt? (Maßstab für "Eingriff" bei Halt)
     static bool moving(const GuardCommand& c) {
-        return c.left_v != 0.0 || c.right_v != 0.0 || c.lift_v != 0.0 || c.arm_v != 0.0 || !c.brake;
+        return c.left_v != 0.0 || c.right_v != 0.0 || c.lift_v != 0.0 || c.arm_v != 0.0 || c.claw_v != 0.0 ||
+               c.intake_v != 0.0 || !c.brake;
     }
 
     RuleGuardConfig cfg_;

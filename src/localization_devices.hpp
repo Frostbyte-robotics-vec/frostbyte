@@ -5,6 +5,7 @@
 
 #include "estimation/localization_setup.hpp"
 #include "hal/pros/pros_devices.hpp"
+#include "util/guarded_output.hpp"
 #include "util/health_drive.hpp"
 
 // PROS-Geräte der Lokalisierung (D-30, ADR-060). create() einmal in initialize(), vor dem Start des Steuer-Tasks; kein new.
@@ -36,6 +37,18 @@ public:
         for (int i = 0; i < kDistanceSides; ++i)
             if (p.distance[i])
                 dist.sensor[i] = &distance_[i].emplace(sensor_port(p.distance[i]));
+    }
+
+    // Motoren der Ausgabestufe (M-10). nullptr = nicht angelegt (Port oder drive_motor in config/ offen).
+    // TODO(M-12, M-13): Wer Lift, Arm, Claw oder Intake einen Port gibt, trägt den Motor hier ein. Sonst läge er
+    // nicht hinter dem Guard (guarded_write schreibt nur, was hier steht).
+    OutputMotors output_motors() {
+        OutputMotors m;
+        if (left_.size() && right_.size()) {
+            m.left = &left_;
+            m.right = &right_;
+        }
+        return m;
     }
 
     // Nach create(), vor dem Health-Task: die angelegten Antriebsmotoren einzeln anmelden (F-19). false: Platz fehlte.
