@@ -29,3 +29,10 @@ Status: angenommen (1. Nov 2026), Ticket S-01
 - Dateiwahl laut Quelltext der PROS-CLI (`pros/cli/upload.py`, `v5_device.py`, Zweig develop, am 7. Dez gelesen; nicht am Brain geprüft): `bin/monolith.bin`, außer `bin/hot.package.bin` und `bin/cold.package.bin` existieren und sind neuer (bei `USE_PACKAGE:=0` entstehen sie nicht).
 - Wird die Datei gelöscht, bleibt eine alte `bin/monolith.bin` liegen: einmal selbst löschen.
 
+## Nachtrag F-18 (7. Dez 2026): liblvgl beim Monolith-Link ganz einbinden
+- Befund am Brain: Programm lief, Display schwarz. Mit `USE_PACKAGE:=0` band der Linker aus `liblvgl.a` nichts ein: die Verweise aus den PROS-Headern sind schwach und `libpros.a` liefert einen schwachen Platzhalter für `display_initialize`. Es gibt dabei keine Fehlermeldung.
+- Korrektur im Makefile (nicht in common.mk): `--whole-archive firmware/liblvgl.a --no-whole-archive` vor die Bibliotheksgruppe; `monolith.elf` hängt außerdem am Makefile, damit alte Builds neu gebunden werden.
+- Prüfung: `python3 tools/check_display_link.py bin/<robot>/monolith.elf` (CI, Job „roboter“).
+- Preis: das Programm wächst von etwa 0,47 MB auf 0,77 MB. Nach `pros conduct upgrade` prüfen.
+- `USE_PACKAGE:=1` (der PROS-Normalfall) wurde nicht gewählt, siehe die Gründe oben.
+
