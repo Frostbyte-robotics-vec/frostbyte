@@ -20,3 +20,12 @@ Status: angenommen (1. Nov 2026), Ticket S-01
 ## Folgen
 - `tools/format.py` (S-04) durchsucht `include/`; dort liegen fremde Header (pros, liblvgl, lemlib, fmt). Beim Zusammenführen von S-04 und S-01 muss `include/` aus der Format-Prüfung ausgenommen werden (ausgenommen sein sollten auch `firmware/` und alles fremde unter `include/`).
 - `project.pros` enthält absolute Pfade der Maschine, die es erzeugt hat (`location`). `make` nutzt die Datei nicht; nur `pros`-Befehle lesen sie.
+
+## Nachtrag F-17 (7. Dez 2026): lokale Roboterwahl für den PROS-Knopf
+- Eine nicht eingecheckte Datei `robot.local.mk` (Inhalt `ROBOT ?= stacker` oder `ROBOT ?= runner`) darf je Rechner den Roboter vorgeben. `ROBOT=…` auf der Kommandozeile übersteuert sie. Ohne die Datei gilt weiter: kein Standardwert.
+- Nur mit der Datei wird nach jedem Bau `bin/<robot>/monolith.bin` nach `bin/monolith.bin` kopiert; dort sucht `pros upload` (und damit „Build & Upload“). `make clean` löscht die Kopie.
+- Risiko, bewusst in Kauf genommen: Der Knopf spielt immer den Roboter der Datei auf, auch wenn der andere am Kabel hängt (Rolle, Footprint und Funk-Rolle sind dann falsch). Wer beide bespielt, ändert die Datei vorher oder nutzt den Befehl mit Dateinamen.
+- Der Knopf ruft `pros upload` ohne Datei und ohne Slot auf: Er schreibt nach **Slot 1** unter dem Projektnamen `frostbyte` und überschreibt damit auch einen dort liegenden Release (docs/release.md). Am Turnier nicht benutzen.
+- Dateiwahl laut Quelltext der PROS-CLI (`pros/cli/upload.py`, `v5_device.py`, Zweig develop, am 7. Dez gelesen; nicht am Brain geprüft): `bin/monolith.bin`, außer `bin/hot.package.bin` und `bin/cold.package.bin` existieren und sind neuer (bei `USE_PACKAGE:=0` entstehen sie nicht).
+- Wird die Datei gelöscht, bleibt eine alte `bin/monolith.bin` liegen: einmal selbst löschen.
+
