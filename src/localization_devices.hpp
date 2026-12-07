@@ -5,6 +5,7 @@
 
 #include "estimation/localization_setup.hpp"
 #include "hal/pros/pros_devices.hpp"
+#include "util/guarded_output.hpp"
 
 // PROS-Geräte der Lokalisierung (D-30, ADR-060). create() einmal in initialize(), vor dem Start des Steuer-Tasks; kein new.
 // Angelegt wird nur, was localization_ports() mit einem Port != 0 nennt (Ports und Ausstattung aus config/).
@@ -35,6 +36,16 @@ public:
         for (int i = 0; i < kDistanceSides; ++i)
             if (p.distance[i])
                 dist.sensor[i] = &distance_[i].emplace(sensor_port(p.distance[i]));
+    }
+
+    // Motoren der Ausgabestufe (M-10). nullptr = nicht angelegt (Port oder drive_motor in config/ offen).
+    OutputMotors output_motors() {
+        OutputMotors m;
+        if (left_.size() && right_.size()) {
+            m.left = &left_;
+            m.right = &right_;
+        }
+        return m;
     }
 
     // Nach create(), vor dem Start des Steuer-Tasks: IMUs nacheinander kalibrieren (blockiert je etwa 2 s). Ohne das

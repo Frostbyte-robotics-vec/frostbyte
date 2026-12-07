@@ -19,8 +19,10 @@
 #include "match/routine_screen.hpp"
 #include "port_check.hpp"
 #include "util/build_info.hpp"
+#include "util/guarded_output.hpp"
 #include "util/health_monitor.hpp"
 #include "util/rule_guard.hpp"
+#include "util/run_clock.hpp"
 
 static_assert(!(config::port_check_enabled && config::link_test_enabled),
               "Pruefprogramme (F-03, L-01) nie gleichzeitig");
@@ -32,7 +34,6 @@ namespace {
 constexpr std::uint32_t control_period_ms = 10;
 constexpr std::uint32_t display_period_ms = 200;
 constexpr std::uint32_t feedback_period_ms = 50;  // F-06: Warnung am Controller in <= 200 ms (test_health_monitor.cpp)
-constexpr double driver_run_s = 60.0;             // Skills: ein Fahrerlauf dauert 60 s
 constexpr std::uint32_t menu_period_ms = 100;
 constexpr std::uint32_t logger_period_ms = 50;  // docs/plan.md: Logger-Task 50 ms, niedrige Prioritaet
 constexpr std::uint32_t health_period_ms =
@@ -78,9 +79,9 @@ frostbyte::hal::ProsStorage g_tuning_store("/usd/tuning.txt");
 frostbyte::hal::ProsStorage g_routine_store("/usd/routine.txt");
 frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 
-// RuleGuard (M-07, ADR-027): letzter Filter vor den Motoren. Noch nicht verdrahtet (Lift, Antrieb und Greifer haben noch keine
-// Ports, TODO(HW)); der Steuer-Task ruft g_rule_guard.filter() auf, sobald Motoren geschrieben werden, und gibt
-// Restzeit/Besitz/Lift-Zustand hinein. Disabled -> Halt bleibt Sache dieses Aufrufs (siehe TODO im Steuer-Task).
+// RuleGuard (M-07, ADR-027; verdrahtet in M-10): letzter Filter vor den Motoren. Der Steuer-Task schreibt Motoren nur
+// ueber guarded_write(). Restzeit: PROS kennt keine Matchzeit, RunClock zaehlt sie selbst. Besitz, Lift und Arm sind
+// noch unbekannt (sichere Standardwerte in GuardInput); Lift, Arm, Claw und Intake haben noch keine Ports (TODO(HW)).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 
 // Lokalisierung (D-18, ADR-053; D-30, ADR-060): Pose einmal je Takt aus Odometrie, optional GPS und Partikelfilter. Die
@@ -151,6 +152,7 @@ void control_task(void*) {
     std::uint32_t cycle_index = 0;  // Takte seit Start, bestimmt die Logzeile alle 20 ms
     std::uint32_t last_work_us = 0;
     bool phase_changed = false;
+    frostbyte::RunClock run_clock;
     while (true) {
         const std::uint32_t begin_us = micros_u32();
         loop.begin(begin_us);
@@ -175,8 +177,12 @@ void control_task(void*) {
                                          g_distance, g_mcl, mcl_mounts, config::field_in / 2.0);
         }
         publish_localization_view();
-        // TODO: Logik, Regler, Motoren schreiben (je nach phase).
-        // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
+        // TODO(D-33): Fahrbefehle in want fuellen (left_v/right_v). Motoren nie am Guard vorbei schreiben.
+        const frostbyte::GuardCommand want{};
+        frostbyte::GuardInput guard_in;
+        guard_in.disabled = phase == frostbyte::Phase::Disabled;
+        guard_in.remaining_s = run_clock.update(!guard_in.disabled, pros::millis());
+        frostbyte::guarded_write(g_rule_guard, want, guard_in, g_sensors.output_motors());
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
             // Nur kopieren (ADR-047): kein Schreiben, kein Blockieren. cpu_ms ist die Rechenzeit des Vortakts.
             frostbyte::LogRecord rec;
@@ -328,7 +334,7 @@ void opcontrol() {
         return;  // Pruefprogramm (F-03) verhaelt sich wie vorher: Controller-Anzeige gehoert dem Scan
     // Rückmeldung an den Fahrer (C-04) hier, nicht im Steuer-Task: Controllerbefehle blockieren und sind auf 50 ms getaktet.
     static frostbyte::hal::ProsControllerOutput controller;
-    frostbyte::ControllerFeedback feedback(controller, driver_run_s);
+    frostbyte::ControllerFeedback feedback(controller, frostbyte::kRunLimitS);
     const std::uint32_t start_ms = pros::millis();
     std::uint32_t now_ms = start_ms;
     while (true) {  // PROS beendet opcontrol(), sobald der Roboter deaktiviert wird

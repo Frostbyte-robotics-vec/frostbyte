@@ -42,3 +42,13 @@ Der Advisor (Opus) hat vorgegeben: dieselbe Form wie beim Lift-SG3, Arm-Befehle 
 - **Grenzen des Modells:** getrennte Grenzen je Achse sind nur richtig, wenn jede der Worst Case über die andere Achse ist: Armbereich bei ungünstigster Lifthöhe gemessen, `lift_top_offset_in` mit dem Arm an seinem höchsten Punkt. Zeigt die Messung (M-11), dass das zu streng wird, kommt eine Kurve (MonotoneTable) statt der Zahlen.
 - **Simulation unverändert:** `sim/` baut keinen `RuleGuard`, es benutzt nur `rule_violations()` und die Konstanten. Kein Einfluss auf A-04 und die Referenztests.
 - Der Runner hat keine eigene Größengrenze nach dem Start (VUR1b/c, siehe oben).
+
+## Nachtrag M-10: Guard im Steuer-Task (7. Dez 2026)
+Der Advisor (Opus) hat vorgegeben: ein einziger getesteter Ausgabeweg in lib/, Claw und Intake gehören in `GuardCommand`, 0 V nie als `stop()`.
+- **Ausgabeweg:** `guarded_write()` (`lib/util/guarded_output.hpp`) filtert und schreibt. Der Steuer-Task schreibt Motoren nur darüber. `brake` → `stop()` an allen Motoren, `drive_brake` → `stop()` nur am Antrieb, sonst `set_voltage_v()`.
+- **Neue Felder** `claw_v`, `intake_v` am Ende von `GuardCommand`; sie zählen bei Halt als Eingriff.
+- **Restzeit:** Die PROS-Header liefern keine Matchzeit, auch mit Feldsteuerung nicht. `RunClock` (`lib/util/run_clock.hpp`) zählt `kRunLimitS` = 60 s ab Verlassen von Disabled; in Disabled ist die Restzeit NaN.
+- **Ohne Feldsteuerung** (Entscheidung arjanssen, 7. Dez 2026): auch beim Üben Halt nach 60 s. Die Sperre bleibt bis zum Programmneustart. Disabled allein sperrt nicht; ein Lauf, der vor 60 s deaktiviert wird, zählt danach neu.
+- **Folge:** Nach einem vollen 60-s-Lauf fährt erst ein Neustart wieder. Mit Feldsteuerung kann es vom Takt abhängen, ob die eigene Uhr oder das Disabled des Feldes zuerst kommt, also ob die Sperre greift. Am Feld prüfen.
+- **Ausnahme:** `src/port_check.hpp` (F-03) bewegt Motoren am Guard vorbei. Es ist ein Prüfprogramm ohne Steuer-Task, im Match ausgeschaltet.
+- **Halt heißt `stop()` mit dem Bremsmodus des Motors.** Bei coast rollt der Roboter nach 0:00 aus (TODO(HW), Entscheidung Mensch).
