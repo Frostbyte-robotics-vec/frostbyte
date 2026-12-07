@@ -2,6 +2,7 @@
 #include <vector>
 
 #include "doctest/doctest.h"
+#include "hal/sim/sim_log_sink.hpp"
 #include "util/health_log.hpp"
 
 using namespace frostbyte;
@@ -182,4 +183,29 @@ TEST_CASE("SharedHealth: Warnung und Motor kommen zusammen an, auch Index -1") {
     shared.publish(status(HealthWarning::battery_low));
     CHECK(shared.load().warning == HealthWarning::battery_low);
     CHECK(shared.load().motor_index == -1);
+}
+
+TEST_CASE("HealthLog mit echtem Logger: volle Schlange -> Token genau einmal in der Datei, in Reihenfolge") {
+    hal::MemoryLogSink sink;
+    Logger<1> log("stacker", "b");
+    REQUIRE(log.open(sink));
+    FakeMonitor monitor;
+    HealthLog<Logger<1>, FakeMonitor> health(log, monitor);
+    LogRecord r;
+    health.observe(lost_lift);
+    CHECK(health.record(r));  // Schlange (1) jetzt voll
+    health.observe(ok);
+    CHECK_FALSE(health.record(r));  // abgelehnt, OK bleibt offen
+    log.drain(sink);
+    CHECK(health.record(r));
+    log.drain(sink);
+
+    const std::string all = sink.contents();
+    const std::size_t lost_at = all.find("HEALTH:MOTOR_LOST:Lift");
+    const std::size_t ok_at = all.find("HEALTH:OK;LOGDROP:1");
+    REQUIRE(lost_at != std::string::npos);
+    REQUIRE(ok_at != std::string::npos);
+    CHECK(lost_at < ok_at);
+    CHECK(all.find("HEALTH:MOTOR_LOST", lost_at + 1) == std::string::npos);
+    CHECK(all.find("HEALTH:OK", ok_at + 1) == std::string::npos);
 }
