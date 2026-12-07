@@ -72,3 +72,9 @@ TEMPLATE_FILES=$(INCDIR)/$(LIBNAME)/*.h $(INCDIR)/$(LIBNAME)/*.hpp
 ################################################################################
 ########## Nothing below this line should be edited by typical users ###########
 -include ./common.mk
+
+# F-18 (ADR-003 Nachtrag): Beim Monolith-Link holt der Linker sonst nichts aus liblvgl.a, weil die Verweise schwach sind bzw.
+# libpros.a schwache Platzhalter liefert; das Display bliebe ohne Fehlermeldung schwarz. Darum liblvgl ganz einbinden.
+LNK_FLAGS:=--whole-archive $(FWDIR)/liblvgl.a --no-whole-archive $(LNK_FLAGS)
+# Neu binden, wenn sich die Binde-Schalter oben aendern (F-18)
+$(MONOLITH_ELF): $(ROOT)/Makefile
