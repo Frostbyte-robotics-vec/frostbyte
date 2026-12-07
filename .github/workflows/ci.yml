@@ -91,6 +91,8 @@ jobs:
         run: arm-none-eabi-g++ --version | head -1
       - name: Roboter bauen
         run: make ROBOT=${{ matrix.robot }}
+      - name: Display im Programm eingebunden (F-18)
+        run: python3 tools/check_display_link.py bin/${{ matrix.robot }}/monolith.elf
 
   board:
     runs-on: ubuntu-latest
