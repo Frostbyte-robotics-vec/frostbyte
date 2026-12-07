@@ -48,7 +48,7 @@ public:
 
     // Beim Start aufrufen (vor dem Health-Task). name muss so lange gültig sein wie der Monitor (Stringliteral).
     // false, wenn kein Platz mehr ist.
-    bool add_motor(const hal::Motor& motor, const char* name) {
+    [[nodiscard]] bool add_motor(const hal::Motor& motor, const char* name) {
         if (count_ >= MaxMotors)
             return false;
         motors_[count_++] = Entry{&motor, name, 0, false};

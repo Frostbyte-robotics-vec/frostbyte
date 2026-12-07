@@ -29,3 +29,8 @@ Fällt einer aus, darf der Encoderwert der Seite nicht springen.
 - In den HealthMonitor gehören die einzelnen `ProsMotor`, nie die Gruppe: deren `connected()` und `position_deg()`
   ändern den Zustand, ein zweiter Task wäre ein Data Race mit dem Steuer-Task.
 - Nicht auf Hardware geprüft: Verhalten von `is_installed()` und `get_position()` beim Ziehen eines Motorkabels.
+
+## Nachtrag F-19 (7. Dez 2026): Antriebsmotoren im HealthMonitor
+- `lib/util/health_drive.hpp` meldet jeden Motor beider Gruppen einzeln an (`MotorGroup::member()`), nie die Gruppe. Namen `L1..L6` / `R1..R6`, kurz wegen der Controller-Zeile.
+- Platz im Monitor: `health_motor_capacity` (voller Antrieb plus 4 Mechanismen) statt 8; `add_motor()` ist `[[nodiscard]]`, eine Ablehnung steht auf dem Display.
+- Angelegt, und damit überwacht, werden die Motoren erst, wenn `config::drive_motor` vollständig ist (Bremsmodus; D-33).
