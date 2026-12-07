@@ -1,4 +1,4 @@
-# Regeln und Spielfeld für Autonomous Coding Skills (VEX U) – Zusammenfassung des Game Manual v2.1
+# Regeln und Spielfeld für Autonomous Coding Skills (VEX U) – Zusammenfassung des Game Manual v2.1, abgeglichen mit v2.2
 
 Quelle: Game Manual 2026–2027 **Version 2.1** (8. Okt 2026), das vollständige 134-seitige PDF „V5 Full Manual v2.1“ vom Menschen.
 Seitenzahlen = gedruckte Seitenzahl in diesem PDF. Eigene Worte, Regelnummern in Klammern. Von der KI gelesen und zusammengefasst
@@ -7,9 +7,13 @@ Seitenzahlen = gedruckte Seitenzahl in diesem PDF. Eigene Worte, Regelnummern in
 **Stand der Regeln:** Nächste Versionen laut Manual: **2.2 am 3. Dez 2026** (gültig ab 10. Dez), 3.0 am 28. Jan 2027, 4.0 am 25. Mär 2027
 (S. 14–15). Q&A-Antworten gelten sofort und gehen dem Manual vor. Nach jeder Version diese Datei gegen die Änderungsliste am Anfang des Manuals prüfen.
 
+**Abgleich mit v2.2 (6. Dez 2026, DOC-04):** v2.2 erschien am 3. Dez 2026 und gilt ab **10. Dez 2026** (Tabelle „Game Manual Updates“,
+https://manuals.vex.com/v5/override/v2.2/introduction/). An Wertung, Größe, Besitz und den Skills-Regeln (RSC1–RSC5, VURS1–VURS3) ändert sich nichts;
+die wenigen Änderungen stehen in Abschnitt 10. Seitenzahlen in dieser Datei beziehen sich weiter auf das v2.1-PDF.
+
 **Nicht im PDF / nicht geprüft:** Section 7 (VEX AI) steht nur im Inhaltsverzeichnis, der Text fehlt im PDF; für VEX U nicht nötig.
 Die Maßzeichnungen in Appendix A sind Bilder; die Zahlen unten stammen aus den Zeichnungen (S. 102–113), nicht aus Text.
-Die Abbildungen zum Stapeln (SC2, SC3) habe ich nicht im Detail geprüft. Das Q&A-System war nicht erreichbar.
+Die Abbildungen zum Stapeln (SC2, SC3) habe ich nicht im Detail geprüft. Das Q&A-System war beim ersten Lesen nicht erreichbar; durchsucht am 6. Dez 2026 (Abschnitt 8).
 
 ## 1. Unser Lauf in einem Absatz
 Ein Autonomous Coding Skills Match dauert **60 s ohne Fahrer** (S. 51, Glossar S. 120). In VEX U fahren **beide Roboter** (VURS2, S. 88),
@@ -24,7 +28,7 @@ Autonomous-Lauf und dem besten Driving-Lauf** (T22, S. 82); jedes Team hat **3 A
 | Roboter | beide, ein Team | VURS2 (S. 88) |
 | Startgröße | ein Roboter höchstens 24″ × 24″ × 24″, der andere höchstens 15″ × 15″ × 15″ (die 18″ aus R3/SG1a gelten nicht) | VUR1b/c (S. 90), VUG1 |
 | Startpose | rote Seite, ruhend, nur der eigene Preload berührt, kein Goal/Loader/Load Zone/Toggle, kein anderer Roboter, **nicht dasselbe Quadrant wie der andere Roboter**, Kontakt mit Kacheln und Wand auf der eigenen Seite der Autonomous Line | SG1, VURS3 (S. 29–30, 88) |
-| Preload | je Roboter ein rot/gelber Pin | VURS3, SG5 (S. 32) |
+| Preload | je Roboter ein rot/gelber Pin; der Preload darf kein Goal, keinen Loader, keine Load Zone und keinen Toggle berühren (v2.2: „any“ statt „any other“) | VURS3, SG5 (S. 32) |
 | Match Loads | 4 rot/gelbe Pins, 6 blau/gelbe Pins, 10 Cups beginnen außerhalb des Felds | VURS1 (S. 88) |
 | Goals | zu Beginn leer | RSC4c (S. 52); **Widerspruch zu VEX-U-Feldaufbau, siehe Frage 2** |
 | GPS | der GPS-Code-Streifen ist am Feld installiert | RSC4a, VEX-U-Feldaufbau (S. 52, 86) |
@@ -32,7 +36,9 @@ Autonomous-Lauf und dem besten Driving-Lauf** (T22, S. 82); jedes Team hat **3 A
 | Objekte aus dem Feld | kein Regelverstoß, nicht zurückgelegt | RSC1a (S. 51) |
 | Fahrer | alle in der roten Alliance Station, bis zu 3 je Roboter; keine Kommunikationsgeräte | RSC2b, GG1 (S. 41, 51) |
 | Mensch und Roboter | im Autonomous kein Eingriff, auch nicht indirekt (Controller, Sensor auslösen, Funk trennen) | GG12 (S. 46) |
-| Match Loads einwerfen | durch die Loader der roten Seite, **jederzeit** im Skills-Match, von Hand durch Oben oder Hinten; entnommen werden sie nur unten und nur vom Roboter | RSC2d/e, SG11 (S. 36, 51–52) |
+| Match Loads einwerfen | durch die Loader der roten Seite, **jederzeit** im Skills-Match, von Hand durch Oben oder Hinten; entnommen werden sie nur unten und nur vom Roboter. Q&A 3196: gilt ausdrücklich auch im Autonomous Coding Skills Match | RSC2d/e, SG11 (S. 36, 51–52), [Q&A 3196](https://events.vex.com/V5RC/2026-2027/QA/3196) |
+| Alliance-Goals | in Skills dürfen Roboter an **allen** Goals Pins und Cups setzen und entfernen; **SG9 und SG10 gelten im Skills-Match nicht** (also auch die blauen Allianz-Goals nutzbar) | RSC2e, [Q&A 3270](https://events.vex.com/V5RC/2026-2027/QA/3270) (15. Okt 2026) |
+| Endgame | SG12 (Endgame-Regeln im Midfield) gilt im Skills-Match nicht, es gibt kein Endgame | RSC1, [Q&A 3242](https://events.vex.com/V5RC/2026-2027/QA/3242) |
 | Matchende | Wertung 5 s nach dem Ende oder wenn alles ruht; was sich dann noch bewegt, zählt im ungünstigeren Zustand; Bewegung nach 0:00 zählt nicht; wer die 5 s gezielt ausnutzt, bekommt eine Minor Violation (SC1c) | SC1 (S. 23–24) |
 | Vorzeitiges Ende | „Skills Stop Time“ nur nach Anmeldung vor dem Match; dann gilt die 5-s-Frist **nicht** | RSC5 (S. 53–54) |
 
@@ -129,21 +135,62 @@ kann eine Minor Violation sein). Die offene Plan-Frage „Dürfen die Roboter un
 - **Stapel muss bei 0:00 stabil stehen** (SC1): ein wackelnder oder noch bewegter Stapel zählt im schlechteren Zustand; Roboter, die die 5 s gezielt ausnutzen, bekommen
   eine Minor Violation, und Bewegung nach 0:00 zählt nicht (SC1c). Das stützt D-16 (Halten nach „done“).
 - **Toggles setzen sich nur, wenn kein Roboter sie berührt** (SC4b): die Toggle-Fahrt muss den Kontakt am Ende lösen.
-- **Menschen am Loader:** Match Loads kommen von Hand. Das ist im Autonomous nur dann „ohne Menschen“, wenn das Einwerfen nicht als Eingriff zählt (Frage 1).
+- **Menschen am Loader:** Match Loads kommen von Hand. Q&A 3196 erlaubt das Einwerfen ausdrücklich auch im Autonomous Coding Skills Match; offen bleibt,
+  ob ein Einwerfen, auf das der Roboter wartet oder das er per Sensor erkennt, schon ein Eingriff nach GG12 ist (Frage 1).
   Der Roboter darf nicht von einem Signal des Menschen abhängen (GG12 verbietet auch das „Auslösen von Sensoren“).
 
 ## 8. Offene Fragen für das offizielle Q&A (nur der erwachsene Team-Vertreter darf posten)
+**Suche im öffentlichen Q&A (6. Dez 2026, DOC-04):** V5RC-Q&A https://events.vex.com/V5RC/2026-2027/QA (Druckansicht https://events.vex.com/faqs/51/printable,
+nicht vollständig wörtlich gelesen) und VEX-U-Q&A https://events.vex.com/VURC/2026-2027/QA (Druckansicht https://events.vex.com/faqs/52/printable, ganz gelesen).
+Keine der sechs Fragen ist vollständig beantwortet; Stand je Frage unten („→“). Fertige Texte zum Posten (Englisch, je Frage ein Post, Regel zitiert): `tasks/DOC-03.md`, Übergabe.
+
 1. **Loader im Autonomous Coding Skills (VEX U):** RSC2e erlaubt Match Loads „jederzeit“ durch die roten Loader, GG12 verbietet jeden direkten oder indirekten Eingriff.
    Darf ein Fahrer-Teammitglied während des Autonomous von Hand einwerfen, auch zu einem Zeitpunkt, den der Roboter „erwartet“ (z. B. durch einen Sensor am Loader)?
+   → **Teilweise beantwortet:** [Q&A 3196](https://events.vex.com/V5RC/2026-2027/QA/3196) (6. Aug 2026): Match Loads jederzeit durch die roten Loader, ausdrücklich auch im
+   Autonomous Coding Skills Match. VEX U allgemein: [Q&A 3134](https://events.vex.com/VURC/2026-2027/QA/3134) (Pins und Cups im Autonomous, VUG4). Offen bleibt der GG12-Teil (Roboter wartet auf das Einwerfen).
 2. **Startzustand der Goals im VEX-U-Skills-Match:** Der VEX-U-Feldaufbau (S. 86) legt einen gelb/gelben Pin ins Midfield-Goal, RSC4c verlangt leere Goals,
    VURS1 ändert nur die Match Loads. Welches gilt?
+   → offen, kein Q&A gefunden (V5RC und VEX U).
 3. **Startquadranten:** SG1d verbietet zwei Roboter im selben Quadranten, VURS3 verlangt legale Startpositionen für die rote Alliance. Bestätigen: ein Roboter in Red 1 (links),
    der andere in Red 2 (unten)?
+   → offen. [Q&A 3180](https://events.vex.com/V5RC/2026-2027/QA/3180) erklärt laut Suche nur die Namen Red 1/Red 2 (V5RC, nicht wörtlich gelesen), nichts zu zwei Robotern in Skills.
 4. **Autonomous Line im Skills-Match:** Gilt SG7 (nicht auf die gegnerische Seite fahren) im Autonomous Coding Skills Match, obwohl RSC2f „frei bewegen“ sagt und es keinen Gegner gibt?
+   → offen. [Q&A 3221](https://events.vex.com/VURC/2026-2027/QA/3221) (9. Sep 2026) bestätigt SG7 für die Autonomous Period in VEX-U-**Head-to-Head**-Matches. Für Skills nimmt das
+   Komitee einzelne SG-Regeln ausdrücklich aus (SG9/SG10: Q&A 3270, SG12: Q&A 3242), für SG7 gibt es keine solche Antwort. Bis zur Antwort: Routen so planen, dass sie mit und ohne SG7 gültig sind.
 5. **Midfield-Grenze:** Zählt SC6 „zumindest teilweise im Midfield“ ab der Innenkante des Bands, und zählt ein Roboter, der nur das Band berührt?
+   → **teilweise beantwortet durch das Glossar** (v2.1 und v2.2 gleich): das Midfield ist „bounded by the inner edges of the white tape line square“, ein Roboter nur über
+   dem Band zählt danach nicht (Lesart der KI). Offen und für SIM-54 entscheidend: an welcher Bandkante die 34,05″ der Zeichnung gemessen sind. Kein Q&A gefunden.
 6. **Redaktionell:** Glossar „Pin Ø 1,6″“ gegen Zeichnung Ø 3,16″ (S. 123 gegen S. 102).
+   → offen; die Definition in v2.2 nennt weiter „approximately 1.6” (40mm) in diameter“.
 
 ## 9. Nicht gelesen oder nicht relevant für Skills
 Elimination-Ablauf, Alliance Selection, Team-Rollen (T12–T19, Anhang D), VEX-AI-Regeln, Schiedsrichter-Ablauf und die allgemeinen Sicherheits-/Verhaltensregeln habe ich gelesen,
 aber hier nur erwähnt, wo sie unseren Lauf berühren. Strafen und Violation Notes (Anhang C) betreffen im Skills-Match vor allem „score affecting“ (RSC1b): ein Verstoß wird nur
 dann hart bewertet, wenn er die Punktzahl erhöht; eine Disqualifikation setzt den Lauf auf 0 (GG6, S. 45).
+
+## 10. Änderungen v2.1 → v2.2 (Abgleich 6. Dez 2026, DOC-04)
+Quelle: die offiziellen Vergleichsseiten `https://manuals.vex.com/compare/v5/override/v2.1/<abschnitt>/` (game, skills, vex-u, definitions, appendix-a,
+appendix-c, appendix-d, robot, event, introduction). Die Seiten waren nur über ein Abrufwerkzeug lesbar, das Text in Teilen liefert (ein direkter Abruf wird von der Website
+gesperrt, siehe docs/notes.md). **Ganz wörtlich gelesen:** game, skills, vex-u, definitions (Glossar), robot, appendix-a, appendix-c, appendix-d, introduction.
+Nur teilweise: event und vex-ai (für Skills ohne Belang; in der Tabelle mit „Zusammenfassung“ markiert).
+
+| Regel | v2.1 | v2.2 | Folge für uns |
+| --- | --- | --- | --- |
+| SG5.4 (Preload) | „Not contacting any **other** Goals, Loaders, Load Zones, or Toggles.“ | „Not contacting any Goals, Loaders, Load Zones, or Toggles.“ | keine Software-Folge; beim Aufstellen: Preload ohne Kontakt zu Goal, Loader, Load Zone und Toggle |
+| SG7, Violation Note 2 | „… or **the interactions** described in SG7e …“ | „… or **intentional interactions** described in SG7e, …“ | keine; ob SG7 in Skills gilt, bleibt Frage 4 |
+| SG9, Violation Notes 1 und 2 | Note 1 nennt „the Goal“; Note 2 ein Satz | beide nur noch für das **gegnerische Alliance-Goal**; Note 2 in 2a (absichtlich) und 2b (Objekte setzen/entfernen) geteilt | keine: SG9 gilt in Skills nicht (Q&A 3270) |
+| SC7.1 (Autonomous Bonus) | Midfield-Position zählt nicht für den Autonomous Bonus | ebenso, ergänzt „(only at the end of the Match)“; „yellow Pins“ → „yellow Pin Halves“ | keine: SC7 betrifft Head-to-Head; im Skills-Match wertet RSC3 am Ende |
+| GG1.1.3 (Hilfsmittel in der Alliance Station) | Beispiel „device to **align or** add Scoring Objects to a Loader“ | „device to add Scoring Objects to a Loader“ | Hinweis fürs Team am Loader: ein Hilfsmittel nur zum Ausrichten steht nicht mehr als Beispiel da; keine Software-Folge |
+| Appendix C (Violations) | „Multiple Minor Violations within a Match or Tournament …“ | „Multiple Minor Violations **of the same rule** …“ | keine |
+| Introduction (Q&A) | Bezug auf das „English-language PDF of the Game Manual“ | „English-language Game Manual at manuals.vex.com“ | bestätigt docs/notes.md (C-08): maßgeblich ist die Webversion |
+| R19.11, R26 | Reinigungsmittel; Druckmesser „276-8748“ | Reinigungsmittel nur, wenn sie verdunsten oder abgewischt werden und nichts zurücklassen; Druckmesser aus den Kits 276-8750 und 276-8748 | keine (keine Pneumatik in der Software) |
+| R28 (Änderungen an Elektronik) | keine Änderung an elektrischen/pneumatischen Teilen | „… except where noted below“; **neuer Punkt 7** für Sensoren mit Flansch-Montageplatte (Distance, Optical, Bumper): nur Flansche kürzen/abschneiden oder den Sensor auf seiner Platte gedreht wieder anschrauben; „The sensor must still be used with its original mounting plate“, eigene Platten verboten | Hardware: betrifft die Halter der Distanzsensoren (D-21/D-22). **Achtung VEX U:** VUR12 Punkt 7 (v2.2, ohne Änderungsmarkierung) sagt „R28 still applies in VEX U“, erlaubt aber das Drehen der Distance-/Optical-Sensorblöcke und **eigene Rückplatten** für diese Sensoren. Welche Lesart gilt, vor dem Bau der Halter klären (Mensch) |
+| T10 (Zusammenfassung) | „approved by VEX Robotics“ | „approved by Global Robotics and Science Foundation“ | keine |
+
+**Ohne Änderungsmarkierung:** RSC1–RSC5 (skills), SG1–SG4, SG6, SG8, SG10–SG13, SC1–SC6, SC8, GG2–GG18 (game), die ganze Seite vex-u (VURS1–VURS3, VUR, VUG),
+das ganze Glossar (Owned, Pin, Pin Half, Placed, Possession, Scored, Midfield, Cup, Goal), Appendix A und Appendix D. Die Zeichnung „Tape Line Specifications“ (Midfield, 34,05 in)
+ist in v2.1 und v2.2 **dieselbe Bilddatei** (`…/online-manual/assets/image/TapeLineSpecs.png`, gleicher Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“).
+Das Glossar sagt zum Midfield: „bounded by the inner edges of the white tape line square“ (Innenkante zählt, vgl. Frage 5 und SIM-54).
+
+**Folgen:** RuleGuard (SG2 24″, SG3 50″, SG6) und Scorer (RSC3, SC2–SC6) bleiben unverändert; kein Code und kein neues Ticket nötig. SIM-54 (Midfield) bleibt wie es ist.
+Neu aus dem Q&A und für Routen wichtig: in Skills sind **alle** Goals nutzbar (SG9/SG10 gelten nicht, Q&A 3270); der Scorer hat ohnehin keine Allianz-Sperre.

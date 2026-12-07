@@ -2,8 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include "control/motion_controller.hpp"
+#include "estimation/localization.hpp"
+#include "estimation/localization_setup.hpp"
+#include "estimation/mcl_localizer.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
 #include "subsystems/claw.hpp"
@@ -20,11 +24,115 @@ inline constexpr double footprint_in = 24.0;  // SG2
 // TODO(HW): Lage der Tracking-Raeder (Versatz vom Drehmittelpunkt, Zoll) fuer FallbackOdometry (estimation/fallback_odometry.hpp, ADR-018):
 //   parallel_y_in (Parallelrad, links positiv), perpendicular_x_in (Querrad, vorn positiv). Ebenso Rad-Durchmesser,
 //   Ports, Drehrichtung und das IMU-Vorzeichen (Feld: gegen den Uhrzeigersinn positiv).
-// TODO(HW): GPS-Fusion (estimation/gps_fusion.hpp, ADR-016): max_error_in, max_speed_in_s, gate_in, position_gain, heading_gain
-//   und Einbaulage/Versatz des GPS-Sensors am Roboter; Werte aus echten GPS-Logs ableiten.
+// GPS-Fusion (ADR-016): Werte und Einbaulage stehen seit D-20 in `localization.gps` (unten), TODO(HW) dort.
 // TODO(HW): Ports, Drehrichtungen, Uebersetzungen, Radgroessen folgen mit dem Antriebs-Ticket
 // TODO(HW): Rueckfall auf Antriebsencoder (FallbackOdometry, ADR-015/-018): track_width_in und Erkennungsschwellen,
 //   sobald die Odometrie verdrahtet wird (Ticket D-13).
+
+// Lokalisierung (D-18, ADR-053): Sensor-Ausstattung und Umrechnung fuer estimation/localization.hpp.
+// sensors: umgesetzt sind 2 Tracking-Raeder + 1 oder 2 IMUs (D-19), GPS optional (D-20), bis 4 Distanzsensoren (D-21, unten
+// `distance`).
+// imu_count = 2 erst, wenn die zweite IMU verbaut ist (Hardware-Entscheidung); dann scale.imu2_sign und Port (D-13) eintragen.
+// parallel_count: 1 Parallelrad (2 Tracking-Raeder) oder 2 (3 Tracking-Raeder, D-28). TODO(HW): welcher Roboter 3 Raeder
+//   bekommt, entscheidet die Hardware; dann parallel_count = 2, localization.parallel2.y_in, scale.parallel2_sign, Port (D-13).
+inline constexpr frostbyte::SensorSuite sensors{
+    .imu_count = 1, .has_gps = false, .distance_count = 0, .parallel_count = 1};
+static_assert(frostbyte::sensors_supported(sensors),
+              "Sensor-Ausstattung nicht umgesetzt (hoechstens 2 IMUs, 4 Distanzsensoren, 2 Parallelraeder)");
+// NaN bzw. Vorzeichen 0 = nicht gemessen: Localization ist dann "nicht bereit" und rechnet nicht (geraten wird nichts).
+// TODO(HW): Antriebsrad-Durchmesser, Uebersetzung (Radumdrehungen je Motorumdrehung), Vorzeichen von Parallelrad, Querrad
+//   und IMU am Roboter bestimmen (D-13/M-14). Schwellen: Startwerte aus den Tests von ADR-015/ADR-018 (Simulation), am
+//   Roboter aus Logs nachstellen (D-24).
+inline constexpr frostbyte::LocalizationConfig localization{
+    .scale = {.tracking_wheel_diameter_in = std::numeric_limits<double>::quiet_NaN(),
+              .drive_wheel_diameter_in = std::numeric_limits<double>::quiet_NaN(),
+              .drive_wheel_per_motor_rev = std::numeric_limits<double>::quiet_NaN(),
+              .parallel_sign = 0,
+              .perpendicular_sign = 0,
+              .imu_sign = 0},
+    .odometry = {.geometry = {.parallel_y_in = std::numeric_limits<double>::quiet_NaN(),
+                              .perpendicular_x_in = std::numeric_limits<double>::quiet_NaN()},
+                 .drive = {.track_width_in = std::numeric_limits<double>::quiet_NaN(),
+                           .jump_deg = 10.0,
+                           .still_imu_deg = 0.05,
+                           .still_encoder_deg = 0.2,
+                           .still_cycles = 20,
+                           .suspect_min_cycles = 3},  // D-26, ADR-018-Nachtrag; mit Messwerten aus D-24 prüfen
+                 .jump_in = 1.0,
+                 .still_wheel_in = 0.01,
+                 .still_drive_in = 0.1,
+                 .still_cycles = 10},
+    // Software-Entscheidung (Startwert): 2 s auf gueltige Rohwerte warten, danach Start auf den Antriebsencodern.
+    // TODO(HW): gegen die IMU-Kalibrierzeit am Roboter pruefen (D-13).
+    .reset_wait_cycles = 200,
+    // GPS (D-20, ADR-016-Nachtrag): an/aus nur ueber sensors.has_gps. Diese Fusionswerte benutzt auch die Simulation (eine Quelle;
+    // sim_params.json schaltet dort nur "aktiv"). Startwerte aus SIM-44 (Schaetzung), TODO(HW): aus echten GPS-Logs ableiten (D-24).
+    // TODO(HW): Einbaulage des GPS-Sensors messen (Versatz zum Drehmittelpunkt, x vorn / y links; Drehwinkel gegen den
+    //   Uhrzeigersinn). NaN = nicht gemessen; mit has_gps = true ist die Lokalisierung dann "nicht bereit".
+    .gps = {.enabled = sensors.has_gps,
+            .mount = {.x_in = std::numeric_limits<double>::quiet_NaN(),
+                      .y_in = std::numeric_limits<double>::quiet_NaN(),
+                      .heading_offset_deg = std::numeric_limits<double>::quiet_NaN()},
+            .fusion = {.max_error_in = 2.0,
+                       .max_speed_in_s = 10.0,
+                       .gate_in = 12.0,
+                       .position_gain = 0.05,
+                       .heading_gain = 0.0,
+                       .resync_samples = 25}},
+    .cycle_s = 0.010,  // Steuertakt 10 ms (CLAUDE.md, src/main.cpp control_period_ms)
+    // Zweites Parallelrad (D-28, ADR-057): an/aus nur ueber sensors.parallel_count. TODO(HW): Lage (y, links positiv) messen.
+    .parallel2 = {.enabled = sensors.parallel_count == 2, .y_in = std::numeric_limits<double>::quiet_NaN()},
+    // Zweite IMU (D-19, ADR-055): an/aus nur ueber sensors.imu_count. Software-Entscheidung (Startwert): 4 grad Abstand der IMUs,
+    // etwa doppelte Drift einer IMU ueber ein Skills-Match (sim_params-Schaetzung 1 grad/min je IMU).
+    // TODO(HW): Vorzeichen scale.imu2_sign (0 = nicht gemessen) und Schwelle aus den Logs zweier IMUs (D-24).
+    .imu2 = {.enabled = sensors.imu_count == 2, .disagree_deg = 4.0},
+};
+
+// Distanzsensoren und Wand-Reset (D-21, ADR-056). sensors.distance_count = 0, bis die Sensoren verbaut sind.
+// TODO(HW): Einbaulage je Sensor messen (x vorn / y links vom Drehmittelpunkt, Blickrichtung gegen den Uhrzeigersinn; vorn 0,
+//   hinten 180, links 90, rechts -90 grad) und Ports (D-13). NaN = nicht gemessen: wall_reset mit diesem Sensor scheitert.
+// Schwellen: Software-Entscheidung (Startwerte). Reichweite 2…78 in (PROS-Distanzsensor bis etwa 2000 mm), Wand hoechstens
+// 15 grad schraeg, Korrektur hoechstens 4 in, zweite Wand mindestens 6 in weiter, Konfidenz ab 30 von 63, Median aus 5 Messungen.
+// TODO(HW): an der Wand nachmessen (Hardware-Pruefung D-21, Werte nach D-24).
+inline constexpr frostbyte::DistanceConfig distance{
+    .mount = {{std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 0.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 180.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), 90.0},
+              {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), -90.0}},
+    .wall = {.min_range_in = 2.0,
+             .max_range_in = 78.0,
+             .max_angle_deg = 15.0,
+             .max_jump_in = 4.0,
+             .corner_margin_in = 6.0,
+             .min_confidence = 30},
+    .samples = 5,
+};
+
+// Partikelfilter (MCL, D-22, ADR-058): aus, bis die Distanzsensoren verbaut und gemessen sind (sensors.distance_count > 0).
+// Software-Entscheidung (Startwerte, in der Simulation verglichen): Messstreuung 1,5 in (Wolke bei 10 in Startfehler braucht
+// ein breites Messmodell), 5 % Ausreisser, Korrektur hoechstens 1 in je Messung. mcl_particles: Partikelzahl (Rechenzeit).
+// TODO(HW): Rechenzeit am Brain messen (Hardware-Pruefung D-22); bei Ueberschreitung every_n_cycles erhoehen oder weniger Partikel.
+inline constexpr int mcl_particles = 150;
+inline constexpr frostbyte::MclConfig mcl{
+    .enabled = false,
+    .filter = {.sigma_range_in = 1.5,
+               .outlier_fraction = 0.05,
+               .min_range_in = 2.0,
+               .max_range_in = 78.0,
+               .min_confidence = 30,
+               .occlusion_margin_in = 4.0,
+               .motion_xy_per_in = 0.03,
+               .motion_xy_floor_in = 0.15,
+               .motion_heading_deg = 0.05,
+               .resample_n_eff = 0.5},
+    .every_n_cycles = 2,
+    .init_sigma_xy_in = 6.0,
+    .init_sigma_heading_deg = 1.0,
+    .gain = 0.5,
+    .max_correction_in = 1.0,
+};
+static_assert(!mcl.enabled || (sensors.distance_count > 0 && frostbyte::mcl_config_valid(mcl)),
+              "mcl.enabled braucht verbaute Distanzsensoren und gueltige Werte");
 
 // Fahrer-Belegung (C-03, ADR-014). Grundbelegung identisch auf beiden Robotern; Fahrer bestaetigt sie am Roboter.
 inline constexpr frostbyte::Binding bindings[] = {
@@ -70,12 +178,14 @@ inline constexpr frostbyte::MotionConfig motion{
     .ff_kv_v_per_in_s = 0.205,
     .ff_ka_v_per_in_s2 = 0.05,
     // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
-    // test_motion_controller.cpp). Stacker 14 in Spur: 0,6 + 0,205*35 + 0,05*40 = 9,8 V; Drehung 0,6 + 0,205*24,4 + 0,05*48,9 = 8,0 V.
+    // test_motion_controller.cpp). D-17: Paare auf dieser Grenze im Pruefstand gesucht (ADR-017 Nachtrag D-17).
+    // Stacker 14 in Spur: 0,6 + 0,205*31,2 + 0,05*60 = 10,0 V; Drehung 0,6 + 0,205*39,8 + 0,05*24,4 = 10,0 V
+    // (326 grad/s bzw. 200 grad/s2 mal 0,1222 in/grad Radweg).
     // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
-    .profile_v_max_in_s = 35.0,
-    .profile_a_max_in_s2 = 40.0,
-    .profile_turn_v_max_deg_s = 200.0,
-    .profile_turn_a_max_deg_s2 = 400.0,
+    .profile_v_max_in_s = 31.2,
+    .profile_a_max_in_s2 = 60.0,
+    .profile_turn_v_max_deg_s = 326.0,
+    .profile_turn_a_max_deg_s2 = 200.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{
@@ -118,7 +228,8 @@ inline constexpr frostbyte::RoutePlayerConfig route_player{.goto_s = 8.0,
                                                            .cycle_s = 12.0,
                                                            .toggle_s = 4.0,
                                                            .wait_for_s = 10.0,
-                                                           .other_s = 1.0};
+                                                           .other_s = 1.0,
+                                                           .wall_reset_s = 1.0};
 
 // Claw (M-03, ADR-038; ob dieser Roboter einen Greifer hat, ist offen): Startwerte (Software-Entscheidung), am Roboter pruefen.
 // TODO(HW): empty_travel_deg (Weg offen -> ganz zu ohne Objekt) und plateau_a je Modus (aus Logs von 50 Griffen) sind absichtlich
@@ -164,11 +275,25 @@ inline constexpr frostbyte::PortExpect port_expect_table[] = {
     {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Claw", "Claw zu"},             // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Lift", "Lift hoch"},           // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Lift Sensor", nullptr},     // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist vorn", nullptr},       // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist hinten", nullptr},     // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist links", nullptr},      // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist rechts", nullptr},     // TODO(HW)
 };
 inline constexpr const frostbyte::PortExpect* port_expect = port_expect_table;
 inline constexpr int port_expect_count = sizeof(port_expect_table) / sizeof(port_expect_table[0]);
 static_assert(frostbyte::port_table_check(port_expect_table, port_expect_count) == frostbyte::PortIssue::ok,
               "Port-Tabelle: doppelter oder ungueltiger Port");
+static_assert(frostbyte::distance_ports_match(port_expect_table, port_expect_count, sensors),
+              "sensors.distance_count passt nicht zur Zahl der Distanzsensor-Ports (oder 0 = aus)");
+
+// Antriebsmotoren als Encoder der Lokalisierung (D-30): Getriebeeinsatz (red_100, green_200, blue_600) und Verhalten bei
+// stop() (coast, brake, hold). unset = die Motoren werden nicht angelegt, die Lokalisierung rechnet dann nicht.
+// TODO(HW): eingebauten Getriebeeinsatz ablesen; Bremsmodus waehlen (D-16).
+inline constexpr frostbyte::DriveMotorSetup drive_motor{};
+// true: das Brain-Display zeigt in den Zeilen 2/3 den Stand der Lokalisierung (was fehlt bzw. Pose) statt der
+// Takt-Statistik (F-04). Zum Einrichten einschalten, im Match false.
+inline constexpr bool localization_screen = false;
 inline constexpr bool port_check_enabled = false;
 
 // Funk-Link-Test (L-01, ADR-041): Pinger schickt Pings, Reflektor schickt sie zurueck. Mit link_test_enabled = true startet der

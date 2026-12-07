@@ -6,6 +6,7 @@
 
 #include "api.h"
 #include "core/units.hpp"
+#include "hal/interface/distance.hpp"
 #include "hal/interface/gps.hpp"
 #include "hal/interface/imu.hpp"
 #include "hal/interface/motor.hpp"
@@ -65,6 +66,10 @@ class ProsImu : public Imu {
 public:
     explicit ProsImu(std::uint8_t port) : imu_(port) {}
 
+    // Kalibriert etwa 2 s und blockiert so lange (PROS: höchstens 3 s). Nur in initialize(), nie im Steuer-Task; der
+    // Roboter muss dabei stillstehen. false: Sensor fehlt oder PROS meldet einen Fehler.
+    bool calibrate() { return imu_.reset(true) == 1; }
+
     // TODO(HW): PROS zählt Heading 0..360 im Uhrzeigersinn; Vorzeichen zur Feldkonvention am Roboter prüfen.
     double heading_deg() const override { return wrap_deg(imu_.get_heading()); }
     bool calibrating() const override { return imu_.is_calibrating(); }
@@ -78,7 +83,9 @@ class ProsGps : public Gps {
 public:
     explicit ProsGps(std::uint8_t port) : gps_(port) {}
 
-    // TODO(HW): Ursprung, Achsrichtung und Heading-Bezug des GPS gegen die Feldkonvention prüfen.
+    // TODO(HW): Ursprung, Achsrichtung und Heading-Bezug des GPS gegen die Feldkonvention prüfen (hal/interface/gps.hpp:
+    //   gegen den Uhrzeigersinn positiv; PROS zählt das Heading vermutlich im Uhrzeigersinn). Keinen Offset an pros::Gps
+    //   geben: den Einbauversatz rechnet lib/estimation/gps_mount.hpp heraus (D-20).
     GpsReading read() const override {
         GpsReading r;
         if (!gps_.is_installed())
@@ -98,6 +105,33 @@ public:
 
 private:
     mutable pros::Gps gps_;
+};
+
+class ProsDistance : public DistanceSensor {
+public:
+    explicit ProsDistance(std::uint8_t port) : sensor_(port) {}
+
+    // pros::Distance: get() in mm, 9999 = kein Objekt erkannt, PROS_ERR bei Fehler; get_confidence() 0..63, nur über 200 mm
+    // (include/pros/distance.hpp). TODO(HW): Messwert gegen Maßband prüfen (Hardware-Prüfung D-21).
+    DistanceReading read() const override {
+        DistanceReading r;
+        if (!sensor_.is_installed())
+            return r;
+        const std::int32_t mm = sensor_.get();
+        if (mm == PROS_ERR || mm < 0 || mm >= 9999)
+            return r;
+        r.valid = true;
+        r.distance_in = mm_to_in(static_cast<double>(mm));
+        if (mm > 200) {
+            const std::int32_t c = sensor_.get_confidence();
+            r.confidence = c == PROS_ERR ? -1 : static_cast<int>(c);
+        }
+        return r;
+    }
+    bool connected() const override { return sensor_.is_installed(); }
+
+private:
+    mutable pros::Distance sensor_;
 };
 
 }  // namespace frostbyte::hal

@@ -188,3 +188,48 @@ schlechteste Variante (kS/kA ±30 %, kV ±15 %), nicht der Nennlauf.
   Vergleich nur mit `--perturb` (sonst kennt die Vorsteuerung das Modell perfekt), `min_move_v` nach Profilende
   unverändert, Byte-Gleichheit prüfen, ohne klaren Gewinn bleibt pid Standard; vor /finish: Planabweichung wie `along`
   projizieren (schräger Start), danach Prüfstand und Skills-Vergleich wiederholen (Zahlen oben sind nach dem Fix).
+
+## Nachtrag D-17 (6. Dez 2026): Profilgrenzen getunt, Szenario „schräger Start“
+- Neues Prüfstand-Szenario `skew60_40` (tools/bench.py): Start 60° schräg zum Ziel, 40 in. Profile besteht es zu 100 %
+  (pid 96 % Stacker / 97 % Runner, Gegenlauf 74 % / 100 %); der Zeitaufschlag ist so groß wie bei den anderen Fahrten.
+  Keine Reglerkorrektur nötig.
+- Woher die Skills-Punkte fehlen (20 Läufe, D-15-Grenzen): keine Timeouts, kein BLOCKED; beide Modi erreichen jeden
+  Schritt. profile verliert nur über Zeit: Zyklen enden später, dadurch weniger Punkte am Ende. Zeit ist der Hebel.
+  goto-Längen: Stacker 26–35 in, Runner 30–86 in.
+- Sweep nur auf der 2-V-Reservegrenze (kS + kV·v_max + kA·a_max = max_volts − 2 V; darunter wäre nur langsamer,
+  darüber verletzt es den Reservetest). Drehen ebenso, Radweg je Grad = track_width_in/2 im Bogenmaß.
+  Grob mit 5 Läufen × 9 Varianten, die besten mit 10 Läufen × 9 Varianten (`--perturb 8`) bestätigt:
+
+| Roboter | Grenzen (fahren a/v · drehen a/v) | bestanden | schlechteste Variante | mit `--fehler` | Dauer Mittel |
+| --- | --- | --- | --- | --- | --- |
+| Stacker | pid | 86 % | 75 % | 85 % / 74 % | 6,31 s |
+| Stacker | D-15: 40/35 · 400/200 | 97 % | 81 % | – | 6,99 s |
+| Stacker | **D-17: 60/31,2 · 200/326** | **100 %** | **100 %** | 98 % / 81 % | 6,92 s |
+| Runner | pid | 94 % | 84 % | 94 % / 81 % | 4,82 s |
+| Runner | D-15: 50/36 · 480/240 | 99 % | 91 % | – | 6,06 s |
+| Runner | **D-17: 70/33,9 · 800/320** | **100 %** | **99 %** | 97 % / 90 % | 5,89 s |
+
+  (Einheiten: in/s², in/s, °/s², °/s. 11 Szenarien inkl. skew60_40, darum nicht direkt mit der D-15-Tabelle vergleichbar.)
+- **Gegenlauf auf frischen Seeds** (Auswahl und Bestätigung oben liefen auf denselben Seeds 1–10 und Varianten
+  `--perturb-seed 1`, die 100 % sind also geschönt): `--seed 11 --perturb-seed 2`, 10 Läufe × 9 Varianten.
+  Stacker profile 97 % / schlechteste 75 % gegen pid 83 % / 66 %; Runner profile 98 % / 91 % gegen pid 95 % / 86 %.
+  Die Reihenfolge hält. Schwach bleiben die Drehungen: Stacker turn_45 und turn_90 je 89 %, Runner turn_180 78 %
+  (auf den Auswahl-Seeds 100 %).
+- Fahren: a_max ≈ 60–70 ist der beste Kompromiss. Kleiner verliert bei kurzen Strecken (Dreieck), größer kostet v_max.
+  Stacker-Drehung: größere Dreh-a (300–800) verfehlen turn_90/turn_180 öfter (Ursache nicht untersucht), 200 besteht alles.
+  Runner-Drehung: 800 bestand auf den Auswahl-Seeds alles, im Gegenlauf turn_180 nur 78 %; die Drehgrenzen sind
+  darum die unsicherste Zahl dieses Nachtrags.
+- Skills-Routen (20 Läufe, beide profile mit D-17-Grenzen): Median 81 (pid 81), 10-%-Quantil 66 (D-15 61, pid 70,5),
+  Mittel 77,5 (pid 78,75). Besser als D-15, aber pid bleibt vorn, weil v_max wegen der Reserve unter der
+  Höchstgeschwindigkeit (~58 in/s) liegt und lange Fahrten länger dauern.
+- **Entscheidung: Standard bleibt pid.** Die D-17-Grenzen stehen in config/ (byte-gleiche Sim-Logs, da mode = pid) und
+  sind die Empfehlung, sobald kS/kV/kA am Roboter gemessen sind (SIM-08/D-10). Dann Grenzen mit derselben Formel neu
+  rechnen und den Vergleich wiederholen.
+- 2-V-Reserve unverändert: kS/kV/kA sind Schätzungen; eine Lockerung ließe sich nur mit Varianten begründen, die
+  selbst auf Schätzungen beruhen.
+- Gemessen ohne SIM-53 (Akku-Einbruch, Drehreibung; PR #149 noch offen). Die Drehgrenzen sind vorläufig: nach dem Merge
+  von SIM-53 die Drehungen mit `--fehler` neu messen, nicht mit diesen Zahlen vergleichen.
+- Nachrechnen: `python3 tools/bench.py --robot stacker --runs 10 --perturb 8 --sweep "stacker.motion.mode=pid,profile"`
+  (ebenso runner; die D-17-Grenzen stehen schon in config/).
+- Rat des Advisors (Opus): erst klären, woher die Skills-Punkte fehlen (Timeouts oder Zeit), nur Paare auf der
+  Reservegrenze sweepen, Reserve und Standard pid nicht anfassen, keine Reglerkorrektur in D-17, SIM-53-Vorbehalt notieren.

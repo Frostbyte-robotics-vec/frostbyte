@@ -134,8 +134,8 @@ namespace {
 
 EventParams test_events() {
     EventParams p;
-    p.loader = {1.0, 0.2, 0.01};
-    p.floor = {2.0, 0.5, 0.04};
+    p.loader = {1.0, 0.2, 0.01, 0.1};
+    p.floor = {2.0, 0.5, 0.04, 0.1};
     p.yellow_up_loader = 0.8;
     p.yellow_up_floor = 0.4;
     p.grasp_success = 0.99;
@@ -163,6 +163,29 @@ TEST_CASE("Objekte: Fehlschlagquote der Aufnahme +-2 % über 1000 Versuche (Load
     }
     CHECK(rate_near(loader_fail, 0.01));
     CHECK(rate_near(floor_fail, 0.04));
+}
+
+TEST_CASE("Objekte: Mindestdauer der Aufnahme kommt aus den Parametern (F-15)") {
+    EventParams p = test_events();
+    p.floor = {2.0, 5.0, 0.0, 0.5};  // riesige Streuung, Untergrenze 50 % der mittleren Dauer
+    ObjectModel m(p, 4);
+    double lowest = 1e9;
+    for (int i = 0; i < trials; ++i)
+        lowest = std::min(lowest, m.pick(Source::floor).time_s);
+    CHECK(lowest >= 1.0 - 1e-12);
+    CHECK(lowest < 1.1);  // die Untergrenze wird bei dieser Streuung wirklich erreicht
+
+    const Json j = parse_json(
+        R"({"ereignisse":{"loader_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0,"min_anteil":0.25},)"
+        R"("boden_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0,"min_anteil":0.4},"pin_gelb_oben":{"loader":1,"boden":1},)"
+        R"("greifer_fasst":{"erfolg":1},"setzen":{"erfolg_ebene0":1,"abzug_pro_ebene":0}}})");
+    const EventParams e = load_event_params(j);
+    CHECK(e.loader.min_share == doctest::Approx(0.25));
+    CHECK(e.floor.min_share == doctest::Approx(0.4));
+    CHECK_THROWS(load_event_params(parse_json(
+        R"({"ereignisse":{"loader_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0,"min_anteil":1.5},)"
+        R"("boden_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0,"min_anteil":0.4},"pin_gelb_oben":{"loader":1,"boden":1},)"
+        R"("greifer_fasst":{"erfolg":1},"setzen":{"erfolg_ebene0":1,"abzug_pro_ebene":0}}})")));
 }
 
 TEST_CASE("Objekte: Dauer der Aufnahme hat Mittel und Streuung wie vorgegeben, nie unter 10 %") {
@@ -277,9 +300,9 @@ TEST_CASE("Objekte: gleicher Seed = gleiche Folge, anderer Seed = andere") {
 }
 
 TEST_CASE("Objekte: ungültige Wahrscheinlichkeit wird abgelehnt") {
-    const Json bad =
-        parse_json(R"({"ereignisse":{"loader_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":1.5},)"
-                   R"("boden_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0},"pin_gelb_oben":{"loader":1,"boden":1},)"
-                   R"("greifer_fasst":{"erfolg":1},"setzen":{"erfolg_ebene0":1,"abzug_pro_ebene":0}}})");
+    const Json bad = parse_json(
+        R"({"ereignisse":{"loader_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":1.5,"min_anteil":0.1},)"
+        R"("boden_einheit":{"dauer_s":1,"sigma_s":0,"fehlschlag":0,"min_anteil":0.1},"pin_gelb_oben":{"loader":1,"boden":1},)"
+        R"("greifer_fasst":{"erfolg":1},"setzen":{"erfolg_ebene0":1,"abzug_pro_ebene":0}}})");
     CHECK_THROWS(load_event_params(bad));
 }

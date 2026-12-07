@@ -5,6 +5,8 @@
 #include <string>
 
 #include "estimation/gps_fusion.hpp"
+#include "estimation/odometry.hpp"
+#include "sim/distance_model.hpp"
 #include "sim/json.hpp"
 #include "sim/rng.hpp"
 
@@ -38,10 +40,43 @@ struct GpsParams {
     double quality_loss_per_in_s = 0.0;  // Güteverlust je Zoll/Sekunde Fahrgeschwindigkeit
 };
 
-// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus.
+// GPS-Fusion im Steuertakt (SIM-44, estimation/gps_fusion.hpp). Ohne Block fusion in sim_params.json aus. params setzt
+// load_config() aus config/<roboter>.hpp (localization.gps.fusion, D-20): eine Quelle für Roboter und Simulation.
 struct FusionSimParams {
     bool enabled = false;
     GpsFusionParams params{};
+};
+
+// Lokalisierung wie am Roboter (D-25, sim/localization_sim.hpp). Ohne Block "lokalisierung" aus.
+enum class FaultSensor { none, parallel, perpendicular, imu, drive, imu2, parallel2 };
+
+// Ausfall-Szenario: ab from_s ist diese Quelle ungültig (Kabel gezogen). none = kein Ausfall.
+struct LocalizationFault {
+    FaultSensor sensor = FaultSensor::none;
+    double from_s = 0.0;
+};
+
+// Zweites Parallelrad (D-28): aktiv schaltet in der Simulation parallel_count = 2 ein (an und aus, unabhängig von config/);
+// y_in = physische Lage im Sensormodell, gilt für die Software nur, solange config/ NaN hat.
+struct Parallel2SimParams {
+    bool enabled = false;
+    double y_in = 0.0;
+};
+
+// Zweite IMU (D-19): eigenes Modell mit eigenem Zufallsstrom. aktiv schaltet in der Simulation imu_count = 2 ein (wie
+// fusion.aktiv das GPS); die Schwelle disagree_deg kommt aus config/.
+struct Imu2SimParams {
+    bool enabled = false;
+    ImuParams imu{};
+};
+
+struct LocalizationSimParams {
+    bool enabled = false;
+    TrackingGeometry mount{};        // physische Lage der Tracking-Räder (Sensormodell), x vorn / y links, Zoll
+    OdometryParams drive_encoder{};  // Antriebsencoder links/rechts: Skalierungsfehler und Rauschen je Takt
+    LocalizationFault fault{};
+    Parallel2SimParams parallel2{};
+    Imu2SimParams imu2{};
 };
 
 struct SensorParams {
@@ -50,6 +85,9 @@ struct SensorParams {
     ImuParams imu;
     GpsParams gps;
     FusionSimParams fusion;
+    LocalizationSimParams localization;  // D-25; Tracking-Rauschen der Räder kommt aus odometry ("tracking")
+    DistanceSimParams distance;          // D-21, sim/distance_model.hpp
+    bool mcl_enabled = false;  // D-22: Partikelfilter (config/ mcl) an; braucht lokalisierung und distanz aktiv
     double noise_scale = 1.0;
 };
 

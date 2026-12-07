@@ -80,6 +80,25 @@ TEST_CASE("Logger: Textfelder werden beim Einreihen kopiert (Quelle danach ungü
     CHECK(sink.contents().find("ZZZ") == std::string::npos);
 }
 
+TEST_CASE("Logger: Distanzmessungen (v2) kommen in die Spalte ihrer Seite, ungültig = leer") {
+    hal::MemoryLogSink sink;
+    Logger<16> log("stacker", "abc123");
+    REQUIRE(log.open(sink));
+    LogRecord r = record_at(1.0);
+    hal::DistanceReading ok;
+    ok.valid = true;
+    ok.distance_in = 31.25;
+    hal::DistanceReading bad;  // valid = false, distance_in = 0 darf nicht als 0 erscheinen
+    r.set_distance(0, bad);
+    r.set_distance(1, ok);
+    r.set_distance(3, ok);
+    r.set_distance(7, ok);  // unbekannte Seite: ignoriert
+    REQUIRE(log.record(r));
+    log.drain(sink);
+    const std::string all = sink.contents();
+    CHECK(all.find(",,31.250,,31.250\n") != std::string::npos);
+}
+
 TEST_CASE("Logger: zu lange Textfelder werden abgeschnitten, nicht überlaufen") {
     LogRecord r;
     const std::string big(500, 'a');
@@ -168,7 +187,7 @@ TEST_CASE("Logger: 60-s-Lauf, alle 20 ms eine Zeile, Verbraucher alle 50 ms -> 3
     CHECK(log.dropped() == 0);
     const auto lines = lines_of(sink.contents());
     REQUIRE(lines.size() == 2 + 3000);
-    CHECK(lines[0].rfind("# frostbyte-log v1 robot=runner source=robot seed=- build=deadbee", 0) == 0);
+    CHECK(lines[0].rfind("# frostbyte-log v2 robot=runner source=robot seed=- build=deadbee", 0) == 0);
     CHECK(lines[1] == logfmt::columns);
     int columns = 1;
     for (const char c : std::string(logfmt::columns))
@@ -220,7 +239,7 @@ TEST_CASE("Logger: jeder Lauf bekommt eine eigene Datei mit Kopfzeile, t_s begin
     REQUIRE(f0.size() == 2 + 3);
     REQUIRE(f1.size() == 2 + 2);
     for (const auto* f : {&f0, &f1}) {
-        CHECK((*f)[0].rfind("# frostbyte-log v1 robot=stacker source=robot seed=- build=abc", 0) == 0);
+        CHECK((*f)[0].rfind("# frostbyte-log v2 robot=stacker source=robot seed=- build=abc", 0) == 0);
         CHECK((*f)[1] == logfmt::columns);
     }
     CHECK(f0.back().rfind("59.980,", 0) == 0);

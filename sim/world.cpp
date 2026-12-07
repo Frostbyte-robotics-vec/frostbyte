@@ -7,8 +7,12 @@
 #include <ostream>
 #include <stdexcept>
 
+#include "config/runner.hpp"
+#include "config/stacker.hpp"
 #include "core/log_format.hpp"
+#include "estimation/mcl_localizer.hpp"
 #include "sim/json.hpp"
+#include "sim/localization_sim.hpp"
 #include "sim/route_parser.hpp"
 #include "sim/rules.hpp"
 
@@ -26,6 +30,10 @@ double Rng::uniform() { return static_cast<double>(next() >> 11) * (1.0 / 900719
 namespace {
 
 constexpr double pi = 3.14159265358979323846;
+
+// D-22: Partikelzahl des Filters in der Simulation = config/ (beide Roboter gleich, sonst müsste der Typ je Roboter wechseln).
+constexpr int kSimParticles = config::stacker::mcl_particles;
+static_assert(config::runner::mcl_particles == kSimParticles, "mcl_particles muss in beiden Robotern gleich sein");
 
 int positive_ms(const Json& welt, const char* key) {
     const double v = welt.at(key).as_number();
@@ -48,6 +56,11 @@ std::optional<Pose> start_pose(const Json& field, const std::string& id) {
     }
     throw std::runtime_error("field.json: Pose " + id + " fehlt");
 }
+
+// Distanzmessungen eines Logtakts (D-27); NaN = leer (kein Sensor oder ungültig).
+struct DistanceCols {
+    double d_in[4] = {logfmt::none, logfmt::none, logfmt::none, logfmt::none};  // vorn, hinten, links, rechts
+};
 
 struct GameCols {
     int score;
@@ -74,7 +87,8 @@ public:
     // game: Punktestand des Teams aus dem Scorer und Besitz dieses Roboters; leer, solange die Simulation keinen
     // Spielzustand führt.
     void row(int t_ms, const std::optional<Pose>& truth, const std::optional<Pose>& est, const GpsSample* gps,
-             const std::string& event, const std::string& route_step, const std::optional<GameCols>& game) {
+             const std::string& event, const std::string& route_step, const std::optional<GameCols>& game,
+             const DistanceCols& dist) {
         logfmt::Row r;
         r.t_s = t_ms / 1000.0;
         r.robot = robot_.name.c_str();
@@ -101,6 +115,10 @@ public:
             r.lift_deg = game->lift_deg;
             r.lift_set_deg = game->lift_set_deg;
         }
+        r.d_front_in = dist.d_in[0];
+        r.d_back_in = dist.d_in[1];
+        r.d_left_in = dist.d_in[2];
+        r.d_right_in = dist.d_in[3];
         if (!route_step.empty())
             r.route_step = route_step.c_str();
         if (!event.empty())
@@ -130,6 +148,13 @@ struct RobotRun {
     std::optional<Pose> est;          // Pose, die Regler und Route sehen (mit Fusion: Odometrie plus GPS-Korrektur)
     Pose odo_pose;                    // reine Odometrie (Wegmesser + IMU), Eingang der Fusion
     std::optional<GpsFusion> fusion;  // SIM-44, nur wenn sensoren.fusion.aktiv
+    GpsEventTracker gps_events;       // D-20: GPS-Token bei Wechsel des Ergebnisses, wie am Roboter
+    // D-25: Pose mit Localization wie am Roboter (nur wenn sensoren.lokalisierung.aktiv); dann laufen odo/fusion nicht.
+    std::optional<TrackingSensorModel> loc_sensors;
+    std::optional<frostbyte::Localization> loc;
+    Pose loc_truth;            // wahre Pose beim letzten Steuertakt (Weg der Tracking-Räder)
+    double loc_left_in = 0.0;  // Weg der Antriebsseiten beim letzten Steuertakt
+    double loc_right_in = 0.0;
     GpsSample gps_sample;
     double last_dist_in = 0.0;
     double last_measured_in = 0.0;
@@ -144,7 +169,14 @@ struct RobotRun {
     std::size_t delay_pos = 0;
     std::string events;                  // seit dem letzten Log-Takt, mit ';' getrennt
     std::unique_ptr<RouteRunner> route;  // nur mit Route (A-04) und Startpose
-    std::string route_step;              // Stand beim letzten Steuertakt
+    WallResetHook wall;                  // D-21: Routen-Befehl wall_reset (Localization, Distanzsensoren)
+    std::optional<DistanceModel> dist;   // D-21: nur mit sensoren.distanz.aktiv
+    // D-27: eigenes Modell nur für die Logspalten d_*_in, mit eigenem Zufallsstrom. Würde das Log aus `dist` lesen, ändert
+    // jede Zeile dessen Strom, und wall_reset (und damit alle v1-Spalten) bekäme andere Messwerte.
+    std::optional<DistanceModel> log_dist;
+    std::unique_ptr<frostbyte::MclLocalizer<kSimParticles>>
+        mcl;                 // D-22: nur mit sensoren.mcl.aktiv (Heap ist in der Simulation ok)
+    std::string route_step;  // Stand beim letzten Steuertakt
     bool wall_contact = false;
     bool robot_contact = false;
     bool height_over = false;  // SG3 gerade überschritten (SIM-32)
@@ -234,6 +266,18 @@ void add_route_goals(const Json& params, const Json& field, GameSetup& g) {
         throw std::runtime_error("field.json: Routen mit cycle/intake brauchen Goals");
 }
 
+// Hindernisse für den Strahl eines Distanzsensors: stehende Feldobjekte und der andere Roboter (wahre Lage).
+void distance_scene(const ObjectField& objects, const RobotRun& other, std::vector<Circle>& circles,
+                    std::vector<Box>& boxes) {
+    for (const FieldObject& o : objects.objects())
+        if (o.standing && !o.taken)
+            circles.push_back(Circle{o.x_in, o.y_in, o.r_in});
+    if (other.drive) {
+        const Pose op = other.drive->pose();
+        boxes.push_back(Box{op.x_in, op.y_in, other.setup.length_in, other.setup.width_in, op.h_deg});
+    }
+}
+
 }  // namespace
 
 SimConfig load_config(const std::string& params_path, const std::string& field_path, const std::string& stacker_route,
@@ -282,6 +326,10 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
         }
         r.drive = load_drive_params(params, name);
         r.sensors = load_sensor_params(params, name, cfg.noise_profile);
+        // Fusionswerte wie am Roboter (D-20). Der Schalter bleibt in sim_params.json und hängt nicht an sensors.has_gps
+        // (beide Roboter haben heute kein GPS; die Sim-Zahlen aus SIM-44/SIM-46 setzen die Fusion voraus).
+        r.sensors.fusion.params = self == RouteRobot::stacker ? config::stacker::localization.gps.fusion
+                                                              : config::runner::localization.gps.fusion;
         r.faults = load_fault_params(params, name, cfg.schritt_ms);
         const Json& umriss = params.at("roboter").at(name).at("umriss_in");
         r.length_in = umriss.at("laenge").as_number();
@@ -348,6 +396,10 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         const double asym = draw_asymmetry(s.faults.asymmetrie, r.sensor_seed);
         if (asym != 0.0)
             r.drive->set_side_gain(1.0 + asym, 1.0 - asym);
+        if (s.faults.akku_einbruch_V_pro_V > 0.0)  // SIM-53
+            r.drive->set_battery_sag(s.faults.akku_einbruch_V_pro_V);
+        if (s.faults.dreh_reibung_V > 0.0)
+            r.drive->set_turn_friction(s.faults.dreh_reibung_V);
         if (s.faults.totzeit_ms > 0)
             r.delay.assign(static_cast<std::size_t>(s.faults.totzeit_ms / cfg.schritt_ms), RobotRun::Delayed{});
         OdometryParams odo_p = s.sensors.odometry;
@@ -359,8 +411,23 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
         r.gps.emplace(s.sensors.gps, s.sensors.noise_scale, r.sensor_seed);
         r.est = *s.start;  // der Roboter kennt seine Startpose
         r.odo_pose = *s.start;
-        if (s.sensors.fusion.enabled)
+        if (s.sensors.localization.enabled) {
+            // D-25: Localization wie am Roboter; GPS läuft dann darin (kein zweiter Fusionspfad).
+            LocalizationSimParams lp = s.sensors.localization;
+            lp.drive_encoder.resolution_in = s.faults.encoder_aufloesung_in;
+            lp.imu2.imu.resolution_deg = s.faults.imu_aufloesung_deg;
+            r.loc_sensors.emplace(lp, odo_p, s.sensors.noise_scale, r.sensor_seed);
+            const frostbyte::LocalizationConfig& robot_loc =
+                s.self == RouteRobot::stacker ? config::stacker::localization : config::runner::localization;
+            r.loc.emplace(sim_localization_config(robot_loc, lp, s.drive.spurbreite_in, s.sensors.fusion.enabled,
+                                                  cfg.steuer_ms / 1000.0));
+            if (!r.loc->ready())
+                throw std::runtime_error("lokalisierung: Localization nicht bereit (config/ und sim_params prüfen)");
+            r.loc->request_reset(frostbyte::Pose{s.start->x_in, s.start->y_in, s.start->h_deg});
+            r.loc_truth = *s.start;
+        } else if (s.sensors.fusion.enabled) {
             r.fusion.emplace(s.sensors.fusion.params);
+        }
         // SG3 (Höhe) prüft die Schleife unten in jedem Schritt aus dem Lift-Winkel (SIM-32); beim Start steht der Lift unten.
         RobotRuleState rs;
         rs.length_in = s.length_in;
@@ -373,10 +440,47 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
     // Routen (A-04): ein Spieler je Roboter mit Startpose; beide teilen den Signalbus. Handsteuerung und Regelung gehen vor.
     SignalBus bus;
     for (RobotRun& r : runs)
-        if (r.drive && !r.setup.cmds.empty() && !r.setup.closed_loop)
+        if (r.drive && !r.setup.cmds.empty() && !r.setup.closed_loop) {
             r.route = std::make_unique<RouteRunner>(r.setup.cmds, cfg.points, bus, r.setup.self, r.setup.control,
                                                     game ? &*game : nullptr,
                                                     FloorObjects{&objects, r.setup.length_in, r.setup.width_in});
+            // D-21: wall_reset braucht Localization (sensoren.lokalisierung.aktiv) und das Distanz-Sensormodell
+            // (sensoren.distanz.aktiv). Der Strahl sieht Wände, stehende Feldobjekte und den anderen Roboter (wahre Lage).
+            r.wall.loc = r.loc ? &*r.loc : nullptr;
+            const DistanceConfig& robot_dist =
+                r.setup.self == RouteRobot::stacker ? config::stacker::distance : config::runner::distance;
+            r.wall.cfg = sim_distance_config(robot_dist, r.setup.sensors.distance);
+            r.wall.half_field_in = cfg.field_in / 2.0;
+            if (r.setup.sensors.distance.enabled) {
+                r.dist.emplace(r.setup.sensors.distance, r.setup.sensors.noise_scale, r.sensor_seed);
+                RobotRun* self = &r;
+                const RobotRun* other = &r == &runs[0] ? &runs[1] : &runs[0];
+                const double half_in = cfg.field_in / 2.0;
+                r.wall.present = [self](DistanceSide side) { return self->dist->present(side); };
+                r.wall.read = [self, other, half_in, &objects](DistanceSide side) {
+                    std::vector<Circle> circles;
+                    std::vector<Box> boxes;
+                    distance_scene(objects, *other, circles, boxes);
+                    return self->dist->measure(side, self->drive->pose(), half_in, circles, boxes);
+                };
+            }
+            r.route->set_wall_hook(&r.wall);
+            if (r.setup.sensors.mcl_enabled) {
+                // D-22: Partikelfilter wie am Roboter (config/ mcl), nur der Schalter kommt aus sim_params.json.
+                if (!r.loc || !r.dist)
+                    throw std::runtime_error("mcl: braucht sensoren.lokalisierung.aktiv und sensoren.distanz.aktiv");
+                frostbyte::MclConfig mc =
+                    r.setup.self == RouteRobot::stacker ? config::stacker::mcl : config::runner::mcl;
+                mc.enabled = true;
+                if (!frostbyte::mcl_config_valid(mc))
+                    throw std::runtime_error("mcl: config/ mcl ungueltig");
+                r.mcl = std::make_unique<frostbyte::MclLocalizer<kSimParticles>>(mc, r.sensor_seed ^ 0x4D434C4D434CULL);
+            }
+        }
+    // D-27: Log-Messungen der Distanzsensoren, eigener Zufallsstrom (Salt), damit wall_reset unverändert bleibt.
+    for (RobotRun& r : runs)
+        if (cfg.log_distance && r.drive && r.setup.sensors.distance.enabled)
+            r.log_dist.emplace(r.setup.sensors.distance, r.setup.sensors.noise_scale, r.sensor_seed ^ 0x27D0A11CE5ull);
     const double dt_s = cfg.schritt_ms / 1000.0;
     const auto truth_of = [](const RobotRun& r) {
         return r.drive ? std::optional<Pose>(r.drive->pose()) : std::nullopt;
@@ -391,27 +495,62 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             for (RobotRun& r : runs) {
                 if (!r.drive)
                     continue;
-                const double d = r.dist_in();
-                r.odo->step(d - r.last_dist_in);
-                r.last_dist_in = d;
-                const double step_in = r.odo->measured_in() - r.last_measured_in;
-                r.last_measured_in = r.odo->measured_in();
-                const double h_deg = r.imu->measure_deg(r.drive->pose().h_deg, t_ms / 1000.0);
-                const double h_rad = h_deg * pi / 180.0;
-                r.odo_pose = Pose{r.odo_pose.x_in + step_in * std::cos(h_rad),
-                                  r.odo_pose.y_in + step_in * std::sin(h_rad), h_deg};
-                if (r.fusion) {
-                    // GPS in jedem Steuertakt (nicht nur beim Logschritt); das Log zeigt dieselbe Messung.
-                    const Pose p = r.drive->pose();
-                    r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
-                    const GpsReading reading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
+                if (r.loc) {
+                    // D-25: Sensormodelle -> LocalizationInputs -> Localization (IMU einmal je Takt gemessen).
+                    const Pose truth = r.drive->pose();
+                    r.loc_sensors->step(r.loc_truth, truth, r.drive->links_in() - r.loc_left_in,
+                                        r.drive->rechts_in() - r.loc_right_in);
+                    r.loc_truth = truth;
+                    r.loc_left_in = r.drive->links_in();
+                    r.loc_right_in = r.drive->rechts_in();
+                    const double h_deg = r.imu->measure_deg(truth.h_deg, t_ms / 1000.0);
+                    r.loc_sensors->measure_imu2(truth.h_deg, t_ms / 1000.0);
+                    GpsReading reading;
+                    if (r.setup.sensors.fusion.enabled) {
+                        r.gps_sample = r.gps->measure(truth.x_in, truth.y_in, truth.h_deg, r.speed_in_s());
+                        reading = GpsReading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
                                              r.gps_sample.heading_deg, r.gps_sample.error_in};
-                    const frostbyte::Pose f =
-                        r.fusion->update(frostbyte::Pose{r.odo_pose.x_in, r.odo_pose.y_in, r.odo_pose.h_deg}, reading,
-                                         step_in / (cfg.steuer_ms / 1000.0));
-                    r.est = Pose{f.x_in, f.y_in, f.heading_deg};
+                    }
+                    r.loc->update(r.loc_sensors->inputs(h_deg, reading, t_ms / 1000.0));
+                    if (r.mcl) {
+                        frostbyte::MclMounts mounts;
+                        for (int i = 0; i < frostbyte::kDistanceSides; ++i)
+                            mounts[i] = r.wall.cfg.mount[i];
+                        RobotRun* self = &r;
+                        r.mcl->step(*r.loc, mounts, r.wall.half_field_in, [self] {
+                            frostbyte::MclReadings rd{};
+                            for (int i = 0; i < frostbyte::kDistanceSides; ++i)
+                                if (self->wall.present(static_cast<DistanceSide>(i)))
+                                    rd[i] = self->wall.read(static_cast<DistanceSide>(i));
+                            return rd;
+                        });
+                    }
+                    const frostbyte::Pose& lp = r.loc->pose();
+                    r.est = Pose{lp.x_in, lp.y_in, lp.heading_deg};
                 } else {
-                    r.est = r.odo_pose;
+                    const double d = r.dist_in();
+                    r.odo->step(d - r.last_dist_in);
+                    r.last_dist_in = d;
+                    const double step_in = r.odo->measured_in() - r.last_measured_in;
+                    r.last_measured_in = r.odo->measured_in();
+                    const double h_deg = r.imu->measure_deg(r.drive->pose().h_deg, t_ms / 1000.0);
+                    const double h_rad = h_deg * pi / 180.0;
+                    r.odo_pose = Pose{r.odo_pose.x_in + step_in * std::cos(h_rad),
+                                      r.odo_pose.y_in + step_in * std::sin(h_rad), h_deg};
+                    if (r.fusion) {
+                        // GPS in jedem Steuertakt (nicht nur beim Logschritt); das Log zeigt dieselbe Messung.
+                        const Pose p = r.drive->pose();
+                        r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
+                        const GpsReading reading{r.gps_sample.valid, r.gps_sample.x_in, r.gps_sample.y_in,
+                                                 r.gps_sample.heading_deg, r.gps_sample.error_in};
+                        const frostbyte::Pose f =
+                            r.fusion->update(frostbyte::Pose{r.odo_pose.x_in, r.odo_pose.y_in, r.odo_pose.h_deg},
+                                             reading, step_in / (cfg.steuer_ms / 1000.0));
+                        r.gps_events.observe(r.fusion->last_result());
+                        r.est = Pose{f.x_in, f.y_in, f.heading_deg};
+                    } else {
+                        r.est = r.odo_pose;
+                    }
                 }
                 if (r.setup.closed_loop) {
                     r.held_cmd = r.setup.closed_loop(t_ms, *r.est);
@@ -419,6 +558,9 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                     r.held_cmd = r.route->step(t_ms, *r.est, r.drive->pose());
                     r.held_brake = r.route->brake_requested();
                     r.route_step = r.route->step_text();
+                    for (const std::string& t : r.wall.tokens)  // D-21: Ergebnis des Wand-Resets
+                        r.add_event(t);
+                    r.wall.tokens.clear();
                 }
             }
         }
@@ -494,14 +636,46 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             }
             for (int i = 0; i < 2; ++i) {
                 RobotRun& r = runs[i];
-                if (r.drive && !r.fusion) {
+                if (r.drive && !r.fusion && !(r.loc && r.setup.sensors.fusion.enabled)) {
                     const Pose p = r.drive->pose();
                     r.gps_sample = r.gps->measure(p.x_in, p.y_in, p.h_deg, r.speed_in_s());
+                }
+                if (r.loc) {  // D-25: Token wie record_with_localization (IMU:SINGLE, ODO:SINGLE, ODO:SUSPECT, ODO:FALLBACK, GPS), Zeile gelingt immer
+                    if (const char* t = r.loc->pending_imu_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_parallel_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_suspect_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_event())
+                        r.add_event(t);
+                    if (const char* t = r.loc->pending_gps_event())
+                        r.add_event(t);
+                    r.loc->clear_event();
+                } else if (const char* gps_token = r.gps_events.pending()) {  // GPS-Token zuletzt (D-20)
+                    r.add_event(gps_token);
+                    r.gps_events.clear();
+                }
+                DistanceCols dist_cols;
+                if (r.log_dist) {
+                    std::vector<Circle> circles;
+                    std::vector<Box> boxes;
+                    distance_scene(objects, runs[1 - i], circles, boxes);
+                    for (int side = 0; side < kDistanceSides; ++side) {
+                        const auto side_id = static_cast<DistanceSide>(side);
+                        if (!r.log_dist->present(side_id))
+                            continue;
+                        const hal::DistanceReading m =
+                            r.log_dist->measure(side_id, r.drive->pose(), cfg.field_in / 2.0, circles, boxes);
+                        if (m.valid)
+                            dist_cols.d_in[side] = m.distance_in;
+                    }
                 }
                 logs[i]->row(t_ms, truth_of(r), r.est, r.drive ? &r.gps_sample : nullptr, r.events, r.route_step,
                              game ? std::optional<GameCols>(GameCols{game->score(mid), game->cups(i), game->pins(i),
                                                                      game->lift_deg(i), game->lift_set_deg(i)})
-                                  : std::nullopt);
+                                  : std::nullopt,
+                             dist_cols);
                 r.events.clear();
             }
             ++result.log_rows;

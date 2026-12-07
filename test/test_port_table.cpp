@@ -60,16 +60,6 @@ std::string port_text(int port) {
     return port == unassigned_port ? "TODO(HW)" : std::to_string(port < 0 ? -port : port);
 }
 
-const char* kind_text(DeviceKind k) {
-    switch (k) {
-        case DeviceKind::motor: return "Motor";
-        case DeviceKind::rotation: return "Rotation";
-        case DeviceKind::imu: return "IMU";
-        case DeviceKind::gps: return "GPS";
-        default: return "?";
-    }
-}
-
 void check_robot(const char* robot, const PortExpect* table, int count) {
     CAPTURE(robot);
     REQUIRE(count > 0);
@@ -133,7 +123,7 @@ TEST_CASE("config: Port-Tabelle Runner stimmt mit docs/ports.md ueberein") {
 // Treffer: PROS-Geraet oder HAL-Wrapper mit Zahl direkt im Konstruktor, oder pros::c::-Aufruf mit Port-Literal.
 const std::regex& port_literal() {
     static const std::regex r(
-        R"((pros::(Motor|Rotation|Imu|Gps|Distance|Optical|Vision)|Pros(Motor|Rotation|Imu|Gps))\s*\w*\s*[({]\s*-?\d|pros::c::\w+\(\s*-?\d)");
+        R"((pros::(Motor|Rotation|Imu|Gps|Distance|Optical|Vision)|Pros(Motor|Rotation|Imu|Gps|Distance))\s*\w*\s*[({]\s*-?\d|pros::c::\w+\(\s*-?\d)");
     return r;
 }
 

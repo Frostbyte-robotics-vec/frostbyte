@@ -231,7 +231,7 @@ function runLivesimTests(FBLive, FBLog) {
     check('Kurve ändert das Heading', Math.abs(FBLive.wrap(poses[40].h_deg - poses[0].h_deg)) > 1);
     let csv = live.exportCsv();
     const head = csv.stacker.split('\n')[0];
-    check('Kopfzeile v1', /^# frostbyte-log v1 robot=stacker source=sim seed=- build=\S+$/.test(head), head);
+    check('Kopfzeile v2', /^# frostbyte-log v2 robot=stacker source=sim seed=- build=\S+$/.test(head), head);
     check('zweite Zeile: Spaltennamen', csv.stacker.split('\n')[1].split(',').join() === FBLive.LOG_COLUMNS.join(), csv.stacker.split('\n')[1]);
     let L = FBLog.parseLog(csv.stacker);
     check('Parser: keine Warnungen', L.warnings.length === 0, L.warnings.join('|'));

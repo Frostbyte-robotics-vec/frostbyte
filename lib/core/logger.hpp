@@ -8,6 +8,7 @@
 
 #include "core/log_format.hpp"
 #include "core/spsc_queue.hpp"
+#include "hal/interface/distance.hpp"
 #include "hal/interface/log_sink.hpp"
 
 // Logger (F-05, ADR-047): Der Steuer-Task kopiert je Logzeile einen LogRecord in eine Warteschlange (record(), kein
@@ -30,7 +31,7 @@ struct LogCadence {
 struct LogRecord {
     static constexpr std::size_t cycle_len = 12;
     static constexpr std::size_t route_step_len = 32;
-    static constexpr std::size_t event_len = 64;
+    static constexpr std::size_t event_len = 96;  // längste Kombination siehe test_localization_gps.cpp (D-20)
 
     double t_s = logfmt::none;
     double x_in = logfmt::none, y_in = logfmt::none, h_deg = logfmt::none;
@@ -44,8 +45,18 @@ struct LogRecord {
     int score = logfmt::no_flag;
     double cpu_ms = logfmt::none, batt_v = logfmt::none, temp_max_c = logfmt::none;
     char event[event_len] = "";
-    bool new_run = false;           // erste Zeile eines Laufs: der Logger beginnt dafür eine neue Datei
-    std::uint32_t lost_before = 0;  // vom Logger gesetzt: Zeilen, die vor dieser verloren gingen
+    double d_front_in = logfmt::none, d_back_in = logfmt::none, d_left_in = logfmt::none,
+           d_right_in = logfmt::none;  // v2
+    bool new_run = false;              // erste Zeile eines Laufs: der Logger beginnt dafür eine neue Datei
+    std::uint32_t lost_before = 0;     // vom Logger gesetzt: Zeilen, die vor dieser verloren gingen
+
+    // Distanzsensor in die Spalte seiner Seite (Reihenfolge wie DistanceSide: 0 vorn, 1 hinten, 2 links, 3 rechts).
+    // Ungültige Messung oder unbekannte Seite = leere Zelle. Der Wert ist die Messung des Takts, kein zweites Lesen.
+    void set_distance(int side, const hal::DistanceReading& m) {
+        double* cell[4] = {&d_front_in, &d_back_in, &d_left_in, &d_right_in};
+        if (side >= 0 && side < 4)
+            *cell[side] = m.valid ? m.distance_in : logfmt::none;
+    }
 
     // Kopiert s in einen der Puffer oben, bei Überlänge abgeschnitten; nullptr = leer.
     template <std::size_t N>
@@ -55,6 +66,24 @@ struct LogRecord {
             for (; i + 1 < N && s[i]; ++i)
                 dst[i] = s[i];
         dst[i] = '\0';
+    }
+
+    // Hängt ein Ereignis-Token an (mit ";" getrennt, docs/log_format.md); bei Überlänge abgeschnitten; nullptr = nichts.
+    template <std::size_t N>
+    static void append_event(char (&dst)[N], const char* token) {
+        if (!token || !token[0])
+            return;
+        std::size_t i = 0;
+        while (i < N && dst[i])
+            ++i;
+        if (i > 0 && i + 1 < N)
+            dst[i++] = ';';
+        for (std::size_t k = 0; i + 1 < N && token[k]; ++k)
+            dst[i++] = token[k];
+        if (i < N)
+            dst[i] = '\0';
+        else
+            dst[N - 1] = '\0';
     }
 };
 
@@ -138,7 +167,7 @@ public:
 
 private:
     bool write_header(hal::LogSink& sink) {
-        char line[256];
+        char line[320];  // Spaltenzeile v2 hat 248 Zeichen
         int n = logfmt::format_header(line, sizeof line, robot_, "robot", logfmt::no_seed, build_);
         if (n < 0 || static_cast<std::size_t>(n) + 1 >= sizeof line)
             return false;
@@ -190,6 +219,10 @@ private:
         row.batt_v = r.batt_v;
         row.temp_max_c = r.temp_max_c;
         row.event = event;
+        row.d_front_in = r.d_front_in;
+        row.d_back_in = r.d_back_in;
+        row.d_left_in = r.d_left_in;
+        row.d_right_in = r.d_right_in;
         const int len = logfmt::format_row(dst, n, row);
         return (len >= 0 && static_cast<std::size_t>(len) + 1 < n) ? len : -1;
     }

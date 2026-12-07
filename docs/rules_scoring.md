@@ -5,6 +5,12 @@ Gesamtüberblick über Regeln und Spielfeld für Skills (VEX U): `docs/rules_vex
 Quelle: Game Manual 2026–2027 v2.1, Regeln RSC3 (PDF-Seite 32), SC2–SC5 (S. 17–19), SC6 (S. 19), VURS1–VURS3 (VEX U). Eigene Worte, Regelnummern in Klammern.
 Der Scorer `sim/scorer.*` (SIM-10, ADR-024) setzt genau das um.
 
+**Abgleich mit v2.2 (6. Dez 2026, DOC-04, gilt ab 10. Dez 2026):** RSC3 und SC2–SC6 sind laut Vergleichsseite
+(https://manuals.vex.com/compare/v5/override/v2.1/game/ und …/skills/) unverändert, VURS1–VURS3 ohne Änderungsmarkierung (…/vex-u/, nur teilweise wörtlich gelesen); geändert ist nur SC7.1 (Autonomous Bonus im Head-to-Head, nicht Skills).
+Aus dem Q&A: in Skills dürfen Roboter an **allen** Goals setzen und entfernen, SG9/SG10 gelten nicht ([Q&A 3270](https://events.vex.com/V5RC/2026-2027/QA/3270));
+Roboterkontakt mit Pins/Cups ändert nichts daran, ob ein Pin Scored ist ([Q&A 3199](https://events.vex.com/V5RC/2026-2027/QA/3199)). Der Scorer braucht dafür keine Änderung.
+Einzelheiten: `docs/rules_vexu_skills.md`, Abschnitt 10.
+
 **Prüfung gegen die Webversion (3. Nov 2026, https://manuals.vex.com/v5/override/v2.1/):** RSC3 (5/10/8 Punkte, Quadrant-Toggle, Midfield-Roboter), SC2 (Placed, max. 1 Pin-Hälfte je Goal bzw. Cup-Hälfte), SC3 (nur die undurchsichtige Cup-Hälfte und das Goal verdecken) und SC5/SC6 stimmen mit diesem Auszug überein. Die lokale PDF-Kopie (C-07) ist am Rand abgeschnitten, die Webseite ist die Quelle.
 
 ## Regeln
