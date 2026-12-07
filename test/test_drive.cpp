@@ -31,6 +31,15 @@ DriveRequest arcade(double forward, double turn, bool slow = false) {
     return r;
 }
 
+DriveRequest tank(double left, double right, bool slow = false) {
+    DriveRequest r;
+    r.mode = DriveMode::tank;
+    r.left = left;
+    r.right = right;
+    r.slow = slow;
+    return r;
+}
+
 }  // namespace
 
 TEST_CASE("Fahrkurve: Totzone, Exponent, Vorzeichen") {
@@ -137,6 +146,66 @@ TEST_CASE("Stop-Befehl: sofort Halt, ohne Bremse") {
     out = d.update(0.01);
     CHECK(d.state() == DriveState::idle);
     CHECK(out.left_v == 0.0);
+}
+
+TEST_CASE("Tank: jede Seite mit eigener Totzone und Fahrkurve, ohne Mischen") {
+    DriveSubsystem d(test_config(), 0.0);
+    DriveOutput out;
+    // Kurve wie Arcade: (0.55 - 0.1) / 0.9 = 0.5, Exponent 2 -> 0.25 -> 3 V; rechts voll zurück.
+    d.request(tank(0.55, -1.0), 0.0);
+    out = d.update(0.0);
+    CHECK(d.state() == DriveState::driving);
+    CHECK(out.left_v == doctest::Approx(3.0));
+    CHECK(out.right_v == doctest::Approx(-12.0));
+    CHECK_FALSE(out.hold);
+
+    // Beide Seiten voll: kein Normieren nötig, keine Seite beeinflusst die andere.
+    d.request(tank(1.0, 1.0), 0.01);
+    out = d.update(0.01);
+    CHECK(out.left_v == doctest::Approx(12.0));
+    CHECK(out.right_v == doctest::Approx(12.0));
+
+    // Totzone je Seite: links darin (0), rechts darüber.
+    d.request(tank(0.08, -0.55), 0.02);
+    out = d.update(0.02);
+    CHECK(out.left_v == 0.0);
+    CHECK(out.right_v == doctest::Approx(-3.0));
+
+    // Eingaben außerhalb -1..1 werden begrenzt.
+    d.request(tank(1.5, -2.0), 0.03);
+    out = d.update(0.03);
+    CHECK(out.left_v == doctest::Approx(12.0));
+    CHECK(out.right_v == doctest::Approx(-12.0));
+}
+
+TEST_CASE("Tank: Langsam-Modus, Höchstgeschwindigkeit und Timeout wie Arcade") {
+    auto c = test_config();
+    c.max_speed = 0.8;
+    DriveSubsystem d(c, 0.0);
+    DriveOutput out;
+    d.request(tank(1.0, -1.0, true), 1.0);
+    out = d.update(1.0);
+    CHECK(out.left_v == doctest::Approx(12.0 * 0.8 * 0.4));
+    CHECK(out.right_v == doctest::Approx(-12.0 * 0.8 * 0.4));
+    out = d.update(1.1);
+    CHECK(d.state() == DriveState::driving);
+    out = d.update(1.25);  // timeout_s ohne neuen Befehl
+    CHECK(d.state() == DriveState::idle);
+    CHECK(out.left_v == 0.0);
+    CHECK(out.right_v == 0.0);
+}
+
+TEST_CASE("Tank löst HOLD ab wie Arcade") {
+    DriveSubsystem d(test_config(), 0.0);
+    DriveRequest h;
+    h.mode = DriveMode::hold;
+    d.request(h, 0.0);
+    CHECK(d.update(0.0).hold);
+    d.request(tank(0.5, 0.5), 0.1);
+    const DriveOutput out = d.update(0.1);
+    CHECK(d.state() == DriveState::driving);
+    CHECK_FALSE(out.hold);
+    CHECK(out.left_v > 0.0);
 }
 
 TEST_CASE("Sim fährt ein Quadrat und kommt am Start an") {
