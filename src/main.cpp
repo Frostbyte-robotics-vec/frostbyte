@@ -1,5 +1,6 @@
 #include "main.h"
 
+#include "config/field_size.hpp"
 #include "config/robot.hpp"
 #include "control/motion_controller.hpp"
 #include "control/tuning_store.hpp"
@@ -7,13 +8,13 @@
 #include "core/logger.hpp"                      // Log v1: Schlange Steuer-Task -> Logger-Task -> SD (F-05, ADR-047)
 #include "estimation/localization.hpp"          // Pose je Takt (D-18)
 #include "hal/pros/pros_controller_output.hpp"  // Vibration und Anzeige am Controller (C-04)
-#include "hal/pros/pros_devices.hpp"  // prueft nur, dass die PROS-Wrapper kompilieren; instanziert wird erst mit den Ports (TODO(HW))
-#include "hal/pros/pros_log_sink.hpp"  // Log-Datei auf der SD-Karte (F-05)
-#include "hal/pros/pros_storage.hpp"   // SD-Karte fuer die Tuning-Werte (D-06)
-#include "lemlib/api.hpp"              // prueft nur, dass LemLib einbindbar ist; Aufrufe erst hinter hal/ (ADR-001)
+#include "hal/pros/pros_log_sink.hpp"           // Log-Datei auf der SD-Karte (F-05)
+#include "hal/pros/pros_storage.hpp"            // SD-Karte fuer die Tuning-Werte (D-06)
+#include "lemlib/api.hpp"  // prueft nur, dass LemLib einbindbar ist; Aufrufe erst hinter hal/ (ADR-001)
 #include "lemlib_regulator.hpp"
 #include "link_comms.hpp"
 #include "link_test.hpp"
+#include "localization_devices.hpp"  // Sensoren der Lokalisierung aus config/ (D-30)
 #include "match/controller_feedback.hpp"
 #include "match/routine_screen.hpp"
 #include "port_check.hpp"
@@ -82,12 +83,22 @@ frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 // Restzeit/Besitz/Lift-Zustand hinein. Disabled -> Halt bleibt Sache dieses Aufrufs (siehe TODO im Steuer-Task).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 
-// Lokalisierung (D-18, ADR-053): Pose einmal je Takt aus FallbackOdometry. Die Geraete legt D-13 an, sobald Ports (F-09)
-// und Getriebe/Bremsmodus feststehen (TODO(HW)); bis dahin sind alle Zeiger leer und es wird nicht gerechnet. Ebenso, solange
-// config::localization nicht gemessene Werte (NaN, Vorzeichen 0) enthaelt: Localization::ready() == false.
+// Lokalisierung (D-18, ADR-053; D-30, ADR-060): Pose einmal je Takt aus Odometrie, optional GPS und Partikelfilter. Die
+// Geraete legt initialize() aus der Port-Tabelle in config/ an; offene Ports oder Werte (NaN, Vorzeichen 0, drive_motor
+// unset) lassen alles wirkungslos: dann wird nicht gerechnet. Anleitung: docs/lokalisierung.md.
 frostbyte::Localization g_localization(config::localization);
-frostbyte::LocalizationDevices
-    g_loc_devices;  // TODO(D-13): &Antrieb L, &Antrieb R, &Track par, &Track quer, &IMU, &GPS, &Track par 2, &IMU2
+frostbyte::LocalizationDevices g_loc_devices;
+frostbyte::DistanceBank g_distance;  // je Takt einmal gelesen: Log und Partikelfilter
+frostbyte::RobotSensors g_sensors;
+// Partikelfilter (D-22): statisch (Partikel-Arrays nicht auf den Task-Stack). Fester Startwert des Zufallsgenerators.
+frostbyte::MclLocalizer<config::mcl_particles> g_mcl(config::mcl, 1);
+constexpr frostbyte::MclMounts mcl_mounts{
+    {config::distance.mount[0], config::distance.mount[1], config::distance.mount[2], config::distance.mount[3]}};
+constexpr frostbyte::LocalizationPorts loc_ports =
+    frostbyte::localization_ports(config::port_expect, config::port_expect_count, config::sensors, config::drive_motor);
+frostbyte::SharedLocalizationView g_loc_view;  // Stand fuer das Display
+static_assert(!(config::localization_screen && config::link_enabled && config::link_selftest),
+              "localization_screen und link_selftest benutzen dieselbe Display-Zeile");
 // Taktzeit der Lokalisierung (GPS-Tempo-Grenze, D-20) muss zum Steuertakt passen.
 static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &&
                   control_period_ms - config::localization.cycle_s * 1000.0 < 1e-9,
@@ -114,6 +125,22 @@ frostbyte::Logger<256> g_log(config::robot_name, FB_COMMIT[0] ? FB_COMMIT : "-")
 
 std::uint32_t micros_u32() { return static_cast<std::uint32_t>(pros::micros()); }
 
+// Stand der Lokalisierung an den Anzeige-Task uebergeben (nur Zahlen kopieren, keine Ausgabe).
+void publish_localization_view() {
+    constexpr const char* missing = frostbyte::localization_missing(loc_ports, config::sensors, config::drive_motor);
+    frostbyte::LocalizationState state = frostbyte::LocalizationState::missing_port;
+    if (!missing) {
+        if (!g_localization.ready())
+            state = frostbyte::LocalizationState::missing_values;
+        else if (!g_localization.started())
+            state = frostbyte::LocalizationState::waiting;
+        else
+            state = g_localization.degraded() ? frostbyte::LocalizationState::fallback
+                                              : frostbyte::LocalizationState::running;
+    }
+    g_loc_view.publish(state, missing, g_localization.pose());
+}
+
 // Ein Steuer-Task fuer alle Phasen. Die Callbacks setzen nur g_phase, damit beim Uebergang
 // Autonomie -> Fahrer kein Regler neu startet. Raster in millis() mit task_delay_until (kein Drift),
 // Jitter aus micros()-Abstaenden. Nach einem Ueberzug wird das Raster uebersprungen statt nachgeholt.
@@ -138,12 +165,16 @@ void control_task(void*) {
         }
         // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
         // im ersten Takt mit gueltigen Rohwerten erfuellt (z. B. erst nach der IMU-Kalibrierung); sonst fortschreiben.
+        g_distance.read();  // auch ohne Odometrie: die Werte stehen im Log (Pruefung vor der Wand, D-29)
         if (g_localization.ready() && g_loc_devices.complete(config::sensors)) {
             if (phase_entered && phase != frostbyte::Phase::Disabled)
                 g_localization.request_reset(frostbyte::Pose{});  // TODO(A-12): Startpose aus der gewaehlten Route
-            g_localization.update(frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale,
-                                                                      config::localization.gps.mount));
+            frostbyte::step_localization(g_localization,
+                                         frostbyte::read_localization_inputs(g_loc_devices, config::localization.scale,
+                                                                             config::localization.gps.mount),
+                                         g_distance, g_mcl, mcl_mounts, config::field_in / 2.0);
         }
+        publish_localization_view();
         // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
@@ -155,6 +186,7 @@ void control_task(void*) {
             if (phase_changed)
                 frostbyte::LogRecord::set_text(
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
+            g_distance.write(rec);
             // Pose und Rueckfall-Token (D-18); das Token bleibt offen, bis eine Zeile es aufgezeichnet hat (ADR-053).
             if (frostbyte::record_with_localization(g_log, rec, g_localization))
                 phase_changed = false;
@@ -207,7 +239,13 @@ void display_task(void*) {
             }
         } else {
             const frostbyte::CycleStatsView v = g_cycle_stats.load();
-            pros::lcd::print(2, "jitter max %lu us", static_cast<unsigned long>(v.jitter_max_us));
+            if constexpr (config::localization_screen) {
+                char line[40];
+                frostbyte::localization_status_text(g_loc_view.load(), line, sizeof line);
+                pros::lcd::print(2, "%s", line);
+            } else {
+                pros::lcd::print(2, "jitter max %lu us", static_cast<unsigned long>(v.jitter_max_us));
+            }
             pros::lcd::print(3, "cpu max %lu us  ueberzuege %lu", static_cast<unsigned long>(v.work_max_us),
                              static_cast<unsigned long>(v.overruns));
         }
@@ -254,6 +292,12 @@ void initialize() {
         (void)frostbyte::link_shared();  // Mutex und Endpunkt hier anlegen, nicht erst im Steuer-Task
     if constexpr (config::port_check_enabled || config::link_test_enabled)
         return;  // nur Pruefprogramm (F-03, L-01): kein Steuer-Task, opcontrol() startet es
+    // Sensoren der Lokalisierung vor dem Steuer-Task anlegen (D-30); nicht im Pruefprogramm oben.
+    g_sensors.create(loc_ports, config::drive_motor, g_loc_devices, g_distance);
+    if (g_sensors.has_imu()) {
+        pros::lcd::set_text(2, "IMU kalibriert: nicht bewegen");
+        g_sensors.calibrate_imus();
+    }
     // Log vor dem Steuer-Task oeffnen (ADR-047); ohne Karte laeuft der Roboter trotzdem, nur ohne Log (Warnung: F-06).
     const bool logging = g_log.open(g_log_sink);
     static pros::Task task(control_task, nullptr, TASK_PRIORITY_MAX - 1, TASK_STACK_DEPTH_DEFAULT, "control");
