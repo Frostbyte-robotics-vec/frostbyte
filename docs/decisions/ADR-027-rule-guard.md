@@ -48,7 +48,10 @@ Der Advisor (Opus) hat vorgegeben: ein einziger getesteter Ausgabeweg in lib/, C
 - **Ausgabeweg:** `guarded_write()` (`lib/util/guarded_output.hpp`) filtert und schreibt. Der Steuer-Task schreibt Motoren nur darüber. `brake` → `stop()` an allen Motoren, `drive_brake` → `stop()` nur am Antrieb, sonst `set_voltage_v()`.
 - **Neue Felder** `claw_v`, `intake_v` am Ende von `GuardCommand`; sie zählen bei Halt als Eingriff.
 - **Restzeit:** Die PROS-Header liefern keine Matchzeit, auch mit Feldsteuerung nicht. `RunClock` (`lib/util/run_clock.hpp`) zählt `kRunLimitS` = 60 s ab Verlassen von Disabled; in Disabled ist die Restzeit NaN.
-- **Ohne Feldsteuerung** (Entscheidung arjanssen, 7. Dez 2026): auch beim Üben Halt nach 60 s. Die Sperre bleibt bis zum Programmneustart. Disabled allein sperrt nicht; ein Lauf, der vor 60 s deaktiviert wird, zählt danach neu.
-- **Folge:** Nach einem vollen 60-s-Lauf fährt erst ein Neustart wieder. Mit Feldsteuerung kann es vom Takt abhängen, ob die eigene Uhr oder das Disabled des Feldes zuerst kommt, also ob die Sperre greift. Am Feld prüfen.
+- **Entscheidung arjanssen (7. Dez 2026):** Auch ohne Feldsteuerung (Üben) Halt nach 60 s.
+- **Software-Annahmen, noch zu bestätigen:** Die Zählung beginnt beim Verlassen von Disabled; ein Wechsel Autonomie → Fahrer ohne Disabled zählt weiter. Die Sperre nach 60 s hält bis zum Programmneustart. Disabled allein sperrt nicht.
+- **Folgen:** Jedes Enable vor Ablauf der 60 s startet die Zählung neu; mit dem Competition-Schalter kann man so insgesamt länger als 60 s fahren. Nach einem vollen 60-s-Lauf (z. B. Autonomous Skills) fährt Driver Skills erst nach einem Neustart.
+- **Eingriffe stehen nicht im Log:** `RULE:<regel>` bedeutet einen Verstoß (`tools/sim_report.py` wertet ihn als Fehler), ein Eingriff verhindert ihn. Ein eigenes Token bräuchte eine neue Log-Entscheidung (eigenes Ticket).
+- Mit Feldsteuerung kann es vom Takt abhängen, ob die eigene Uhr oder das Disabled des Feldes zuerst kommt, also ob die Sperre greift. Am Feld prüfen.
 - **Ausnahme:** `src/port_check.hpp` (F-03) bewegt Motoren am Guard vorbei. Es ist ein Prüfprogramm ohne Steuer-Task, im Match ausgeschaltet.
 - **Halt heißt `stop()` mit dem Bremsmodus des Motors.** Bei coast rollt der Roboter nach 0:00 aus (TODO(HW), Entscheidung Mensch).

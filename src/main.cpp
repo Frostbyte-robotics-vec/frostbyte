@@ -120,7 +120,7 @@ static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &
 // der Logger-Task (niedrige Prioritaet) schreibt sie auf die SD-Karte. 256 Zeilen = ca. 5 s Puffer, wenn die Karte
 // stockt; danach faellt die neueste Zeile weg und die naechste meldet LOGDROP:<n>. Eine Datei je Lauf (/usd/log_NNN.csv).
 // TODO(HW): Schreibpausen der SD-Karte messen (Puffer gross genug?). Gefuellt sind erst t_s, robot, cpu_ms und Phase;
-// Pose, Mechanismen usw. kommen mit den Tickets, die sie im Steuer-Task berechnen (A-10, M-10, F-06).
+// Pose, Mechanismen usw. kommen mit den Tickets, die sie im Steuer-Task berechnen (A-10, F-06).
 frostbyte::hal::ProsLogSink g_log_sink;
 frostbyte::Logger<256> g_log(config::robot_name, FB_COMMIT[0] ? FB_COMMIT : "-");
 
