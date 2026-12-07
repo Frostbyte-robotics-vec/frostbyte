@@ -13,5 +13,10 @@ Status: angenommen (11. Nov 2026), Ticket F-06.
 - Schwellen stehen in `config::health` (config/stacker.hpp, config/runner.hpp), Startwerte (Software-Entscheidung), keine Messung: TODO(HW). Tests setzen eigene Werte.
 - Motornamen kurz halten (Controllerzeile: 15 Zeichen, davon 4 für die Restzeit).
 
-## Offen am Roboter
+## Nachtrag F-11 (7. Dez 2026): Token ins Log
+- `lib/util/health_log.hpp`: `HealthLog` sitzt im Steuer-Task vor dem Logger (Token anhängen, dann `record()`). Es wird als Log an `record_with_localization()` gegeben; so stehen die Health-Token hinter den Lokalisierungs-Token und werden nie abgeschnitten, sondern verschoben.
+- Offene Wechsel stehen in einer festen Warteschlange (8). Nur „letzter geschriebener gegen aktuellen Stand“ zu vergleichen, würde eine Warnung verlieren, die bei voller Log-Schlange kommt und geht. Bei Überlauf bleiben Anfang und Endzustand.
+- Jeder Lauf (neue Datei) beginnt leer: eine aktive Warnung steht erneut darin, offene Wechsel des alten Laufs entfallen. In Disabled wird nichts geloggt und nichts gemerkt.
+- `SharedHealth` hält Warnung und Motor in einem Atomic (vorher zwei: ein Leser konnte ein gemischtes Paar sehen und ein falsches Token schreiben).
+
 Motor-Drosselschwelle und Akkuverhalten unter Last, Kabel ziehen am echten Roboter (Warnung ≤ 200 ms), Lesbarkeit der Controller-Zeile.
