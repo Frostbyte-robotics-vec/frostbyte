@@ -19,6 +19,7 @@
 #include "match/routine_screen.hpp"
 #include "port_check.hpp"
 #include "util/build_info.hpp"
+#include "util/health_log.hpp"
 #include "util/health_monitor.hpp"
 #include "util/rule_guard.hpp"
 
@@ -44,7 +45,7 @@ frostbyte::SharedCycleStats g_cycle_stats;
 
 // Health (F-06, ADR-048): der Health-Task prueft alle 50 ms Motoren, Akku und die Takt-Warnung und veroeffentlicht die
 // wichtigste Warnung; der Controller-Task zeigt sie.
-// TODO(F-05 gemergt): Steuer-Task schreibt bei Aenderung g_health.event_token() ins Log (Feld event). Motoren werden mit
+// Der Steuer-Task schreibt jeden Wechsel ins Log (Feld event, F-11). Motoren werden mit
 // add_motor() eingetragen, sobald es sie gibt (HAL-Instanzen mit Ports: F-09, M-12, M-13); bis dahin pruefen nur Akku und Takt.
 // Schwellen: config::health (TODO(HW) dort).
 frostbyte::HealthMonitor<8> g_health(config::health);
@@ -151,6 +152,8 @@ void control_task(void*) {
     std::uint32_t cycle_index = 0;  // Takte seit Start, bestimmt die Logzeile alle 20 ms
     std::uint32_t last_work_us = 0;
     bool phase_changed = false;
+    // Health-Token (F-11): nimmt die Namen aus g_health, die nach dem Start fest sind; den Stand nur aus g_health_status.
+    static frostbyte::HealthLog health_log(g_log, g_health);
     while (true) {
         const std::uint32_t begin_us = micros_u32();
         loop.begin(begin_us);
@@ -161,6 +164,7 @@ void control_task(void*) {
             phase_changed = true;
             // Maxima je Phase: Ausreisser beim Start (initialize, LCD) sollen den Fahrbetrieb nicht ueberdecken.
             loop.reset_stats();
+            health_log.new_run();  // neue Logdatei: eine noch aktive Warnung wieder eintragen
             last_phase = phase;
         }
         // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
@@ -175,6 +179,8 @@ void control_task(void*) {
                                          g_distance, g_mcl, mcl_mounts, config::field_in / 2.0);
         }
         publish_localization_view();
+        if (phase != frostbyte::Phase::Disabled)
+            health_log.observe(g_health_status.load());  // jeden Takt, geschrieben wird mit der naechsten Logzeile
         // TODO: Logik, Regler, Motoren schreiben (je nach phase).
         // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
@@ -188,7 +194,7 @@ void control_task(void*) {
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
             g_distance.write(rec);
             // Pose und Rueckfall-Token (D-18); das Token bleibt offen, bis eine Zeile es aufgezeichnet hat (ADR-053).
-            if (frostbyte::record_with_localization(g_log, rec, g_localization))
+            if (frostbyte::record_with_localization(health_log, rec, g_localization))
                 phase_changed = false;
         }
         ++cycle_index;
