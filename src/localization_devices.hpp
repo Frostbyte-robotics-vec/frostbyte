@@ -39,6 +39,8 @@ public:
     }
 
     // Motoren der Ausgabestufe (M-10). nullptr = nicht angelegt (Port oder drive_motor in config/ offen).
+    // TODO(M-12, M-13): Wer Lift, Arm, Claw oder Intake einen Port gibt, trägt den Motor hier ein. Sonst läge er
+    // nicht hinter dem Guard (guarded_write schreibt nur, was hier steht).
     OutputMotors output_motors() {
         OutputMotors m;
         if (left_.size() && right_.size()) {
