@@ -5,6 +5,8 @@ out/
 __pycache__/
 *.pyc
 bin/
+# Lokale Roboterwahl fuer den PROS-Knopf (F-17)
+robot.local.mk
 .d/
 .vscode/
 .cache/
