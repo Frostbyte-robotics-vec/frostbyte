@@ -20,6 +20,7 @@ inline DeviceKind to_device_kind(pros::DeviceType t) {
         case pros::DeviceType::rotation: return DeviceKind::rotation;
         case pros::DeviceType::imu: return DeviceKind::imu;
         case pros::DeviceType::gps: return DeviceKind::gps;
+        case pros::DeviceType::distance: return DeviceKind::distance;
         default: return DeviceKind::other;
     }
 }

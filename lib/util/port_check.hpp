@@ -9,7 +9,7 @@
 // src/port_check.hpp. Ohne Eintrag in der Erwartung gilt ein Port als leer; ein dort gefundenes Geraet ist "unexpected".
 namespace frostbyte {
 
-enum class DeviceKind : unsigned char { none, motor, rotation, imu, gps, other };
+enum class DeviceKind : unsigned char { none, motor, rotation, imu, gps, distance, other };
 
 struct PortExpect {
     int port;  // 1..21; negativ = Motor umgekehrt eingetragen (PROS-Konvention wie in config/), geprueft wird der Betrag
