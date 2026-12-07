@@ -34,8 +34,13 @@ std::string text_after_two_polls(HealthMonitor<N>& monitor) {
     return monitor.text(s, buf, sizeof buf);
 }
 
+// Eigene Werte statt der Standardwerte der Struktur: ändert sich ein Standard, ändert sich kein Test still.
 HealthConfig cfg() {
     HealthConfig c;
+    c.temp_warn_c = 55.0;
+    c.temp_clear_c = 50.0;
+    c.battery_warn_v = 11.0;
+    c.battery_clear_v = 11.5;
     c.lost_polls = 2;
     return c;
 }
