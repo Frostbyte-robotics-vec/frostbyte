@@ -7,6 +7,7 @@
 #include "core/control_loop.hpp"
 #include "core/logger.hpp"                      // Log v1: Schlange Steuer-Task -> Logger-Task -> SD (F-05, ADR-047)
 #include "estimation/localization.hpp"          // Pose je Takt (D-18)
+#include "hal/pros/pros_controller_input.hpp"   // Sticks und Tasten (D-33)
 #include "hal/pros/pros_controller_output.hpp"  // Vibration und Anzeige am Controller (C-04)
 #include "hal/pros/pros_log_sink.hpp"           // Log-Datei auf der SD-Karte (F-05)
 #include "hal/pros/pros_storage.hpp"            // SD-Karte fuer die Tuning-Werte (D-06)
@@ -16,6 +17,7 @@
 #include "link_test.hpp"
 #include "localization_devices.hpp"  // Sensoren der Lokalisierung aus config/ (D-30)
 #include "match/controller_feedback.hpp"
+#include "match/driver_drive.hpp"
 #include "match/routine_screen.hpp"
 #include "port_check.hpp"
 #include "util/build_info.hpp"
@@ -86,6 +88,9 @@ frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 // noch unbekannt (sichere Standardwerte in GuardInput); Lift, Arm, Claw und Intake haben noch keine Ports (TODO(HW)).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
 
+// Fahrerfahren (D-33): Profil 0 aus config/. Gelesen und gerechnet wird nur im Steuer-Task.
+frostbyte::DriverDrive g_driver(config::bindings, config::bindings_count, config::profiles, config::profile_count);
+
 // Lokalisierung (D-18, ADR-053; D-30, ADR-060): Pose einmal je Takt aus Odometrie, optional GPS und Partikelfilter. Die
 // Geraete legt initialize() aus der Port-Tabelle in config/ an; offene Ports oder Werte (NaN, Vorzeichen 0, drive_motor
 // unset) lassen alles wirkungslos: dann wird nicht gerechnet. Anleitung: docs/lokalisierung.md.
@@ -155,6 +160,7 @@ void control_task(void*) {
     std::uint32_t last_work_us = 0;
     bool phase_changed = false;
     frostbyte::RunClock run_clock;
+    static frostbyte::hal::ProsControllerInput controller_input;
     // Health-Token (F-11): nimmt die Namen aus g_health, die nach dem Start fest sind; den Stand nur aus g_health_status.
     static frostbyte::HealthLog health_log(g_log, g_health);
     while (true) {
@@ -184,8 +190,9 @@ void control_task(void*) {
         publish_localization_view();
         if (phase != frostbyte::Phase::Disabled)
             health_log.observe(g_health_status.load());  // jeden Takt, geschrieben wird mit der naechsten Logzeile
-        // TODO(D-33): Fahrbefehle in want fuellen (left_v/right_v). Motoren nie am Guard vorbei schreiben.
-        const frostbyte::GuardCommand want{};
+        // Fahrbefehl (D-33), nur in der Fahrerphase; Autonomie folgt mit A-12. Motoren nie am Guard vorbei schreiben.
+        const frostbyte::GuardCommand want =
+            g_driver.update(phase == frostbyte::Phase::Driver, controller_input.read(), pros::millis() / 1000.0);
         frostbyte::GuardInput guard_in;
         guard_in.disabled = phase == frostbyte::Phase::Disabled;
         guard_in.remaining_s = run_clock.update(!guard_in.disabled, pros::millis());
