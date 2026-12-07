@@ -300,8 +300,11 @@ static_assert(frostbyte::drive_rows_match(port_expect_table, port_expect_count),
 
 // Antriebsmotoren als Encoder der Lokalisierung (D-30): Getriebeeinsatz (red_100, green_200, blue_600) und Verhalten bei
 // stop() (coast, brake, hold). unset = die Motoren werden nicht angelegt, die Lokalisierung rechnet dann nicht.
-// Getriebeeinsatz: gruen (Angabe des Teams, 07.12.). TODO(HW): Bremsmodus waehlen (D-16).
-inline constexpr frostbyte::DriveMotorSetup drive_motor{.gear = frostbyte::MotorGear::green_200};
+// Getriebeeinsatz: gruen (Angabe des Teams, 07.12.). Bremsmodus: coast wie letzte Saison (Team, 07.12., D-32/D-33).
+// Erst mit beiden Werten legt das Programm die Antriebsmotoren an, der Roboter kann dann fahren.
+// TODO(HW): Auslaufen beim Loslassen und Halt nach 0:00 am Roboter pruefen (D-33, M-10).
+inline constexpr frostbyte::DriveMotorSetup drive_motor{.gear = frostbyte::MotorGear::green_200,
+                                                        .stop = frostbyte::MotorStopMode::coast};
 // true: das Brain-Display zeigt in den Zeilen 2/3 den Stand der Lokalisierung (was fehlt bzw. Pose) statt der
 // Takt-Statistik (F-04). Zum Einrichten einschalten, im Match false.
 inline constexpr bool localization_screen = false;
