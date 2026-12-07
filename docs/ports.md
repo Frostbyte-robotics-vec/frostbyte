@@ -4,9 +4,9 @@ Gerät, Port, Drehrichtung und Getriebeeinsatz beider Roboter (F-07). Die Werte 
 (`port_expect_table`); ein Test (`test/test_port_table.cpp`) prüft, dass Tabelle und config übereinstimmen, dass kein Port doppelt
 vorkommt und dass keine Ports außerhalb von `config/` stehen.
 
-**Stand 07.12.:** Antrieb (4 Motoren je Seite, grün) und Radio sind Angaben des Teams, noch **nicht** am Roboter bestätigt; alles andere
-steht auf `TODO(HW)`, geraten wird nichts. Erst ein Roboter ist verkabelt; laut Team werden beide identisch, die Werte stehen darum
-bei beiden. Die Verkabelung ist vorläufig. Bestätigung mit `port_check` (F-03) in F-09.
+**Stand 07.12.:** Am ersten verkabelten Roboter (Brain-Aufkleber „1“, gebaut mit `ROBOT=stacker`) sind Antrieb (4 Motoren je Seite, grün
+laut Team) und Radio mit `port_check` bestätigt. Beim Runner stehen dieselben Werte als Plan (beide Roboter werden laut Team
+identisch), dort **nicht** bestätigt. Alles andere steht auf `TODO(HW)`, geraten wird nichts. Die Verkabelung ist vorläufig.
 
 Spalten: **Port** 1 bis 21 (`TODO(HW)` = offen). **Drehrichtung** ist die Richtung, in die der Motor mit positiver Spannung die
 Mechanik bewegt (`Bewegung` in `port_check`); ein umgekehrter Motor steht in config/ mit negativem Port. **Getriebe** ist die
@@ -14,15 +14,15 @@ Patrone (rot 100 / grün 200 / blau 600 RPM). **Quelle** nennt, woher der Wert s
 
 | Roboter | Gerät | Art | Port | Drehrichtung | Getriebe | Quelle |
 |---|---|---|---|---|---|---|
-| stacker | Antrieb L1 | Motor | 1 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb L2 | Motor | 2 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb L3 | Motor | 6 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb L4 | Motor | 7 | positiv = Rad vorwaerts | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb R1 | Motor | 11 | positiv = Rad vorwaerts | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb R2 | Motor | 12 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb R3 | Motor | 13 | positiv = Rad vorwaerts | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Antrieb R4 | Motor | 14 | positiv = Rad vorwaerts | gruen (200) | Angabe Team 07.12., Bench-Test offen (F-09) |
-| stacker | Radio | Radio | 21 | – | – | Angabe Team 07.12., Bench-Test offen (F-09) |
+| stacker | Antrieb L1 | Motor | 1 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb L2 | Motor | 2 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb L3 | Motor | 6 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb L4 | Motor | 7 | positiv = Rad vorwaerts | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb R1 | Motor | 11 | positiv = Rad vorwaerts | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb R2 | Motor | 12 | positiv = Rad vorwaerts (Motor umgekehrt) | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb R3 | Motor | 13 | positiv = Rad vorwaerts | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Antrieb R4 | Motor | 14 | positiv = Rad vorwaerts | gruen (200) | Bench-Test 07.12. (F-09): Richtung bestätigt |
+| stacker | Radio | Radio | 21 | – | – | Scan 07.12. (F-09) |
 | stacker | Track par | Rotation | TODO(HW) | – | – | offen (F-09): Tracking-Rad parallel (Odometrie) |
 | stacker | Track quer | Rotation | TODO(HW) | – | – | offen (F-09): Tracking-Rad quer (Odometrie) |
 | stacker | IMU | IMU | TODO(HW) | – | – | offen (F-09): Inertialsensor |

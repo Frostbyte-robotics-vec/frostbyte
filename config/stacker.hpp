@@ -262,18 +262,18 @@ inline constexpr frostbyte::IntakeConfig intake{.run_v = 10.0,
 // port_check (F-03): Erwartung je Port (Port mit Vorzeichen, Art, Name, Bewegungstext fuer +Spannung). Leer, bis die
 // Ports feststehen (F-07). Mit port_check_enabled = true startet der Roboter nur das Pruefprogramm (src/port_check.hpp); im Match false.
 // TODO(HW): Eintraege aus docs/ports.md (F-07) uebernehmen; Ports und Richtungen werden nicht geraten.
-// Port-Tabelle (F-07, docs/ports.md). Antrieb und Radio: Angabe des Teams (07.12.), Bench-Test offen; alle anderen sind offen (unassigned_port).
+// Port-Tabelle (F-07, docs/ports.md). Antrieb und Radio: am 07.12. bestaetigt (F-09); alle anderen sind offen (unassigned_port).
 // Negativer Port = Motor umgekehrt (PROS-Konvention). Die Eintraege hier und die Zeilen in docs/ports.md muessen uebereinstimmen (Test).
 inline constexpr frostbyte::PortExpect port_expect_table[] = {
-    {-1, frostbyte::DeviceKind::motor, "Antrieb L1", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {-2, frostbyte::DeviceKind::motor, "Antrieb L2", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {-6, frostbyte::DeviceKind::motor, "Antrieb L3", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {7, frostbyte::DeviceKind::motor, "Antrieb L4", "Rad vorwaerts"},    // TODO(HW) Puls offen (F-09)
-    {11, frostbyte::DeviceKind::motor, "Antrieb R1", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {-12, frostbyte::DeviceKind::motor, "Antrieb R2", "Rad vorwaerts"},  // TODO(HW) Puls offen (F-09)
-    {13, frostbyte::DeviceKind::motor, "Antrieb R3", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {14, frostbyte::DeviceKind::motor, "Antrieb R4", "Rad vorwaerts"},   // TODO(HW) Puls offen (F-09)
-    {21, frostbyte::DeviceKind::other, "Radio", nullptr},                // TODO(HW) Bench-Test offen (F-09)
+    {-1, frostbyte::DeviceKind::motor, "Antrieb L1", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-2, frostbyte::DeviceKind::motor, "Antrieb L2", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-6, frostbyte::DeviceKind::motor, "Antrieb L3", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {7, frostbyte::DeviceKind::motor, "Antrieb L4", "Rad vorwaerts"},    // bestaetigt 07.12. (F-09, Puls)
+    {11, frostbyte::DeviceKind::motor, "Antrieb R1", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-12, frostbyte::DeviceKind::motor, "Antrieb R2", "Rad vorwaerts"},  // bestaetigt 07.12. (F-09, Puls)
+    {13, frostbyte::DeviceKind::motor, "Antrieb R3", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {14, frostbyte::DeviceKind::motor, "Antrieb R4", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {21, frostbyte::DeviceKind::other, "Radio", nullptr},                // am Port gefunden 07.12. (F-09, Scan)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Track par", nullptr},       // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Track quer", nullptr},      // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::imu, "IMU", nullptr},                  // TODO(HW)
