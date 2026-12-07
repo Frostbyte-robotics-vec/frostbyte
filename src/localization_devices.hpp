@@ -37,6 +37,16 @@ public:
                 dist.sensor[i] = &distance_[i].emplace(sensor_port(p.distance[i]));
     }
 
+    // Nach create(), vor dem Start des Steuer-Tasks: IMUs nacheinander kalibrieren (blockiert je etwa 2 s). Ohne das
+    // lieferte die IMU keinen Bezug. Ein Fehlschlag ist nicht fatal: Localization wartet bzw. geht in den Rückfall.
+    bool has_imu() const { return imu_.has_value() || imu2_.has_value(); }
+    void calibrate_imus() {
+        if (imu_)
+            imu_->calibrate();
+        if (imu2_)
+            imu2_->calibrate();
+    }
+
 private:
     static std::uint8_t sensor_port(int port) { return static_cast<std::uint8_t>(port_abs(port)); }
     static pros::v5::MotorGears gearset(MotorGear g) {

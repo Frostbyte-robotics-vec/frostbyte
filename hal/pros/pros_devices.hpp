@@ -66,6 +66,10 @@ class ProsImu : public Imu {
 public:
     explicit ProsImu(std::uint8_t port) : imu_(port) {}
 
+    // Kalibriert etwa 2 s und blockiert so lange (PROS: höchstens 3 s). Nur in initialize(), nie im Steuer-Task; der
+    // Roboter muss dabei stillstehen. false: Sensor fehlt oder PROS meldet einen Fehler.
+    bool calibrate() { return imu_.reset(true) == 1; }
+
     // TODO(HW): PROS zählt Heading 0..360 im Uhrzeigersinn; Vorzeichen zur Feldkonvention am Roboter prüfen.
     double heading_deg() const override { return wrap_deg(imu_.get_heading()); }
     bool calibrating() const override { return imu_.is_calibrating(); }

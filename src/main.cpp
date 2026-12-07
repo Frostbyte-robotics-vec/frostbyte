@@ -294,6 +294,10 @@ void initialize() {
         return;  // nur Pruefprogramm (F-03, L-01): kein Steuer-Task, opcontrol() startet es
     // Sensoren der Lokalisierung vor dem Steuer-Task anlegen (D-30); nicht im Pruefprogramm oben.
     g_sensors.create(loc_ports, config::drive_motor, g_loc_devices, g_distance);
+    if (g_sensors.has_imu()) {
+        pros::lcd::set_text(2, "IMU kalibriert: nicht bewegen");
+        g_sensors.calibrate_imus();
+    }
     // Log vor dem Steuer-Task oeffnen (ADR-047); ohne Karte laeuft der Roboter trotzdem, nur ohne Log (Warnung: F-06).
     const bool logging = g_log.open(g_log_sink);
     static pros::Task task(control_task, nullptr, TASK_PRIORITY_MAX - 1, TASK_STACK_DEPTH_DEFAULT, "control");

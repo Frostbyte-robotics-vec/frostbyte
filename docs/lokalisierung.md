@@ -26,14 +26,15 @@ git pull
 python3 tools/format.py --check
 cmake -S test -B build-test && cmake --build build-test && ctest --test-dir build-test
 make ROBOT=stacker          # oder runner
-pros upload --slot 1        # USB-Kabel am Brain; Slot-Belegung: docs/release.md
+pros upload bin/stacker/monolith.bin --target v5 --slot 1 --name stacker     # USB-Kabel am Brain; Runner entsprechend
 ```
-Vor dem Upload prüfen, dass zuletzt der richtige Roboter gebaut wurde; die Ausgabe liegt in `bin/<roboter>/`.
-Wenn `pros upload` nicht die erwartete Datei nimmt: `pros upload bin/stacker/monolith.bin --slot 1` (TODO(HW): am Brain
-bestätigen, L-05).
+**Immer die Datei nennen.** Ein `pros upload` ohne Datei sucht `bin/monolith.bin`, gebaut wird aber nach `bin/<roboter>/`
+(ADR-003): es lädt dann nichts oder einen alten Stand. Auf dem Mac liegt `pros` in der VS-Code-Erweiterung, nicht im PATH:
+`~/Library/Application Support/Code/User/globalStorage/sigbots.pros/install/pros-cli-macos/pros` (ebenso der Compiler unter
+`…/pros-toolchain-macos/bin`, der für `make` in den PATH muss). Am Brain noch nicht ausprobiert (L-05).
 
 ## 3. Prüfen
-Roboter beim Einschalten nicht bewegen (IMU kalibriert). Die Startpose ist x 0, y 0, Kurs 0 = Feldmitte, Blick in +x-Richtung.
+Roboter beim Programmstart etwa 3 s nicht bewegen: das Programm kalibriert die IMU („IMU kalibriert: nicht bewegen“). Die Startpose ist x 0, y 0, Kurs 0 = Feldmitte, Blick in +x-Richtung.
 Display Zeile 2:
 
 | Anzeige | Bedeutung |
@@ -55,6 +56,8 @@ Roboter an bekannten Stellen, `gx_in`/`gy_in` im Log vergleichen.
 ## 5. Distanzsensoren und Partikelfilter dazu
 Ports „Dist vorn/hinten/links/rechts“, `sensors.distance_count` = Zahl der eingetragenen Ports, `distance.mount` je Sensor
 messen, dann erst `mcl.enabled = true`. Vorher klären:
+- Startpose: jeder Lauf beginnt bei (0, 0, 0), die Startpose aus der Route fehlt noch (A-12). Den Roboter für den Test in
+  die Feldmitte mit Blick in +x stellen, sonst sucht der Filter an der falschen Stelle.
 - Feldmaß: `config/field_size.hpp` sagt 144 in (wie `field/field.json`); das echte Feld hat womöglich 140,5 in (SIM-33). Mit
   falschem Maß zieht der Filter die Pose falsch.
 - Rechenzeit am Brain ist nicht gemessen: Display Zeile 3 (`cpu max`, `ueberzuege`) beobachten.

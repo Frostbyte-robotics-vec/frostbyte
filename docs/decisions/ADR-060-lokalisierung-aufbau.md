@@ -20,5 +20,8 @@ nie aufgerufen. Werte eintragen und flashen hätte nicht genügt.
   eine erzeugte Tabelle bringt, kann das Maß dorthin wandern.
 
 ## Folgen
+- `RobotSensors` besitzt die beiden Antriebsmotoren. Das spätere Fahr-Ticket benutzt diese Objekte weiter; ein zweiter
+  `ProsMotor` auf demselben Port mit anderem Getriebe oder Bremsmodus würde die Einstellung überschreiben.
+- `initialize()` blockiert je IMU etwa 2 s (Kalibrierung).
 - Mit den heutigen offenen Werten ändert sich am Roboter nur: Distanz-Spalten bleiben leer, die Lokalisierung rechnet nicht.
 - Nicht auf Hardware geprüft: IMU-Kalibrierung beim Start, GPS-Konvention, Rechenzeit des Filters.
