@@ -27,6 +27,8 @@ public:
         return true;
     }
     int size() const { return size_; }
+    // Der einzelne Motor (0 <= i < size()), z. B. für den HealthMonitor (F-19); nach dem Aufbau unveränderlich.
+    const Motor* member(int i) const { return slots_[i].motor; }
     int healthy_count() const {
         int n = 0;
         for (int i = 0; i < size_; ++i)
