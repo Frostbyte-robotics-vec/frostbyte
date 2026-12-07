@@ -123,7 +123,7 @@ TEST_CASE("config: Port-Tabelle Runner stimmt mit docs/ports.md ueberein") {
 // Treffer: PROS-Geraet oder HAL-Wrapper mit Zahl direkt im Konstruktor, oder pros::c::-Aufruf mit Port-Literal.
 const std::regex& port_literal() {
     static const std::regex r(
-        R"((pros::(Motor|Rotation|Imu|Gps|Distance|Optical|Vision)|Pros(Motor|Rotation|Imu|Gps))\s*\w*\s*[({]\s*-?\d|pros::c::\w+\(\s*-?\d)");
+        R"((pros::(Motor|Rotation|Imu|Gps|Distance|Optical|Vision)|Pros(Motor|Rotation|Imu|Gps|Distance))\s*\w*\s*[({]\s*-?\d|pros::c::\w+\(\s*-?\d)");
     return r;
 }
 

@@ -1,0 +1,64 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "estimation/localization_setup.hpp"
+#include "hal/pros/pros_devices.hpp"
+
+// PROS-Geräte der Lokalisierung (D-30, ADR-060). create() einmal in initialize(), vor dem Start des Steuer-Tasks; kein new.
+// Angelegt wird nur, was localization_ports() mit einem Port != 0 nennt (Ports und Ausstattung aus config/).
+namespace frostbyte {
+
+class RobotSensors {
+public:
+    void create(const LocalizationPorts& p, const DriveMotorSetup& motor, LocalizationDevices& loc,
+                DistanceBank& dist) {
+        // Motoren: das Vorzeichen des Ports kehrt die Richtung um (PROS). Sensoren: Betrag, die Richtung steht in
+        // config::localization.scale (eine Quelle, sonst würde sie zweimal gedreht).
+        if (drive_motor_set(motor) && p.left && p.right) {
+            loc.left = &left_.emplace(static_cast<std::int8_t>(p.left), gearset(motor.gear), brake(motor.stop));
+            loc.right = &right_.emplace(static_cast<std::int8_t>(p.right), gearset(motor.gear), brake(motor.stop));
+        }
+        if (p.parallel)
+            loc.parallel = &parallel_.emplace(sensor_port(p.parallel));
+        if (p.perpendicular)
+            loc.perpendicular = &perpendicular_.emplace(sensor_port(p.perpendicular));
+        if (p.parallel2)
+            loc.parallel2 = &parallel2_.emplace(sensor_port(p.parallel2));
+        if (p.imu)
+            loc.imu = &imu_.emplace(sensor_port(p.imu));
+        if (p.imu2)
+            loc.imu2 = &imu2_.emplace(sensor_port(p.imu2));
+        if (p.gps)
+            loc.gps = &gps_.emplace(sensor_port(p.gps));
+        for (int i = 0; i < kDistanceSides; ++i)
+            if (p.distance[i])
+                dist.sensor[i] = &distance_[i].emplace(sensor_port(p.distance[i]));
+    }
+
+private:
+    static std::uint8_t sensor_port(int port) { return static_cast<std::uint8_t>(port_abs(port)); }
+    static pros::v5::MotorGears gearset(MotorGear g) {
+        if (g == MotorGear::red_100)
+            return pros::v5::MotorGears::red;
+        return g == MotorGear::green_200 ? pros::v5::MotorGears::green : pros::v5::MotorGears::blue;
+    }
+    static pros::v5::MotorBrake brake(MotorStopMode m) {
+        if (m == MotorStopMode::hold)
+            return pros::v5::MotorBrake::hold;
+        return m == MotorStopMode::brake ? pros::v5::MotorBrake::brake : pros::v5::MotorBrake::coast;
+    }
+
+    std::optional<hal::ProsMotor> left_;
+    std::optional<hal::ProsMotor> right_;
+    std::optional<hal::ProsRotation> parallel_;
+    std::optional<hal::ProsRotation> perpendicular_;
+    std::optional<hal::ProsRotation> parallel2_;
+    std::optional<hal::ProsImu> imu_;
+    std::optional<hal::ProsImu> imu2_;
+    std::optional<hal::ProsGps> gps_;
+    std::optional<hal::ProsDistance> distance_[kDistanceSides];
+};
+
+}  // namespace frostbyte

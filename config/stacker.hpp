@@ -6,6 +6,7 @@
 
 #include "control/motion_controller.hpp"
 #include "estimation/localization.hpp"
+#include "estimation/localization_setup.hpp"
 #include "estimation/mcl_localizer.hpp"
 #include "match/driver_map.hpp"
 #include "match/route_player.hpp"
@@ -274,11 +275,25 @@ inline constexpr frostbyte::PortExpect port_expect_table[] = {
     {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Claw", "Claw zu"},             // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Lift", "Lift hoch"},           // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Lift Sensor", nullptr},     // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist vorn", nullptr},       // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist hinten", nullptr},     // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist links", nullptr},      // TODO(HW)
+    {frostbyte::unassigned_port, frostbyte::DeviceKind::distance, "Dist rechts", nullptr},     // TODO(HW)
 };
 inline constexpr const frostbyte::PortExpect* port_expect = port_expect_table;
 inline constexpr int port_expect_count = sizeof(port_expect_table) / sizeof(port_expect_table[0]);
 static_assert(frostbyte::port_table_check(port_expect_table, port_expect_count) == frostbyte::PortIssue::ok,
               "Port-Tabelle: doppelter oder ungueltiger Port");
+static_assert(frostbyte::distance_ports_match(port_expect_table, port_expect_count, sensors),
+              "sensors.distance_count passt nicht zur Zahl der Distanzsensor-Ports (oder 0 = aus)");
+
+// Antriebsmotoren als Encoder der Lokalisierung (D-30): Getriebeeinsatz (red_100, green_200, blue_600) und Verhalten bei
+// stop() (coast, brake, hold). unset = die Motoren werden nicht angelegt, die Lokalisierung rechnet dann nicht.
+// TODO(HW): eingebauten Getriebeeinsatz ablesen; Bremsmodus waehlen (D-16).
+inline constexpr frostbyte::DriveMotorSetup drive_motor{};
+// true: das Brain-Display zeigt in den Zeilen 2/3 den Stand der Lokalisierung (was fehlt bzw. Pose) statt der
+// Takt-Statistik (F-04). Zum Einrichten einschalten, im Match false.
+inline constexpr bool localization_screen = false;
 inline constexpr bool port_check_enabled = false;
 
 // Funk-Link-Test (L-01, ADR-041): Pinger schickt Pings, Reflektor schickt sie zurueck. Mit link_test_enabled = true startet der
