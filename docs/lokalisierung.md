@@ -33,6 +33,9 @@ pros upload bin/stacker/monolith.bin --target v5 --slot 1 --name stacker     # U
 `~/Library/Application Support/Code/User/globalStorage/sigbots.pros/install/pros-cli-macos/pros` (ebenso der Compiler unter
 `…/pros-toolchain-macos/bin`, der für `make` in den PATH muss). Am Brain noch nicht ausprobiert (L-05).
 
+**Mit dem PROS-Knopf** (F-17): einmal die Datei `robot.local.mk` im Wurzelverzeichnis anlegen, Inhalt `ROBOT ?= stacker` (bzw.
+`runner`). Dann baut „Build & Upload“ diesen Roboter und lädt ihn hoch. Achtung: immer diesen, auch wenn der andere angeschlossen ist.
+
 ## 3. Prüfen
 Roboter beim Programmstart etwa 3 s nicht bewegen: das Programm kalibriert die IMU („IMU kalibriert: nicht bewegen“). Die Startpose ist x 0, y 0, Kurs 0 = Feldmitte, Blick in +x-Richtung.
 Display Zeile 2:
