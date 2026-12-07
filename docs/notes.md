@@ -56,4 +56,4 @@ Kurze Einträge, neueste oben: Datum · Ticket · Erkenntnis. Jede KI-Sitzung li
 
 2026-12-06 · D-27 · `tuning_import.py modell --still` lehnt Simulationslogs mit Realprofil ab („Roboter steht nicht: x_in ändert sich um 0.52 in“): die Schätzpose der Simulation rauscht im Stand mehr als STILL_MAX_POSE_IN (0,5 in), weil GPS-Rauschen (sigma 0,5 in) in die Pose fusioniert wird. Echte Roboterlogs mit festem Pose-Ausgang sind der Zweck. Zum Prüfen der Kette Simulation → Schätzer ruft man `estimate_distance(zeilen)` direkt auf (Sim-Log mit Distanz-Sensoren: sigma_in 0,304 gegen 0,3 im Modell, Aussetzer 1,8 % gegen 2 %).
 
-2026-12-07 · D-31 · In einem frischen Checkout oder Worktree scheitert `make ROBOT=… -j8` mit „No rule to make target bin/<roboter>“. Abhilfe: vorher `mkdir -p bin` oder ohne `-j` bauen.
+2026-12-07 · D-31 · In einem frischen Checkout oder Worktree scheitert `make ROBOT=… -j8` mit „No rule to make target bin/<roboter>“. Abhilfe: vorher `mkdir -p bin` und ohne `-j` bauen (nur beides zusammen getestet).

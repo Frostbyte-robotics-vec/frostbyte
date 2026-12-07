@@ -26,4 +26,6 @@ Fällt einer aus, darf der Encoderwert der Seite nicht springen.
   das Fahr-Ticket (D-33) steuert über diese Gruppen.
 - Ein Motor, der zwischen zwei Takten unbemerkt neu startet, verschiebt den Wert einmalig um seinen Anteil.
 - Den Ausfall eines einzelnen Motors zeigt noch keine Anzeige: dafür müssen die Motoren einzeln in den HealthMonitor.
+- In den HealthMonitor gehören die einzelnen `ProsMotor`, nie die Gruppe: deren `connected()` und `position_deg()`
+  ändern den Zustand, ein zweiter Task wäre ein Data Race mit dem Steuer-Task.
 - Nicht auf Hardware geprüft: Verhalten von `is_installed()` und `get_position()` beim Ziehen eines Motorkabels.
