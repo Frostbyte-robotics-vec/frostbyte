@@ -5,10 +5,12 @@ Greifen, Setzen und Fahren liegen auf beiden Robotern auf denselben Tasten. Jede
 
 ## stacker
 
+Sticks nach dem Startprofil „Tank“ (Tank):
+
 | Taste | Aktion |
 | --- | --- |
-| Linker Stick (hoch/runter) | Fahren vor/zurück |
-| Rechter Stick (links/rechts) | Drehen |
+| Linker Stick (hoch/runter) | Linke Seite vor/zurück |
+| Rechter Stick (hoch/runter) | Rechte Seite vor/zurück |
 | R1 | Greifen |
 | R2 | Setzen |
 | L1 | Cup drehen |
@@ -18,19 +20,24 @@ Greifen, Setzen und Fahren liegen auf beiden Robotern auf denselben Tasten. Jede
 | X | Fahrassistenz an/aus (startet aus) |
 | Y | Endgame-Modus (Lift einfahren + Hold) |
 
-Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen):
+Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen; das erste gilt beim Start):
 
-| Profil | Totzone | Exponent | Höchstgeschwindigkeit |
-| --- | --- | --- | --- |
-| Standard | 0.05 | 2.0 | 1.00 |
-| Vorsichtig | 0.08 | 3.0 | 0.70 |
+| Profil | Sticks | Totzone | Exponent | Höchstgeschwindigkeit |
+| --- | --- | --- | --- | --- |
+| Tank | Tank | 0.05 | 1.0 | 1.00 |
+| Tank vorsichtig | Tank | 0.08 | 3.0 | 0.70 |
+| Arcade | Arcade | 0.05 | 2.0 | 1.00 |
+
+Tank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite. Arcade: linker Stick hoch/runter fährt, rechter Stick links/rechts dreht.
 
 ## runner
 
+Sticks nach dem Startprofil „Tank“ (Tank):
+
 | Taste | Aktion |
 | --- | --- |
-| Linker Stick (hoch/runter) | Fahren vor/zurück |
-| Rechter Stick (links/rechts) | Drehen |
+| Linker Stick (hoch/runter) | Linke Seite vor/zurück |
+| Rechter Stick (hoch/runter) | Rechte Seite vor/zurück |
 | R1 | Greifen |
 | R2 | Setzen |
 | L1 | Cup drehen |
@@ -39,10 +46,13 @@ Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen):
 | A | Toggle setzen |
 | X | Fahrassistenz an/aus (startet aus) |
 
-Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen):
+Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen; das erste gilt beim Start):
 
-| Profil | Totzone | Exponent | Höchstgeschwindigkeit |
-| --- | --- | --- | --- |
-| Standard | 0.05 | 2.0 | 1.00 |
-| Vorsichtig | 0.08 | 3.0 | 0.70 |
+| Profil | Sticks | Totzone | Exponent | Höchstgeschwindigkeit |
+| --- | --- | --- | --- | --- |
+| Tank | Tank | 0.05 | 1.0 | 1.00 |
+| Tank vorsichtig | Tank | 0.08 | 3.0 | 0.70 |
+| Arcade | Arcade | 0.05 | 2.0 | 1.00 |
+
+Tank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite. Arcade: linker Stick hoch/runter fährt, rechter Stick links/rechts dreht.
 

@@ -23,10 +23,15 @@ struct Binding {
     Button button;
 };
 
-// Ein Fahrerprofil: Kurve (Totzone, Exponent) und Höchstgeschwindigkeit. Werte sind Tuning, keine Wahrheit.
+// Stick-Belegung (D-32). arcade: linker Stick hoch/runter fährt, rechter Stick links/rechts dreht.
+// tank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite; Querachsen ungenutzt.
+enum class StickLayout : unsigned char { arcade, tank };
+
+// Ein Fahrerprofil: Stick-Belegung, Kurve (Totzone, Exponent) und Höchstgeschwindigkeit. Werte sind Tuning, keine Wahrheit.
 struct DriverProfile {
     const char* name;
     DriveConfig drive;
+    StickLayout sticks = StickLayout::arcade;
 };
 
 struct DriverIntent {
@@ -46,6 +51,7 @@ public:
     void select_profile(int index) { profile_ = std::clamp(index, 0, profile_count_ - 1); }
     int profile_index() const { return profile_; }
     const DriveConfig& drive_config() const { return profiles_[profile_].drive; }
+    StickLayout sticks() const { return profiles_[profile_].sticks; }
 
     // Einmal pro Zyklus mit der aktuellen Eingabe aufrufen.
     DriverIntent update(const ControllerInput& in) {
@@ -61,11 +67,19 @@ public:
         out.assist_enabled = assist_;
 
         const double db = drive_config().deadband;
-        out.manual_drive = std::fabs(in.left_y) > db || std::fabs(in.right_x) > db;
-        out.drive.forward = in.left_y;
-        out.drive.turn = -in.right_x;  // rechts = im Uhrzeigersinn = negative Drehung
+        const bool tank = sticks() == StickLayout::tank;
+        if (tank) {
+            out.manual_drive = std::fabs(in.left_y) > db || std::fabs(in.right_y) > db;
+            out.drive.left = in.left_y;
+            out.drive.right = in.right_y;
+        } else {
+            out.manual_drive = std::fabs(in.left_y) > db || std::fabs(in.right_x) > db;
+            out.drive.forward = in.left_y;
+            out.drive.turn = -in.right_x;  // rechts = im Uhrzeigersinn = negative Drehung
+        }
         out.drive.slow = out.pressed(Action::slow);
-        out.drive.mode = (out.pressed(Action::hold) && !out.manual_drive) ? DriveMode::hold : DriveMode::arcade;
+        const DriveMode stick_mode = tank ? DriveMode::tank : DriveMode::arcade;
+        out.drive.mode = (out.pressed(Action::hold) && !out.manual_drive) ? DriveMode::hold : stick_mode;
         prev_ = in;
         return out;
     }

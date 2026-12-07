@@ -25,6 +25,14 @@ const DriverProfile kProfiles[] = {
 
 DriverMap test_map() { return DriverMap(kBindings, 5, kProfiles, 2); }
 
+// Profil 0 Tank, Profil 1 Arcade (Testwerte).
+const DriverProfile kTankProfiles[] = {
+    {"tank", {.deadband = 0.1, .exponent = 1.0, .max_speed = 1.0}, StickLayout::tank},
+    {"arcade", {.deadband = 0.1, .exponent = 2.0, .max_speed = 1.0}, StickLayout::arcade},
+};
+
+DriverMap tank_map() { return DriverMap(kBindings, 5, kTankProfiles, 2); }
+
 ControllerInput press(Button b) {
     ControllerInput in;
     in.set(b);
@@ -112,6 +120,67 @@ TEST_CASE("Sticks: links vor/zurück, rechts drehen (rechts = im Uhrzeigersinn =
     CHECK(i.drive.mode == DriveMode::arcade);
     CHECK(i.drive.forward == doctest::Approx(0.8));
     CHECK(i.drive.turn == doctest::Approx(-0.5));
+}
+
+TEST_CASE("Profil ohne Angabe fährt Arcade") {
+    CHECK(kProfiles[0].sticks == StickLayout::arcade);
+    CHECK(test_map().update(ControllerInput{}).drive.mode == DriveMode::arcade);
+}
+
+TEST_CASE("Tank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite") {
+    DriverMap m = tank_map();
+    ControllerInput in;
+    in.left_y = 0.8;
+    in.right_y = -0.6;
+    in.left_x = 0.9;  // Querachsen spielen bei Tank keine Rolle
+    in.right_x = 0.7;
+    DriverIntent i = m.update(in);
+    CHECK(i.drive.mode == DriveMode::tank);
+    CHECK(i.drive.left == doctest::Approx(0.8));
+    CHECK(i.drive.right == doctest::Approx(-0.6));
+    CHECK(i.manual_drive);
+}
+
+TEST_CASE("Tank: manueller Eingriff zählt auch über den rechten Stick, Querachsen nicht") {
+    DriverMap m = tank_map();
+    ControllerInput in;
+    in.right_y = 0.5;
+    CHECK(m.update(in).manual_drive);
+    ControllerInput quer;
+    quer.left_x = 1.0;
+    quer.right_x = 1.0;
+    CHECK_FALSE(m.update(quer).manual_drive);
+    ControllerInput klein;
+    klein.left_y = m.drive_config().deadband * 0.5;
+    klein.right_y = -m.drive_config().deadband * 0.5;
+    CHECK_FALSE(m.update(klein).manual_drive);
+}
+
+TEST_CASE("Tank: HOLD gehalten mit Sticks in der Totzone hält, Stick darüber fährt") {
+    DriverMap m = tank_map();
+    Button hold_btn{};
+    for (int i = 0; i < 5; ++i)
+        if (kBindings[i].action == Action::hold)
+            hold_btn = kBindings[i].button;
+    ControllerInput in = press(hold_btn);
+    CHECK(m.update(in).drive.mode == DriveMode::hold);
+    in.right_y = 0.5;
+    DriverIntent i = m.update(in);
+    CHECK(i.drive.mode == DriveMode::tank);
+    CHECK(i.manual_drive);
+}
+
+TEST_CASE("Profilwechsel wechselt auch die Stick-Belegung") {
+    DriverMap m = tank_map();
+    ControllerInput in;
+    in.left_y = 0.5;
+    in.right_x = 0.4;
+    CHECK(m.update(in).drive.mode == DriveMode::tank);
+    m.select_profile(1);
+    DriverIntent i = m.update(in);
+    CHECK(i.drive.mode == DriveMode::arcade);
+    CHECK(i.drive.forward == doctest::Approx(0.5));
+    CHECK(i.drive.turn == doctest::Approx(-0.4));
 }
 
 TEST_CASE("Manuelle Eingabe übernimmt sofort, auch während eine Makro-Taste gedrückt ist") {

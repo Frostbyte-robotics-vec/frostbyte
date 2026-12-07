@@ -147,10 +147,12 @@ inline constexpr frostbyte::Binding bindings[] = {
 inline constexpr int bindings_count = sizeof(bindings) / sizeof(bindings[0]);
 // Offen: Runner hat Lift/Endgame-Modus? Bis zur Klaerung ohne Endgame-Taste.
 
-// Fahrerprofile: Tuning-Startwerte, pro Fahrer am Roboter einstellen (TODO(HW)).
+// Fahrerprofile: Tuning-Startwerte, pro Fahrer am Roboter einstellen (TODO(HW)). Profil 0 gilt beim Start.
+// Das Team faehrt Tank (D-32): linear wie in der letzten Saison (EZ-Template opcontrol_tank, Stick-Kurve 0).
 inline constexpr frostbyte::DriverProfile profiles[] = {
-    {"Standard", {.deadband = 0.05, .exponent = 2.0, .max_speed = 1.0}},
-    {"Vorsichtig", {.deadband = 0.08, .exponent = 3.0, .max_speed = 0.7}},
+    {"Tank", {.deadband = 0.05, .exponent = 1.0, .max_speed = 1.0}, frostbyte::StickLayout::tank},
+    {"Tank vorsichtig", {.deadband = 0.08, .exponent = 3.0, .max_speed = 0.7}, frostbyte::StickLayout::tank},
+    {"Arcade", {.deadband = 0.05, .exponent = 2.0, .max_speed = 1.0}, frostbyte::StickLayout::arcade},
 };
 inline constexpr int profile_count = sizeof(profiles) / sizeof(profiles[0]);
 // TODO(HW): Lift (subsystems/lift.hpp, ADR-019): Sensor (Rotation oder Motorencoder), Port, Drehrichtung, Homing-Richtung
