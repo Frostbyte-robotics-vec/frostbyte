@@ -6,6 +6,7 @@
 #include "estimation/localization_setup.hpp"
 #include "hal/pros/pros_devices.hpp"
 #include "util/guarded_output.hpp"
+#include "util/health_drive.hpp"
 
 // PROS-Geräte der Lokalisierung (D-30, ADR-060). create() einmal in initialize(), vor dem Start des Steuer-Tasks; kein new.
 // Angelegt wird nur, was localization_ports() mit einem Port != 0 nennt (Ports und Ausstattung aus config/).
@@ -48,6 +49,12 @@ public:
             m.right = &right_;
         }
         return m;
+    }
+
+    // Nach create(), vor dem Health-Task: die angelegten Antriebsmotoren einzeln anmelden (F-19). false: Platz fehlte.
+    template <class Monitor>
+    [[nodiscard]] bool register_drive_health(Monitor& monitor) const {
+        return add_drive_motors(monitor, left_, right_);
     }
 
     // Nach create(), vor dem Start des Steuer-Tasks: IMUs nacheinander kalibrieren (blockiert je etwa 2 s). Ohne das

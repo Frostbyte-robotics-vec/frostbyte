@@ -20,6 +20,7 @@
 #include "port_check.hpp"
 #include "util/build_info.hpp"
 #include "util/guarded_output.hpp"
+#include "util/health_drive.hpp"
 #include "util/health_log.hpp"
 #include "util/health_monitor.hpp"
 #include "util/rule_guard.hpp"
@@ -46,10 +47,10 @@ frostbyte::SharedCycleStats g_cycle_stats;
 
 // Health (F-06, ADR-048): der Health-Task prueft alle 50 ms Motoren, Akku und die Takt-Warnung und veroeffentlicht die
 // wichtigste Warnung; der Controller-Task zeigt sie.
-// Der Steuer-Task schreibt jeden Wechsel ins Log (Feld event, F-11). Motoren werden mit
-// add_motor() eingetragen, sobald es sie gibt (HAL-Instanzen mit Ports: F-09, M-12, M-13); bis dahin pruefen nur Akku und Takt.
+// Der Steuer-Task schreibt jeden Wechsel ins Log (Feld event, F-11). Die Antriebsmotoren meldet initialize() einzeln an
+// (F-19), sobald config::drive_motor vollstaendig ist; die Mechanismen folgen mit ihren Ports (M-12, M-13).
 // Schwellen: config::health (TODO(HW) dort).
-frostbyte::HealthMonitor<8> g_health(config::health);
+frostbyte::HealthMonitor<frostbyte::health_motor_capacity> g_health(config::health);
 frostbyte::SharedHealth g_health_status;
 
 // Bewegung (D-05, ADR-017): eigener Pid wie in der Simulation; lemlib::PID nur, wenn config es verlangt (Vergleich D-07).
@@ -306,6 +307,9 @@ void initialize() {
         return;  // nur Pruefprogramm (F-03, L-01): kein Steuer-Task, opcontrol() startet es
     // Sensoren der Lokalisierung vor dem Steuer-Task anlegen (D-30); nicht im Pruefprogramm oben.
     g_sensors.create(loc_ports, config::drive_motor, g_loc_devices, g_distance);
+    // Antriebsmotoren einzeln ueberwachen (F-19), bevor der Health-Task laeuft.
+    if (!g_sensors.register_drive_health(g_health))
+        pros::lcd::set_text(1, "FEHLER: Motor ohne Health");
     if (g_sensors.has_imu()) {
         pros::lcd::set_text(2, "IMU kalibriert: nicht bewegen");
         g_sensors.calibrate_imus();
