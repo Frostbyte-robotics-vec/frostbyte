@@ -28,3 +28,4 @@ Status: angenommen (1. Nov 2026), Ticket C-03. Der Advisor (Opus) hat die Platzi
 - `hal/interface/controller_input.hpp` mit PROS-Seite in `hal/pros/`. Fehlerwerte (`PROS_ERR`) und ein getrennter Controller zählen als 0, sonst ergäbe ein Lesefehler Vollgas.
 - Bremsmodus der Antriebsmotoren: `drive_motor.stop` in config/. `drive_brake` aus D-16 gilt nur für den MotionController und ist noch nicht verdrahtet (A-10); soll er dort bremsen, muss der Motor-Bremsmodus dazu passen.
 - Bei coast wirkt HOLD (Taste B) wie Loslassen.
+- Der Advisor (Opus) hat vorgegeben: coast zunächst nur beim Stacker; der Runner bleibt offen, bis seine Drehrichtungen bestätigt sind (F-09).
