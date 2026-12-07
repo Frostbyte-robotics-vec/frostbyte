@@ -9,7 +9,7 @@ Alle Einträge stehen in `config/stacker.hpp` bzw. `config/runner.hpp`. Nichts s
 ## 1. Odometrie (zuerst, ohne GPS und Distanzsensoren)
 | Eintrag | Was |
 |---|---|
-| `port_expect_table`: Antrieb L, Antrieb R | je ein Motor der Seite; negativer Port, wenn der Encoder beim Vorwärtsschieben rückwärts zählt |
+| `port_expect_table`: Antrieb L1…, Antrieb R1… | eine Zeile je Motor, fortlaufend ab 1, höchstens 6 und gleich viele je Seite; negativer Port, wenn der Motor beim Vorwärtsschieben rückwärts zählt. Fehlt in einer Seite ein Port, wird die ganze Seite nicht angelegt (D-31, ADR-061) |
 | `port_expect_table`: Track par, Track quer, IMU | Ports (Richtung nicht über das Vorzeichen, sondern unten) |
 | `drive_motor` | Getriebeeinsatz (`red_100`, `green_200`, `blue_600`) und `coast`/`brake`/`hold`, z. B. `{.gear = frostbyte::MotorGear::blue_600, .stop = frostbyte::MotorStopMode::coast}` |
 | `localization.scale` | Durchmesser Tracking-Rad und Antriebsrad (Zoll), Radumdrehungen je Motorumdrehung, `parallel_sign` (vorwärts positiv), `perpendicular_sign` (nach links positiv), `imu_sign` (gegen den Uhrzeigersinn positiv) |

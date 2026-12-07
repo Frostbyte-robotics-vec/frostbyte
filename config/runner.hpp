@@ -284,6 +284,8 @@ static_assert(frostbyte::port_table_check(port_expect_table, port_expect_count) 
               "Port-Tabelle: doppelter oder ungueltiger Port");
 static_assert(frostbyte::distance_ports_match(port_expect_table, port_expect_count, sensors),
               "sensors.distance_count passt nicht zur Zahl der Distanzsensor-Ports (oder 0 = aus)");
+static_assert(frostbyte::drive_rows_match(port_expect_table, port_expect_count),
+              "Antrieb: ungleich viele Motorzeilen links und rechts, oder zu viele je Seite");
 
 // Antriebsmotoren als Encoder der Lokalisierung (D-30): Getriebeeinsatz (red_100, green_200, blue_600) und Verhalten bei
 // stop() (coast, brake, hold). unset = die Motoren werden nicht angelegt, die Lokalisierung rechnet dann nicht.

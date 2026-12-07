@@ -19,8 +19,8 @@ using namespace frostbyte::test;
 namespace {
 
 const PortExpect kTable[] = {
-    {1, DeviceKind::motor, "Antrieb L", nullptr},
-    {-2, DeviceKind::motor, "Antrieb R", nullptr},
+    {1, DeviceKind::motor, "Antrieb L1", nullptr},
+    {-2, DeviceKind::motor, "Antrieb R1", nullptr},
     {3, DeviceKind::rotation, "Track par", nullptr},
     {4, DeviceKind::rotation, "Track quer", nullptr},
     {5, DeviceKind::imu, "IMU", nullptr},
@@ -48,8 +48,10 @@ int count_assigned(const LocalizationPorts& p) {
 
 TEST_CASE("localization_ports: volle Ausstattung kommt mit Vorzeichen aus der Tabelle") {
     const LocalizationPorts p = localization_ports(kTable, kCount, kAll, kMotor);
-    CHECK(p.left == 1);
-    CHECK(p.right == -2);
+    REQUIRE(p.left.count == 1);
+    REQUIRE(p.right.count == 1);
+    CHECK(p.left.port[0] == 1);
+    CHECK(p.right.port[0] == -2);
     CHECK(p.parallel == 3);
     CHECK(p.perpendicular == 4);
     CHECK(p.imu == 5);
@@ -74,16 +76,16 @@ TEST_CASE("localization_ports: ohne Getriebe oder Bremsmodus keine Antriebsmotor
     for (const DriveMotorSetup m : {DriveMotorSetup{}, DriveMotorSetup{MotorGear::blue_600, MotorStopMode::unset},
                                     DriveMotorSetup{MotorGear::unset, MotorStopMode::coast}}) {
         const LocalizationPorts p = localization_ports(kTable, kCount, kBasic, m);
-        CHECK(p.left == 0);
-        CHECK(p.right == 0);
+        CHECK(p.left.count == 0);
+        CHECK(p.right.count == 0);
         REQUIRE(localization_missing(p, kBasic, m) != nullptr);
         CHECK(std::string(localization_missing(p, kBasic, m)) == "Getriebe/Bremse");
     }
 }
 
 TEST_CASE("localization_ports: offener Port, falsche Art und fehlende Zeile zählen als nicht angelegt") {
-    const PortExpect t[] = {{1, DeviceKind::motor, "Antrieb L", nullptr},
-                            {2, DeviceKind::motor, "Antrieb R", nullptr},
+    const PortExpect t[] = {{1, DeviceKind::motor, "Antrieb L1", nullptr},
+                            {2, DeviceKind::motor, "Antrieb R1", nullptr},
                             {unassigned_port, DeviceKind::rotation, "Track par", nullptr},
                             {4, DeviceKind::gps, "Track quer", nullptr}};
     const LocalizationPorts p = localization_ports(t, 4, kBasic, kMotor);
@@ -91,6 +93,56 @@ TEST_CASE("localization_ports: offener Port, falsche Art und fehlende Zeile zäh
     CHECK(p.perpendicular == 0);
     CHECK(p.imu == 0);
     CHECK(std::string(localization_missing(p, kBasic, kMotor)) == "Track par");
+}
+
+TEST_CASE("D-31: vier Zeilen je Seite liefern vier Ports mit Vorzeichen") {
+    const PortExpect t[] = {
+        {-1, DeviceKind::motor, "Antrieb L1", nullptr}, {-2, DeviceKind::motor, "Antrieb L2", nullptr},
+        {-6, DeviceKind::motor, "Antrieb L3", nullptr}, {7, DeviceKind::motor, "Antrieb L4", nullptr},
+        {11, DeviceKind::motor, "Antrieb R1", nullptr}, {-12, DeviceKind::motor, "Antrieb R2", nullptr},
+        {13, DeviceKind::motor, "Antrieb R3", nullptr}, {14, DeviceKind::motor, "Antrieb R4", nullptr},
+    };
+    const LocalizationPorts p = localization_ports(t, 8, kBasic, kMotor);
+    REQUIRE(p.left.count == 4);
+    REQUIRE(p.right.count == 4);
+    const int left[4] = {-1, -2, -6, 7};
+    const int right[4] = {11, -12, 13, 14};
+    for (int i = 0; i < 4; ++i) {
+        CHECK(p.left.port[i] == left[i]);
+        CHECK(p.right.port[i] == right[i]);
+    }
+    CHECK(drive_rows_match(t, 8));
+}
+
+TEST_CASE("D-31: Lücke, offener Port oder falsche Art: die Seite wird gar nicht angelegt") {
+    const PortExpect gap[] = {{1, DeviceKind::motor, "Antrieb L1", nullptr},
+                              {2, DeviceKind::motor, "Antrieb L3", nullptr},
+                              {3, DeviceKind::motor, "Antrieb R1", nullptr}};
+    const PortExpect open[] = {{1, DeviceKind::motor, "Antrieb L1", nullptr},
+                               {unassigned_port, DeviceKind::motor, "Antrieb L2", nullptr},
+                               {3, DeviceKind::motor, "Antrieb R1", nullptr}};
+    const PortExpect kind[] = {{1, DeviceKind::motor, "Antrieb L1", nullptr},
+                               {2, DeviceKind::rotation, "Antrieb L2", nullptr},
+                               {3, DeviceKind::motor, "Antrieb R1", nullptr}};
+    for (const PortExpect* t : {gap, open, kind}) {
+        const LocalizationPorts p = localization_ports(t, 3, kBasic, kMotor);
+        CHECK(p.left.count == 0);
+        CHECK(p.right.count == 1);
+        REQUIRE(localization_missing(p, kBasic, kMotor) != nullptr);
+        CHECK(std::string(localization_missing(p, kBasic, kMotor)) == "Antrieb L");
+    }
+}
+
+TEST_CASE("D-31: drive_rows_match verlangt gleich viele Zeilen je Seite und höchstens die Kapazität") {
+    const PortExpect uneven[] = {{1, DeviceKind::motor, "Antrieb L1", nullptr},
+                                 {2, DeviceKind::motor, "Antrieb L2", nullptr},
+                                 {3, DeviceKind::motor, "Antrieb R1", nullptr}};
+    CHECK_FALSE(drive_rows_match(uneven, 3));
+    const PortExpect too_many[] = {{1, DeviceKind::motor, "Antrieb L7", nullptr}};
+    CHECK_FALSE(drive_rows_match(too_many, 1));
+    CHECK(drive_rows_match(kTable, kCount));
+    CHECK(drive_rows_match(config::stacker::port_expect, config::stacker::port_expect_count));
+    CHECK(drive_rows_match(config::runner::port_expect, config::runner::port_expect_count));
 }
 
 TEST_CASE("config: distance_count passt zur Zahl der Distanzsensor-Ports (oder ist 0)") {

@@ -16,9 +16,9 @@ public:
                 DistanceBank& dist) {
         // Motoren: das Vorzeichen des Ports kehrt die Richtung um (PROS). Sensoren: Betrag, die Richtung steht in
         // config::localization.scale (eine Quelle, sonst würde sie zweimal gedreht).
-        if (drive_motor_set(motor) && p.left && p.right) {
-            loc.left = &left_.emplace(static_cast<std::int8_t>(p.left), gearset(motor.gear), brake(motor.stop));
-            loc.right = &right_.emplace(static_cast<std::int8_t>(p.right), gearset(motor.gear), brake(motor.stop));
+        if (drive_motor_set(motor) && p.left.count && p.right.count) {
+            loc.left = &create_side(p.left, motor, left_motors_, left_);
+            loc.right = &create_side(p.right, motor, right_motors_, right_);
         }
         if (p.parallel)
             loc.parallel = &parallel_.emplace(sensor_port(p.parallel));
@@ -48,6 +48,15 @@ public:
     }
 
 private:
+    using SideMotors = std::optional<hal::ProsMotor>[kMaxDriveMotorsPerSide];
+
+    static hal::MotorGroup& create_side(const DriveSidePorts& side, const DriveMotorSetup& motor, SideMotors& motors,
+                                        hal::MotorGroup& group) {
+        for (int i = 0; i < side.count; ++i)
+            group.add(
+                motors[i].emplace(static_cast<std::int8_t>(side.port[i]), gearset(motor.gear), brake(motor.stop)));
+        return group;
+    }
     static std::uint8_t sensor_port(int port) { return static_cast<std::uint8_t>(port_abs(port)); }
     static pros::v5::MotorGears gearset(MotorGear g) {
         if (g == MotorGear::red_100)
@@ -60,8 +69,10 @@ private:
         return m == MotorStopMode::brake ? pros::v5::MotorBrake::brake : pros::v5::MotorBrake::coast;
     }
 
-    std::optional<hal::ProsMotor> left_;
-    std::optional<hal::ProsMotor> right_;
+    SideMotors left_motors_;
+    SideMotors right_motors_;
+    hal::MotorGroup left_;
+    hal::MotorGroup right_;
     std::optional<hal::ProsRotation> parallel_;
     std::optional<hal::ProsRotation> perpendicular_;
     std::optional<hal::ProsRotation> parallel2_;

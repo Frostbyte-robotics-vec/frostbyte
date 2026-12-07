@@ -104,7 +104,7 @@ struct LocalizationConfig {
     ImuPairConfig imu2{};
 };
 
-// Geräte der Lokalisierung; nullptr = noch nicht angelegt (Port offen). Antrieb: je Seite ein Motor als Encoder.
+// Geräte der Lokalisierung; nullptr = noch nicht angelegt (Port offen). Antrieb: je Seite ein Encoder (MotorGroup, D-31).
 struct LocalizationDevices {
     const hal::Motor* left = nullptr;
     const hal::Motor* right = nullptr;
