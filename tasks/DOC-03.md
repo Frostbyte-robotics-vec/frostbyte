@@ -26,7 +26,7 @@ docs/rules_vexu_skills.md, DOC-02 (offene Fragen an den Menschen), docs/rules_sc
 —
 
 ## Übergabe
-**8. Dez 2026: Post 1 (GG12) ist gepostet (arjanssen), Antwort steht aus. Nicht noch einmal posten.** Bei Antwort: Link in docs/rules_vexu_skills.md Abschnitt 8 eintragen (Link zum Post hier noch nicht vermerkt).
+**8. Dez 2026: Post 1 (GG12) ist gepostet (arjanssen), Antwort steht aus. Nicht noch einmal posten.** Bei Antwort: Link in docs/rules_vexu_skills.md Abschnitt 8 eintragen Post: https://events.vex.com/VURC/2026-2027/QA/3362 (VEX-U-Q&A; am 8. Dez 2026 öffentlich noch nicht abrufbar, HTTP 404).
 
 **Stand 8. Dez 2026 (arjanssen/Claude): Nur noch Post 1 (GG12, Match Load und Sensor) posten.** Er betrifft uns, die Routen warten am Loader (`intake until=unit`).
 Posts 2–6 nicht posten (gegen das Manual v2.1 geprüft):
