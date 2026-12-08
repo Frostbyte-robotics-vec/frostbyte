@@ -33,7 +33,7 @@ Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit
 **PR #143 (Entwurf, tivonlim89), Branch ticket/sim-54: nicht neu anfangen.** KI-Review 2026-12-06: Empfehlung ändern.
 - Offen (Mensch): Lesart der 34,05 in (31,55 / 30,8 / 34,05) durch Messung am Feld oder VEX-Q&A (DOC-03).
 - Punkte: Ticket auf main übernehmen und `branch` korrigieren (auf dem Branch steht claude/intelligent-tesla-j13pyc);
-  test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen;
+  test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen (erledigt 2026-12-08);
   Kommentar in sim/game.hpp:33-34 ohne festen Wert. Details im PR-Kommentar.
 **Blockiert (6. Dez 2026, DAVIDCOPCOP/Claude, /auto):** wartet auf die Entscheidung des Menschen zur Lesart der 34,05 in (Messung am Feld oder Q&A).
 Neu aus DOC-04: Die Zeichnung „Tape Line Specifications“ ist in v2.2 unverändert (gleiche Bilddatei, Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“);
