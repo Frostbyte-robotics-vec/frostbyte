@@ -1,5 +1,8 @@
 # Frostbyte – Plan Codebasis 2026/27
 
+> **Stand 8. Dez 2026 (ADR-062):** Dieses Repo ist nur noch die Simulation. Alles in diesem Plan zum echten Roboter (PROS, Bauen, Flashen,
+> Hardware-Tests) gilt nicht mehr. Der frühere Stand liegt im Git-Tag `vor-nur-simulation-2026-12-08`.
+
 Oct 31, 2026 · @Máté
 
 ## Ziele und Grundsätze

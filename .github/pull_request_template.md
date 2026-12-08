@@ -6,10 +6,10 @@
 
 ## Fertig-Kriterien
 - [ ] … (jedes Kriterium aus dem Ticket, mit Nachweis: Test-Name oder Messwert)
-- [ ] Laptop-Tests grün, beide Roboter bauen
+- [ ] Laptop-Tests grün
 - [ ] python3 tools/board.py validate grün
 
-## Am echten Roboter noch zu prüfen
+## Welche Werte sind noch geschätzt
 -
 
 ## Review (Mensch)

@@ -82,10 +82,3 @@ add_test(NAME sim_cli_gains
 add_test(NAME sim_cli_faults
          COMMAND ${CMAKE_COMMAND} -DSIM=$<TARGET_FILE:frostbyte_sim> -DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/fixtures
                  -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_faults -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_faults.cmake)
-# F-17: Makefile-Probelauf; auf Windows ausgelassen (make dort nur in der PROS-Umgebung)
-find_program(FB_MAKE make)
-if(FB_MAKE AND UNIX)
-  add_test(NAME makefile_local
-           COMMAND ${CMAKE_COMMAND} -DMAKE=${FB_MAKE} -DREPO=${CMAKE_CURRENT_SOURCE_DIR}/..
-                   -DOUT=${CMAKE_CURRENT_BINARY_DIR}/makefile_local -P ${CMAKE_CURRENT_SOURCE_DIR}/makefile_local.cmake)
-endif()

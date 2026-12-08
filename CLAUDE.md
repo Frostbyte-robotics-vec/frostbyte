@@ -1,26 +1,26 @@
 # Frostbyte – VEX U Override 2026/27 (nur Skills)
 
-Zwei Roboter, eine Codebasis: Stacker (24″) und Runner (15″).
+Zwei Roboter: Stacker (24″) und Runner (15″).
+**Dieses Repo ist nur die Simulation (ADR-062, seit 8. Dez 2026).** Der echte Roboter-Code entsteht separat außerhalb dieses Repos:
+hier keinen Roboter-Code schreiben und keine Hardware-Tickets anlegen. Messwerte vom Roboter kommen als Zahlen in sim/sim_params.json und field/field.json.
 Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
 
 ## Bauen und testen
-- Roboter:  make ROBOT=stacker | make ROBOT=runner
 - Laptop:   cmake -S test -B build-test && cmake --build build-test && ctest --test-dir build-test
 - Simulation: ./build-test/frostbyte_sim --stacker routes/skills_stacker.route --runner routes/skills_runner.route --runs 20 --out out/sim/
 - Bericht:    python3 tools/sim_report.py (entsteht mit SIM-Ticket) out/sim/   ·   Viewer: tools/viewer/index.html im Browser öffnen
 - Format:     pip install clang-format==18.1.8 · python3 tools/format.py (formatiert) · python3 tools/format.py --check (wie die CI)
-- Vor jedem Commit: Format ok, Laptop-Tests grün, beide Roboter bauen.
+- Vor jedem Commit: Format ok, Laptop-Tests grün.
 
 ## Architektur (nicht verletzen)
 - 5 Schichten: match → tasks → subsystems → control/localization → hal. Nur nach unten aufrufen.
-- lib/ und hal/interface/ enthalten keine PROS-Header. PROS nur in hal/pros/ und src/.
-- Ein Steuer-Task, 10 ms, delay_until. Kein delay(), kein new, keine Ausgabe im Steuer-Task.
+- Keine PROS-Header. lib/ rechnet im festen 10-ms-Takt: kein delay(), kein new, keine Ausgabe im Takt.
 - Subsysteme: nur request(), state(), update(). Jeder Befehl hat ein Timeout.
 - Unterschiede zwischen den Robotern nur in config/stacker.hpp und config/runner.hpp.
 - Feldpunkte nur in field/field.json, Routen benutzen Namen.
 - Intern Zoll, Grad, Sekunden (wie Feldplan und CAD); Einheit im Namen: dist_in, heading_deg.
 - Simulation: alle Modellzahlen nur in sim/sim_params.json. Gleicher Seed = byte-gleiches Ergebnis.
-- Log-Format steht in docs/log_format.md; Roboter und Simulation schreiben es identisch. Änderung nur mit neuer Versionsnummer in der Kopfzeile.
+- Log-Format steht in docs/log_format.md. Änderung nur mit neuer Versionsnummer in der Kopfzeile.
 
 ## Regeln aus dem Spiel (RuleGuard, nie umgehen)
 - Besitz max. 1 Pin + 1 Cup (SG6). Footprint 24″ × 24″ (SG2), Höhe 50″ (SG3).
@@ -28,11 +28,11 @@ Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
 
 ## Arbeitsweise
 - Erst Test schreiben, dann Code. Ticket ist fertig, wenn „Fertig, wenn …“ aus docs/plan.md erfüllt ist.
-- Hardware-Annahmen (Ports, Richtungen, Übersetzungen) nie raten: in config/ als TODO(HW) markieren.
+- Messwerte nie raten. Offene Werte in config/ bleiben als TODO(HW) markiert.
 - Werte mit "quelle": "schaetzung" in sim/sim_params.json und null-Koordinaten in field/field.json sind Platzhalter: nie als Wahrheit behandeln, Tests dürfen nicht von ihnen abhängen.
 - Kein neues Paket ohne Eintrag in docs/decisions/.
 - Commit-Nachrichten auf Deutsch, mit Ticket-ID: „F-01: RingBuffer mit Tests“.
-- Am Ende jedes Tickets: kurze Zusammenfassung, was am echten Roboter noch zu prüfen ist.
+- Am Ende jedes Tickets: kurze Zusammenfassung, welche Werte noch geschätzt sind.
 
 ## Modelle und Advisor (gilt für jede Sitzung)
 - Hauptmodell Sonnet, Advisor Opus. Beides steht in .claude/settings.json (model, advisorModel) und gilt für alle im Team.
