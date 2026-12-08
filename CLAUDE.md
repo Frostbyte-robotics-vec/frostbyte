@@ -84,7 +84,7 @@ Schleife:
 3. Fertig → /finish-Schritte (Kriterien prüfen, Advisor-Review, PR, Status review/needs_hw).
 4. Zurück auf main, git pull --rebase, nächstes Ticket wie in Schritt 2 des Autonomen Ablaufs.
 5. Kein freies Ticket ohne Hardware? → einen offenen PR eines anderen prüfen (/review), dann erneut Board prüfen.
-6. Auch kein PR zu prüfen? → Board-Überblick zeigen, sagen welche Merges oder Hardware-Tests Tickets freigeben würden, aufhören.
+6. Auch kein PR zu prüfen? → Board-Überblick zeigen, sagen welche Merges oder Messwerte Tickets freigeben würden, aufhören.
 Abbruchbedingungen (dann sauber /handoff und stoppen):
 - der Mensch sagt stopp, oder die im Argument genannte Anzahl Tickets ist erreicht;
 - ein Ticket bleibt nach zwei Advisor-Rückfragen blockiert → Status blocked mit Grund, nächstes Ticket nehmen (nicht stoppen);
@@ -99,7 +99,7 @@ oder überspringen, damit ein Kriterium „grün“ wird.
    Wähle den ältesten PR, der nicht von mir ist (gh api user) und noch kein Label „ki-geprueft“ hat (oder die genannte Nummer).
 2. gh pr checkout <nr>; Ticket-Datei tasks/<ID>.md und den Plan-Abschnitt lesen.
 3. Selbst bauen und alle Tests laufen lassen; python3 tools/board.py validate.
-4. Advisor fragen: erfüllt der Diff jedes Fertig-Kriterium? Verletzt er CLAUDE.md (Schichten, kein PROS in lib/, Timeouts, kein new im Steuer-Task, Einheiten)?
+4. Advisor fragen: erfüllt der Diff jedes Fertig-Kriterium? Verletzt er CLAUDE.md (Schichten, kein PROS in lib/, Timeouts, kein new im 10-ms-Takt, Einheiten)?
    Sind die Tests echt (prüfen sie das Verhalten) oder nur Attrappen?
 5. Ergebnis als Kommentar: gh pr review <nr> --comment --body "<Bericht>" mit
    „Empfehlung: mergen“ oder „Empfehlung: ändern“ + konkrete Punkte (Datei:Zeile). Danach gh pr edit <nr> --add-label ki-geprueft.
