@@ -41,18 +41,32 @@ inline const char* action_label(Action a) {
     return "?";
 }
 
+inline const char* sticks_label(StickLayout l) { return l == StickLayout::tank ? "Tank" : "Arcade"; }
+
+// Zeilen für die Sticks; Tank und Arcade belegen sie verschieden (D-32).
+inline std::string stick_rows(StickLayout l) {
+    if (l == StickLayout::tank)
+        return "| Linker Stick (hoch/runter) | Linke Seite vor/zurück |\n"
+               "| Rechter Stick (hoch/runter) | Rechte Seite vor/zurück |\n";
+    return "| Linker Stick (hoch/runter) | Fahren vor/zurück |\n| Rechter Stick (links/rechts) | Drehen |\n";
+}
+
 inline std::string controls_table(const char* robot, const Binding* bindings, int count, const DriverProfile* profiles,
                                   int profile_count) {
-    std::string s = std::string("## ") + robot + "\n\n| Taste | Aktion |\n| --- | --- |\n";
-    s += "| Linker Stick (hoch/runter) | Fahren vor/zurück |\n| Rechter Stick (links/rechts) | Drehen |\n";
+    std::string s = std::string("## ") + robot + "\n\nSticks nach dem Startprofil „" + profiles[0].name + "“ (" +
+                    sticks_label(profiles[0].sticks) + "):\n\n| Taste | Aktion |\n| --- | --- |\n";
+    s += stick_rows(profiles[0].sticks);
     for (int i = 0; i < count; ++i)
         s += std::string("| ") + button_label(bindings[i].button) + " | " + action_label(bindings[i].action) + " |\n";
-    s += "\nFahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen):\n\n| Profil | Totzone | Exponent | "
-         "Höchstgeschwindigkeit |\n| --- | --- | --- | --- |\n";
+    s += "\nFahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen; das erste gilt beim Start):\n\n| Profil | "
+         "Sticks | Totzone | Exponent | Höchstgeschwindigkeit |\n| --- | --- | --- | --- | --- |\n";
     for (int i = 0; i < profile_count; ++i)
-        s += std::string("| ") + profiles[i].name + " | " + std::to_string(profiles[i].drive.deadband).substr(0, 4) +
-             " | " + std::to_string(profiles[i].drive.exponent).substr(0, 3) + " | " +
+        s += std::string("| ") + profiles[i].name + " | " + sticks_label(profiles[i].sticks) + " | " +
+             std::to_string(profiles[i].drive.deadband).substr(0, 4) + " | " +
+             std::to_string(profiles[i].drive.exponent).substr(0, 3) + " | " +
              std::to_string(profiles[i].drive.max_speed).substr(0, 4) + " |\n";
+    s += "\nTank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite. "
+         "Arcade: linker Stick hoch/runter fährt, rechter Stick links/rechts dreht.\n";
     return s + "\n";
 }
 

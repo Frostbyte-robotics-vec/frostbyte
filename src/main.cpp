@@ -7,6 +7,7 @@
 #include "core/control_loop.hpp"
 #include "core/logger.hpp"                      // Log v1: Schlange Steuer-Task -> Logger-Task -> SD (F-05, ADR-047)
 #include "estimation/localization.hpp"          // Pose je Takt (D-18)
+#include "hal/pros/pros_controller_input.hpp"   // Sticks und Tasten (D-33)
 #include "hal/pros/pros_controller_output.hpp"  // Vibration und Anzeige am Controller (C-04)
 #include "hal/pros/pros_log_sink.hpp"           // Log-Datei auf der SD-Karte (F-05)
 #include "hal/pros/pros_storage.hpp"            // SD-Karte fuer die Tuning-Werte (D-06)
@@ -16,11 +17,16 @@
 #include "link_test.hpp"
 #include "localization_devices.hpp"  // Sensoren der Lokalisierung aus config/ (D-30)
 #include "match/controller_feedback.hpp"
+#include "match/driver_drive.hpp"
 #include "match/routine_screen.hpp"
 #include "port_check.hpp"
 #include "util/build_info.hpp"
+#include "util/guarded_output.hpp"
+#include "util/health_drive.hpp"
+#include "util/health_log.hpp"
 #include "util/health_monitor.hpp"
 #include "util/rule_guard.hpp"
+#include "util/run_clock.hpp"
 
 static_assert(!(config::port_check_enabled && config::link_test_enabled),
               "Pruefprogramme (F-03, L-01) nie gleichzeitig");
@@ -32,7 +38,6 @@ namespace {
 constexpr std::uint32_t control_period_ms = 10;
 constexpr std::uint32_t display_period_ms = 200;
 constexpr std::uint32_t feedback_period_ms = 50;  // F-06: Warnung am Controller in <= 200 ms (test_health_monitor.cpp)
-constexpr double driver_run_s = 60.0;             // Skills: ein Fahrerlauf dauert 60 s
 constexpr std::uint32_t menu_period_ms = 100;
 constexpr std::uint32_t logger_period_ms = 50;  // docs/plan.md: Logger-Task 50 ms, niedrige Prioritaet
 constexpr std::uint32_t health_period_ms =
@@ -44,10 +49,10 @@ frostbyte::SharedCycleStats g_cycle_stats;
 
 // Health (F-06, ADR-048): der Health-Task prueft alle 50 ms Motoren, Akku und die Takt-Warnung und veroeffentlicht die
 // wichtigste Warnung; der Controller-Task zeigt sie.
-// TODO(F-05 gemergt): Steuer-Task schreibt bei Aenderung g_health.event_token() ins Log (Feld event). Motoren werden mit
-// add_motor() eingetragen, sobald es sie gibt (HAL-Instanzen mit Ports: F-09, M-12, M-13); bis dahin pruefen nur Akku und Takt.
+// Der Steuer-Task schreibt jeden Wechsel ins Log (Feld event, F-11). Die Antriebsmotoren meldet initialize() einzeln an
+// (F-19), sobald config::drive_motor vollstaendig ist; die Mechanismen folgen mit ihren Ports (M-12, M-13).
 // Schwellen: config::health (TODO(HW) dort).
-frostbyte::HealthMonitor<8> g_health(config::health);
+frostbyte::HealthMonitor<frostbyte::health_motor_capacity> g_health(config::health);
 frostbyte::SharedHealth g_health_status;
 
 // Bewegung (D-05, ADR-017): eigener Pid wie in der Simulation; lemlib::PID nur, wenn config es verlangt (Vergleich D-07).
@@ -78,10 +83,13 @@ frostbyte::hal::ProsStorage g_tuning_store("/usd/tuning.txt");
 frostbyte::hal::ProsStorage g_routine_store("/usd/routine.txt");
 frostbyte::RoutineScreen g_routine_screen(frostbyte::make_routine_menu());
 
-// RuleGuard (M-07, ADR-027): letzter Filter vor den Motoren. Noch nicht verdrahtet (Lift, Antrieb und Greifer haben noch keine
-// Ports, TODO(HW)); der Steuer-Task ruft g_rule_guard.filter() auf, sobald Motoren geschrieben werden, und gibt
-// Restzeit/Besitz/Lift-Zustand hinein. Disabled -> Halt bleibt Sache dieses Aufrufs (siehe TODO im Steuer-Task).
+// RuleGuard (M-07, ADR-027; verdrahtet in M-10): letzter Filter vor den Motoren. Der Steuer-Task schreibt Motoren nur
+// ueber guarded_write(). Restzeit: PROS kennt keine Matchzeit, RunClock zaehlt sie selbst. Besitz, Lift und Arm sind
+// noch unbekannt (sichere Standardwerte in GuardInput); Lift, Arm, Claw und Intake haben noch keine Ports (TODO(HW)).
 frostbyte::RuleGuard g_rule_guard(config::rule_guard);
+
+// Fahrerfahren (D-33): Profil 0 aus config/. Gelesen und gerechnet wird nur im Steuer-Task.
+frostbyte::DriverDrive g_driver(config::bindings, config::bindings_count, config::profiles, config::profile_count);
 
 // Lokalisierung (D-18, ADR-053; D-30, ADR-060): Pose einmal je Takt aus Odometrie, optional GPS und Partikelfilter. Die
 // Geraete legt initialize() aus der Port-Tabelle in config/ an; offene Ports oder Werte (NaN, Vorzeichen 0, drive_motor
@@ -119,7 +127,7 @@ static_assert(config::localization.cycle_s * 1000.0 - control_period_ms < 1e-9 &
 // der Logger-Task (niedrige Prioritaet) schreibt sie auf die SD-Karte. 256 Zeilen = ca. 5 s Puffer, wenn die Karte
 // stockt; danach faellt die neueste Zeile weg und die naechste meldet LOGDROP:<n>. Eine Datei je Lauf (/usd/log_NNN.csv).
 // TODO(HW): Schreibpausen der SD-Karte messen (Puffer gross genug?). Gefuellt sind erst t_s, robot, cpu_ms und Phase;
-// Pose, Mechanismen usw. kommen mit den Tickets, die sie im Steuer-Task berechnen (A-10, M-10, F-06).
+// Pose, Mechanismen usw. kommen mit den Tickets, die sie im Steuer-Task berechnen (A-10, F-06).
 frostbyte::hal::ProsLogSink g_log_sink;
 frostbyte::Logger<256> g_log(config::robot_name, FB_COMMIT[0] ? FB_COMMIT : "-");
 
@@ -151,6 +159,10 @@ void control_task(void*) {
     std::uint32_t cycle_index = 0;  // Takte seit Start, bestimmt die Logzeile alle 20 ms
     std::uint32_t last_work_us = 0;
     bool phase_changed = false;
+    frostbyte::RunClock run_clock;
+    static frostbyte::hal::ProsControllerInput controller_input;
+    // Health-Token (F-11): nimmt die Namen aus g_health, die nach dem Start fest sind; den Stand nur aus g_health_status.
+    static frostbyte::HealthLog health_log(g_log, g_health);
     while (true) {
         const std::uint32_t begin_us = micros_u32();
         loop.begin(begin_us);
@@ -161,6 +173,7 @@ void control_task(void*) {
             phase_changed = true;
             // Maxima je Phase: Ausreisser beim Start (initialize, LCD) sollen den Fahrbetrieb nicht ueberdecken.
             loop.reset_stats();
+            health_log.new_run();  // neue Logdatei: eine noch aktive Warnung wieder eintragen
             last_phase = phase;
         }
         // Odometrie (D-18, ADR-053): jeder Lauf (Autonomie, Fahrer; ADR-047) beginnt mit einem Reset-Wunsch, den update()
@@ -175,8 +188,15 @@ void control_task(void*) {
                                          g_distance, g_mcl, mcl_mounts, config::field_in / 2.0);
         }
         publish_localization_view();
-        // TODO: Logik, Regler, Motoren schreiben (je nach phase).
-        // TODO(RuleGuard): alle Motorausgaben durch g_rule_guard.filter() (M-07), mit GuardInput.disabled = (Phase == Disabled).
+        if (phase != frostbyte::Phase::Disabled)
+            health_log.observe(g_health_status.load());  // jeden Takt, geschrieben wird mit der naechsten Logzeile
+        // Fahrbefehl (D-33), nur in der Fahrerphase; Autonomie folgt mit A-12. Motoren nie am Guard vorbei schreiben.
+        const frostbyte::GuardCommand want =
+            g_driver.update(phase == frostbyte::Phase::Driver, controller_input.read(), pros::millis() / 1000.0);
+        frostbyte::GuardInput guard_in;
+        guard_in.disabled = phase == frostbyte::Phase::Disabled;
+        guard_in.remaining_s = run_clock.update(!guard_in.disabled, pros::millis());
+        frostbyte::guarded_write(g_rule_guard, want, guard_in, g_sensors.output_motors());
         if (phase != frostbyte::Phase::Disabled && frostbyte::LogCadence::due(cycle_index)) {
             // Nur kopieren (ADR-047): kein Schreiben, kein Blockieren. cpu_ms ist die Rechenzeit des Vortakts.
             frostbyte::LogRecord rec;
@@ -188,7 +208,7 @@ void control_task(void*) {
                     rec.event, phase == frostbyte::Phase::Autonomous ? "PHASE:AUTONOMOUS" : "PHASE:DRIVER");
             g_distance.write(rec);
             // Pose und Rueckfall-Token (D-18); das Token bleibt offen, bis eine Zeile es aufgezeichnet hat (ADR-053).
-            if (frostbyte::record_with_localization(g_log, rec, g_localization))
+            if (frostbyte::record_with_localization(health_log, rec, g_localization))
                 phase_changed = false;
         }
         ++cycle_index;
@@ -294,6 +314,9 @@ void initialize() {
         return;  // nur Pruefprogramm (F-03, L-01): kein Steuer-Task, opcontrol() startet es
     // Sensoren der Lokalisierung vor dem Steuer-Task anlegen (D-30); nicht im Pruefprogramm oben.
     g_sensors.create(loc_ports, config::drive_motor, g_loc_devices, g_distance);
+    // Antriebsmotoren einzeln ueberwachen (F-19), bevor der Health-Task laeuft.
+    if (!g_sensors.register_drive_health(g_health))
+        pros::lcd::set_text(1, "FEHLER: Motor ohne Health");
     if (g_sensors.has_imu()) {
         pros::lcd::set_text(2, "IMU kalibriert: nicht bewegen");
         g_sensors.calibrate_imus();
@@ -328,7 +351,7 @@ void opcontrol() {
         return;  // Pruefprogramm (F-03) verhaelt sich wie vorher: Controller-Anzeige gehoert dem Scan
     // Rückmeldung an den Fahrer (C-04) hier, nicht im Steuer-Task: Controllerbefehle blockieren und sind auf 50 ms getaktet.
     static frostbyte::hal::ProsControllerOutput controller;
-    frostbyte::ControllerFeedback feedback(controller, driver_run_s);
+    frostbyte::ControllerFeedback feedback(controller, frostbyte::kRunLimitS);
     const std::uint32_t start_ms = pros::millis();
     std::uint32_t now_ms = start_ms;
     while (true) {  // PROS beendet opcontrol(), sobald der Roboter deaktiviert wird

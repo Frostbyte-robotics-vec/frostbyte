@@ -38,7 +38,12 @@ tasks/C-08.md, tasks/C-06.md, tasks/SIM-30.md, docs/ref/README.md, field/field.j
 ## Übergabe
 Blockiert (2026-11-06, DAVIDCOPCOP/KI): zwei Fragen nur für den Menschen: (1) Welcher Perimeter am Wettkampf/Testfeld: Portable (140.4″) oder Metal (140.5″)? (2) Dateipfad des offiziellen PDF (docs/ref/game_manual_v2.1.txt enthält 140.4 nicht, ist also nicht die offizielle Fassung). Danach frei zur Übernahme. Die PDF-Datei liegt aktuell nur im Chat (WhatsApp-Export, DOC-20261019-WA0024.pdf); für das Ersetzen in docs/ref/ braucht die Sitzung den Dateipfad vom Menschen.
 
+**Hinweis aus SIM-54 (2026-12-08):** Die Angabe oben „Midfield-Quadrat Diagonale 34.05“ stimmt nach der Zeichnung „Tape Line Specifications“
+(S. 108) nicht: 34,05 in ist entlang einer **Kante** der um 45° gedrehten Raute bemaßt. Wie daraus die Wertungsfläche folgt, ist noch offen
+(SIM-54, PR #143, DOC-03 Post 5). Den Midfield-Wert nicht aus diesem Ticket übernehmen.
+
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-06 · matelechner01 (Claude) · Ticket angelegt: Maße aus dem offiziellen Manual, Abweichung feld_in 144 vs. 140.4 gefunden · –
 2026-11-06 · DAVIDCOPCOP (KI) · übernommen, auf blocked gesetzt: Perimeter-Entscheidung und PDF-Pfad fehlen · –
+2026-12-08 · arjanssen (Claude) · Hinweis aus SIM-54 zur Midfield-Bemaßung in die Übergabe eingetragen · –

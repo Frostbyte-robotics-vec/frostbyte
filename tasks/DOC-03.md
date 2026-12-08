@@ -26,6 +26,15 @@ docs/rules_vexu_skills.md, DOC-02 (offene Fragen an den Menschen), docs/rules_sc
 —
 
 ## Übergabe
+**Stand 8. Dez 2026 (arjanssen/Claude): Nur noch Post 1 (GG12, Match Load und Sensor) posten.** Er betrifft uns, die Routen warten am Loader (`intake until=unit`).
+Posts 2–6 nicht posten (gegen das Manual v2.1 geprüft):
+- Post 2: VEX-U-Feld mit Pin gilt für Head-to-Head; in Skills ändert VURS1 nur die Match Loads, also RSC4c (Goals leer). Abbildung VURS1 zeigt das Goal leer.
+- Post 3: VURS3 ersetzt RSC2a; SG1d verbietet nur denselben Quadranten, Red 1 + Red 2 ist erlaubt.
+- Post 4: Annahme des Teams (Mensch): erlaubt, offizielle Skills-Läufe fahren auf beiden Seiten (Videos); passt zu RSC2f.
+- Post 5: vorerst kleinster Wert (SIM-54), Messung am Feld folgt.
+- Post 6: nur redaktionell, genaue Maße stehen in Appendix A.
+Post 1 ohne den letzten Satz („Does the answer change …“), den beantworten RSC2e und Q&A 3196.
+
 **Blockiert: wartet auf den Menschen (erwachsener Team-Vertreter postet im Q&A).** Der v2.2-Abgleich ist nach DOC-04 abgetrennt (Rat des Advisors), dort auch die Q&A-Suche.
 Stand 6. Dez 2026 (DAVIDCOPCOP/Claude): Im öffentlichen Q&A beantwortet: nur Teile von Frage 1 (Q&A 3196: Match Loads auch im Autonomous Coding Skills). Neu gefunden und
 damit erledigt: SG9/SG10 gelten in Skills nicht (Q&A 3270), SG12 gilt in Skills nicht (Q&A 3242). Alles in docs/rules_vexu_skills.md, Abschnitt 8 (nach Merge von DOC-04).
@@ -71,3 +80,4 @@ Post 6 (V5RC-Q&A, redaktionell) – Title: "Pin diameter: Appendix B 1.6 in vs. 
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
 2026-11-30 · Claude (KI) · Ticket angelegt (aus dem vollständigen Lesen des Game Manual v2.1) · –
 2026-12-06 · DAVIDCOPCOP (Claude) · v2.2-Teil nach DOC-04 abgetrennt, Q&A durchsucht, Post-Entwürfe in die Übergabe, Status blocked (Q&A nur durch Menschen) · –
+2026-12-08 · arjanssen (Claude) · Posts gegen das Manual geprüft, nur Post 1 bleibt · –

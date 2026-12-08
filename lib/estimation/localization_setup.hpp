@@ -12,6 +12,7 @@
 #include "estimation/localization.hpp"
 #include "estimation/mcl_localizer.hpp"
 #include "hal/interface/distance.hpp"
+#include "hal/interface/motor_group.hpp"
 #include "util/port_table.hpp"
 
 // Aufbau der Lokalisierung am Roboter (D-30, ADR-060), ohne PROS und damit auf dem Laptop testbar:
@@ -41,9 +42,24 @@ constexpr bool drive_motor_set(const DriveMotorSetup& m) {
 inline constexpr const char* kDistancePortNames[kDistanceSides] = {"Dist vorn", "Dist hinten", "Dist links",
                                                                    "Dist rechts"};
 
+// Antriebsmotoren (D-31, ADR-061): eine Zeile je Motor, fortlaufend ab 1. Die Anzahl je Seite ist die Zahl der Zeilen in
+// config/; die Kapazität ist nur die Speichergröße.
+inline constexpr int kMaxDriveMotorsPerSide = hal::MotorGroup::capacity;
+inline constexpr const char* kLeftDriveNames[] = {"Antrieb L1", "Antrieb L2", "Antrieb L3", "Antrieb L4",
+                                                  "Antrieb L5", "Antrieb L6", "Antrieb L7", "Antrieb L8"};
+inline constexpr const char* kRightDriveNames[] = {"Antrieb R1", "Antrieb R2", "Antrieb R3", "Antrieb R4",
+                                                   "Antrieb R5", "Antrieb R6", "Antrieb R7", "Antrieb R8"};
+inline constexpr int kDriveNames = static_cast<int>(sizeof(kLeftDriveNames) / sizeof(kLeftDriveNames[0]));
+static_assert(kMaxDriveMotorsPerSide < kDriveNames, "Namensliste kuerzer als die Kapazitaet");
+
+struct DriveSidePorts {
+    int port[kMaxDriveMotorsPerSide]{};  // Vorzeichen je Zeile wie in config/ (negativ = Motor umgekehrt)
+    int count = 0;                       // 0 = Seite nicht anlegen
+};
+
 struct LocalizationPorts {
-    int left = 0;  // Vorzeichen wie in config/ (negativ = Motor umgekehrt)
-    int right = 0;
+    DriveSidePorts left;
+    DriveSidePorts right;
     int parallel = 0;
     int perpendicular = 0;
     int imu = 0;
@@ -67,13 +83,44 @@ constexpr int port_by_name(const PortExpect* table, int count, const char* name,
     return unassigned_port;
 }
 
+// Höchste Nummer einer vorhandenen Zeile dieser Seite (0 = keine).
+constexpr int drive_rows(const PortExpect* table, int count, const char* const* names) {
+    int highest = 0;
+    for (int n = 0; n < kDriveNames; ++n)
+        for (int i = 0; i < count; ++i)
+            if (same_name(table[i].name, names[n]))
+                highest = n + 1;
+    return highest;
+}
+
+// Alle Motoren der Seite oder keiner: eine Lücke, ein offener Port oder eine falsche Geräteart lässt die Seite weg.
+constexpr DriveSidePorts drive_side_ports(const PortExpect* table, int count, const char* const* names) {
+    const int rows = drive_rows(table, count, names);
+    DriveSidePorts side;
+    if (rows > kMaxDriveMotorsPerSide)
+        return side;
+    for (int n = 0; n < rows; ++n) {
+        side.port[n] = port_by_name(table, count, names[n], DeviceKind::motor);
+        if (side.port[n] == unassigned_port)
+            return DriveSidePorts{};
+    }
+    side.count = rows;
+    return side;
+}
+
+// Für static_assert in config/: gleich viele Zeilen links und rechts, nicht mehr als die Kapazität.
+constexpr bool drive_rows_match(const PortExpect* table, int count) {
+    const int left = drive_rows(table, count, kLeftDriveNames);
+    return left == drive_rows(table, count, kRightDriveNames) && left <= kMaxDriveMotorsPerSide;
+}
+
 constexpr LocalizationPorts localization_ports(const PortExpect* table, int count, const SensorSuite& s,
                                                const DriveMotorSetup& motor) {
     auto find = [&](const char* name, DeviceKind kind) { return port_by_name(table, count, name, kind); };
     LocalizationPorts p;
     if (drive_motor_set(motor)) {
-        p.left = find("Antrieb L", DeviceKind::motor);
-        p.right = find("Antrieb R", DeviceKind::motor);
+        p.left = drive_side_ports(table, count, kLeftDriveNames);
+        p.right = drive_side_ports(table, count, kRightDriveNames);
     }
     p.parallel = find("Track par", DeviceKind::rotation);
     p.perpendicular = find("Track quer", DeviceKind::rotation);
@@ -96,9 +143,9 @@ constexpr const char* localization_missing(const LocalizationPorts& p, const Sen
                                            const DriveMotorSetup& motor) {
     if (!drive_motor_set(motor))
         return "Getriebe/Bremse";
-    if (!p.left)
+    if (!p.left.count)
         return "Antrieb L";
-    if (!p.right)
+    if (!p.right.count)
         return "Antrieb R";
     if (!p.parallel)
         return "Track par";

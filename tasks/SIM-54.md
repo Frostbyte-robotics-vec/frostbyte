@@ -2,9 +2,9 @@
 id: SIM-54
 phase: "5"
 titel: Midfield-Größe: Kantenlänge 34,05 in statt 48 in (Zeichnung S. 108), Simulation und Parkposen prüfen
-status: blocked
-owner:
-branch:
+status: in_progress
+owner: arjanssen
+branch: ticket/sim-54
 depends: []
 hw: nein
 ---
@@ -32,9 +32,8 @@ Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit
 ## Übergabe
 **PR #143 (Entwurf, tivonlim89), Branch ticket/sim-54: nicht neu anfangen.** KI-Review 2026-12-06: Empfehlung ändern.
 - Offen (Mensch): Lesart der 34,05 in (31,55 / 30,8 / 34,05) durch Messung am Feld oder VEX-Q&A (DOC-03).
-- Punkte: Ticket auf main übernehmen und `branch` korrigieren (auf dem Branch steht claude/intelligent-tesla-j13pyc);
-  test/test_sim_game.cpp:148 auf Fixture-Werte statt field.json; Hinweis in tasks/SIM-33.md unter Übergabe eintragen;
-  Kommentar in sim/game.hpp:33-34 ohne festen Wert. Details im PR-Kommentar.
+- Review-Punkte erledigt (geprüft 2026-12-08, Kopf d14cfac): Test mit Fixture-Wert, Kommentar in sim/game.hpp ohne festen Wert,
+  Hinweis in tasks/SIM-33.md, `branch` hier eingetragen. Kein owner/claim: das Ticket ist blocked. Probe-Merge mit main: ctest, Format, validate grün.
 **Blockiert (6. Dez 2026, DAVIDCOPCOP/Claude, /auto):** wartet auf die Entscheidung des Menschen zur Lesart der 34,05 in (Messung am Feld oder Q&A).
 Neu aus DOC-04: Die Zeichnung „Tape Line Specifications“ ist in v2.2 unverändert (gleiche Bilddatei, Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“);
 das Glossar sagt „Midfield … bounded by the inner edges of the white tape line square“. Fertiger Q&A-Post dazu: tasks/DOC-03.md, Post 5. Danach Status todo und PR #143 weiterführen.
@@ -56,3 +55,4 @@ Am echten Roboter: Raute am Feld nachmessen (Maßband: Kante zwischen den Bandmi
 2026-12-01 · Claude (KI) · Midfield-Kante 31,55 statt 48 (Annahme Bandmitte), Tests zuerst, Skills vorher/nachher, Eindringtiefe gemessen, Doku · –
 2026-12-06 · arjanssen (Claude) · KI-Review PR #143: Empfehlung ändern, Punkte in der Übergabe · –
 2026-12-06 · DAVIDCOPCOP (Claude) · Status blocked: Lesart der 34,05 in nur durch Menschen (Messung/Q&A, DOC-03 Post 5); Befund aus v2.2 in der Übergabe · –
+2026-12-08 · arjanssen (Claude) · Review-Punkte PR #143 nachgeprüft und abgehakt, branch eingetragen · –

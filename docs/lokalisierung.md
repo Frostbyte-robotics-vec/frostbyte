@@ -9,7 +9,7 @@ Alle Einträge stehen in `config/stacker.hpp` bzw. `config/runner.hpp`. Nichts s
 ## 1. Odometrie (zuerst, ohne GPS und Distanzsensoren)
 | Eintrag | Was |
 |---|---|
-| `port_expect_table`: Antrieb L, Antrieb R | je ein Motor der Seite; negativer Port, wenn der Encoder beim Vorwärtsschieben rückwärts zählt |
+| `port_expect_table`: Antrieb L1…, Antrieb R1… | eine Zeile je Motor, fortlaufend ab 1, höchstens 6 und gleich viele je Seite; negativer Port, wenn der Motor beim Vorwärtsschieben rückwärts zählt. Fehlt in einer Seite ein Port, wird die ganze Seite nicht angelegt (D-31, ADR-061) |
 | `port_expect_table`: Track par, Track quer, IMU | Ports (Richtung nicht über das Vorzeichen, sondern unten) |
 | `drive_motor` | Getriebeeinsatz (`red_100`, `green_200`, `blue_600`) und `coast`/`brake`/`hold`, z. B. `{.gear = frostbyte::MotorGear::blue_600, .stop = frostbyte::MotorStopMode::coast}` |
 | `localization.scale` | Durchmesser Tracking-Rad und Antriebsrad (Zoll), Radumdrehungen je Motorumdrehung, `parallel_sign` (vorwärts positiv), `perpendicular_sign` (nach links positiv), `imu_sign` (gegen den Uhrzeigersinn positiv) |
@@ -32,6 +32,9 @@ pros upload bin/stacker/monolith.bin --target v5 --slot 1 --name stacker     # U
 (ADR-003): es lädt dann nichts oder einen alten Stand. Auf dem Mac liegt `pros` in der VS-Code-Erweiterung, nicht im PATH:
 `~/Library/Application Support/Code/User/globalStorage/sigbots.pros/install/pros-cli-macos/pros` (ebenso der Compiler unter
 `…/pros-toolchain-macos/bin`, der für `make` in den PATH muss). Am Brain noch nicht ausprobiert (L-05).
+
+**Mit dem PROS-Knopf** (F-17): einmal die Datei `robot.local.mk` im Wurzelverzeichnis anlegen, Inhalt `ROBOT ?= stacker` (bzw.
+`runner`). Dann baut „Build & Upload“ diesen Roboter und lädt ihn hoch. Achtung: immer diesen, auch wenn der andere angeschlossen ist.
 
 ## 3. Prüfen
 Roboter beim Programmstart etwa 3 s nicht bewegen: das Programm kalibriert die IMU („IMU kalibriert: nicht bewegen“). Die Startpose ist x 0, y 0, Kurs 0 = Feldmitte, Blick in +x-Richtung.

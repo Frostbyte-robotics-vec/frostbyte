@@ -48,7 +48,7 @@ public:
 
     // Beim Start aufrufen (vor dem Health-Task). name muss so lange gültig sein wie der Monitor (Stringliteral).
     // false, wenn kein Platz mehr ist.
-    bool add_motor(const hal::Motor& motor, const char* name) {
+    [[nodiscard]] bool add_motor(const hal::Motor& motor, const char* name) {
         if (count_ >= MaxMotors)
             return false;
         motors_[count_++] = Entry{&motor, name, 0, false};
@@ -153,24 +153,25 @@ private:
 };
 
 // Übergabe Health-Task -> andere Tasks (Steuer-Task für das Log, Controller-Task für die Anzeige): nur der Health-Task
-// schreibt. Ganzzahlige Atomics wie SharedCycleStats; Warnung und Index sind einzeln konsistent, für eine Anzeige reicht das.
+// schreibt. Warnung und Motor stehen in EINEM Atomic, damit der Leser nie ein halb neues Paar sieht (F-11: ein solches
+// Paar ergäbe ein falsches Token im Log).
 class SharedHealth {
 public:
     void publish(const HealthStatus& s) {
-        index_.store(static_cast<std::int8_t>(s.motor_index), std::memory_order_relaxed);
-        warning_.store(static_cast<std::uint8_t>(s.warning), std::memory_order_relaxed);
+        const std::uint32_t index = static_cast<std::uint32_t>(s.motor_index + 1);  // -1 (keiner) -> 0
+        packed_.store((index << 8) | static_cast<std::uint32_t>(s.warning), std::memory_order_relaxed);
     }
 
     HealthStatus load() const {
+        const std::uint32_t v = packed_.load(std::memory_order_relaxed);
         HealthStatus s;
-        s.warning = static_cast<HealthWarning>(warning_.load(std::memory_order_relaxed));
-        s.motor_index = index_.load(std::memory_order_relaxed);
+        s.warning = static_cast<HealthWarning>(v & 0xFFu);
+        s.motor_index = static_cast<int>(v >> 8) - 1;
         return s;
     }
 
 private:
-    std::atomic<std::uint8_t> warning_{0};
-    std::atomic<std::int8_t> index_{-1};
+    std::atomic<std::uint32_t> packed_{0};
 };
 
 }  // namespace frostbyte

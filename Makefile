@@ -10,6 +10,10 @@ ROOT=.
 FWDIR:=$(ROOT)/firmware
 
 # Zielroboter: make ROBOT=stacker | make ROBOT=runner (kein Standardwert, damit nie versehentlich der falsche gebaut wird)
+# Ausnahme je Rechner (F-17, ADR-003 Nachtrag): robot.local.mk (nicht im Repo) mit "ROBOT ?= stacker" bzw. runner, damit der
+# PROS-Knopf "Build & Upload" geht. Ohne die Datei bleibt alles wie oben.
+FB_LOCAL_MK?=$(ROOT)/robot.local.mk
+-include $(FB_LOCAL_MK)
 ROBOT?=
 ifneq ($(MAKECMDGOALS),clean)
   ifeq ($(filter $(ROBOT),stacker runner),)
@@ -72,3 +76,21 @@ TEMPLATE_FILES=$(INCDIR)/$(LIBNAME)/*.h $(INCDIR)/$(LIBNAME)/*.hpp
 ################################################################################
 ########## Nothing below this line should be edited by typical users ###########
 -include ./common.mk
+
+# F-18 (ADR-003 Nachtrag): Beim Monolith-Link holt der Linker sonst nichts aus liblvgl.a, weil die Verweise schwach sind bzw.
+# libpros.a schwache Platzhalter liefert; das Display bliebe ohne Fehlermeldung schwarz. Darum liblvgl ganz einbinden.
+LNK_FLAGS:=--whole-archive $(FWDIR)/liblvgl.a --no-whole-archive $(LNK_FLAGS)
+# Neu binden, wenn sich die Binde-Schalter oben aendern (F-18)
+$(MONOLITH_ELF): $(ROOT)/Makefile
+
+# F-17: pros upload sucht bin/monolith.bin (project.pros). Nur mit robot.local.mk wird der gebaute Roboter dorthin kopiert,
+# und zwar bei jedem Bau: sonst bliebe nach einem Roboterwechsel ohne Quellaenderung der andere liegen.
+ifneq ($(wildcard $(FB_LOCAL_MK)),)
+.PHONY: fb-upload-copy
+quick all: fb-upload-copy
+fb-upload-copy: $(MONOLITH_BIN)
+	@cp $(MONOLITH_BIN) $(ROOT)/bin/monolith.bin
+	@echo "bin/monolith.bin = $(ROBOT)"
+clean::
+	-$(VV)rm -f $(ROOT)/bin/monolith.bin
+endif

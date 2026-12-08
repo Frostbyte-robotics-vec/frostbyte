@@ -143,10 +143,12 @@ inline constexpr frostbyte::Binding bindings[] = {
 };
 inline constexpr int bindings_count = sizeof(bindings) / sizeof(bindings[0]);
 
-// Fahrerprofile: Tuning-Startwerte, pro Fahrer am Roboter einstellen (TODO(HW)).
+// Fahrerprofile: Tuning-Startwerte, pro Fahrer am Roboter einstellen (TODO(HW)). Profil 0 gilt beim Start.
+// Das Team faehrt Tank (D-32): linear wie in der letzten Saison (EZ-Template opcontrol_tank, Stick-Kurve 0).
 inline constexpr frostbyte::DriverProfile profiles[] = {
-    {"Standard", {.deadband = 0.05, .exponent = 2.0, .max_speed = 1.0}},
-    {"Vorsichtig", {.deadband = 0.08, .exponent = 3.0, .max_speed = 0.7}},
+    {"Tank", {.deadband = 0.05, .exponent = 1.0, .max_speed = 1.0}, frostbyte::StickLayout::tank},
+    {"Tank vorsichtig", {.deadband = 0.08, .exponent = 3.0, .max_speed = 0.7}, frostbyte::StickLayout::tank},
+    {"Arcade", {.deadband = 0.05, .exponent = 2.0, .max_speed = 1.0}, frostbyte::StickLayout::arcade},
 };
 inline constexpr int profile_count = sizeof(profiles) / sizeof(profiles[0]);
 // TODO(HW): Lift (subsystems/lift.hpp, ADR-019): Sensor (Rotation oder Motorencoder), Port, Drehrichtung, Homing-Richtung
@@ -262,11 +264,18 @@ inline constexpr frostbyte::IntakeConfig intake{.run_v = 10.0,
 // port_check (F-03): Erwartung je Port (Port mit Vorzeichen, Art, Name, Bewegungstext fuer +Spannung). Leer, bis die
 // Ports feststehen (F-07). Mit port_check_enabled = true startet der Roboter nur das Pruefprogramm (src/port_check.hpp); im Match false.
 // TODO(HW): Eintraege aus docs/ports.md (F-07) uebernehmen; Ports und Richtungen werden nicht geraten.
-// Port-Tabelle (F-07, docs/ports.md). Alle Ports sind offen (unassigned_port), bis CAD oder Bench-Test (F-09) sie belegen.
+// Port-Tabelle (F-07, docs/ports.md). Antrieb und Radio: am 07.12. bestaetigt (F-09); alle anderen sind offen (unassigned_port).
 // Negativer Port = Motor umgekehrt (PROS-Konvention). Die Eintraege hier und die Zeilen in docs/ports.md muessen uebereinstimmen (Test).
 inline constexpr frostbyte::PortExpect port_expect_table[] = {
-    {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Antrieb L", "Rad vorwaerts"},  // TODO(HW)
-    {frostbyte::unassigned_port, frostbyte::DeviceKind::motor, "Antrieb R", "Rad vorwaerts"},  // TODO(HW)
+    {-1, frostbyte::DeviceKind::motor, "Antrieb L1", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-2, frostbyte::DeviceKind::motor, "Antrieb L2", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-6, frostbyte::DeviceKind::motor, "Antrieb L3", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {7, frostbyte::DeviceKind::motor, "Antrieb L4", "Rad vorwaerts"},    // bestaetigt 07.12. (F-09, Puls)
+    {11, frostbyte::DeviceKind::motor, "Antrieb R1", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {-12, frostbyte::DeviceKind::motor, "Antrieb R2", "Rad vorwaerts"},  // bestaetigt 07.12. (F-09, Puls)
+    {13, frostbyte::DeviceKind::motor, "Antrieb R3", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {14, frostbyte::DeviceKind::motor, "Antrieb R4", "Rad vorwaerts"},   // bestaetigt 07.12. (F-09, Puls)
+    {21, frostbyte::DeviceKind::other, "Radio", nullptr},                // am Port gefunden 07.12. (F-09, Scan)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Track par", nullptr},       // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::rotation, "Track quer", nullptr},      // TODO(HW)
     {frostbyte::unassigned_port, frostbyte::DeviceKind::imu, "IMU", nullptr},                  // TODO(HW)
@@ -286,11 +295,16 @@ static_assert(frostbyte::port_table_check(port_expect_table, port_expect_count) 
               "Port-Tabelle: doppelter oder ungueltiger Port");
 static_assert(frostbyte::distance_ports_match(port_expect_table, port_expect_count, sensors),
               "sensors.distance_count passt nicht zur Zahl der Distanzsensor-Ports (oder 0 = aus)");
+static_assert(frostbyte::drive_rows_match(port_expect_table, port_expect_count),
+              "Antrieb: ungleich viele Motorzeilen links und rechts, oder zu viele je Seite");
 
 // Antriebsmotoren als Encoder der Lokalisierung (D-30): Getriebeeinsatz (red_100, green_200, blue_600) und Verhalten bei
 // stop() (coast, brake, hold). unset = die Motoren werden nicht angelegt, die Lokalisierung rechnet dann nicht.
-// TODO(HW): eingebauten Getriebeeinsatz ablesen; Bremsmodus waehlen (D-16).
-inline constexpr frostbyte::DriveMotorSetup drive_motor{};
+// Getriebeeinsatz: gruen (Angabe des Teams, 07.12.). Bremsmodus: coast wie letzte Saison (Team, 07.12., D-32/D-33).
+// Erst mit beiden Werten legt das Programm die Antriebsmotoren an, der Roboter kann dann fahren.
+// TODO(HW): Auslaufen beim Loslassen und Halt nach 0:00 am Roboter pruefen (D-33, M-10).
+inline constexpr frostbyte::DriveMotorSetup drive_motor{.gear = frostbyte::MotorGear::green_200,
+                                                        .stop = frostbyte::MotorStopMode::coast};
 // true: das Brain-Display zeigt in den Zeilen 2/3 den Stand der Lokalisierung (was fehlt bzw. Pose) statt der
 // Takt-Statistik (F-04). Zum Einrichten einschalten, im Match false.
 inline constexpr bool localization_screen = false;
