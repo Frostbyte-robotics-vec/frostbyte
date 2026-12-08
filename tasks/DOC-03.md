@@ -26,6 +26,8 @@ docs/rules_vexu_skills.md, DOC-02 (offene Fragen an den Menschen), docs/rules_sc
 —
 
 ## Übergabe
+**8. Dez 2026: Post 1 (GG12) ist gepostet (arjanssen), Antwort steht aus. Nicht noch einmal posten.** Bei Antwort: Link in docs/rules_vexu_skills.md Abschnitt 8 eintragen (Link zum Post hier noch nicht vermerkt).
+
 **Stand 8. Dez 2026 (arjanssen/Claude): Nur noch Post 1 (GG12, Match Load und Sensor) posten.** Er betrifft uns, die Routen warten am Loader (`intake until=unit`).
 Posts 2–6 nicht posten (gegen das Manual v2.1 geprüft):
 - Post 2: VEX-U-Feld mit Pin gilt für Head-to-Head; in Skills ändert VURS1 nur die Match Loads, also RSC4c (Goals leer). Abbildung VURS1 zeigt das Goal leer.
@@ -81,3 +83,4 @@ Post 6 (V5RC-Q&A, redaktionell) – Title: "Pin diameter: Appendix B 1.6 in vs. 
 2026-11-30 · Claude (KI) · Ticket angelegt (aus dem vollständigen Lesen des Game Manual v2.1) · –
 2026-12-06 · DAVIDCOPCOP (Claude) · v2.2-Teil nach DOC-04 abgetrennt, Q&A durchsucht, Post-Entwürfe in die Übergabe, Status blocked (Q&A nur durch Menschen) · –
 2026-12-08 · arjanssen (Claude) · Posts gegen das Manual geprüft, nur Post 1 bleibt · –
+2026-12-08 · arjanssen (Mensch, per KI notiert) · GG12-Frage im Q&A gepostet, Antwort offen · –
