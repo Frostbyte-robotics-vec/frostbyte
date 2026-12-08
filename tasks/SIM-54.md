@@ -2,7 +2,7 @@
 id: SIM-54
 phase: "5"
 titel: Midfield-Größe: Kantenlänge 34,05 in statt 48 in (Zeichnung S. 108), Simulation und Parkposen prüfen
-status: in_progress
+status: needs_hw
 owner: arjanssen
 branch: ticket/sim-54
 depends: []

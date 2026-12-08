@@ -360,7 +360,7 @@ TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die
     CHECK((dx >= 0.0 || dy >= 0.0));
 }
 
-// SIM-54, Game Manual v2.1, Tape Line Specifications: Die Bandmitte der Raute liegt auf den Kachel-Kreuzungen (23,54 in von der Feldmitte). Gewertet wird die
+// SIM-54, Game Manual v2.1 S. 107/108: Die Bandmitte der Raute liegt auf den Kachel-Kreuzungen (23,54 in von der Feldmitte). Gewertet wird die
 // Fläche innerhalb der **Innenkanten** des 2,5 in breiten Bands (SC6, Glossar „Midfield“). Die Bemaßung 34,05 in passt nicht genau dazu; bis zur Messung am Feld
 // gilt der kleinste Wert (Mensch, 2026-12-08). seite_in ist die Kante dieser Wertungsfläche.
 TEST_CASE("field.json: Midfield-Kante folgt aus den Kachel-Kreuzungen minus Bandbreite") {

@@ -106,7 +106,7 @@ Routen (und jede Bewertung der Goal-Reihenfolge) würden falsch gewertet.
 Behebung: Koordinaten und Anfahrtswinkel der beiden Goals getauscht, die Namen bleiben (`NEUTRAL_R2` = Red 2 unten bei +23,546 / −47,091, `NEUTRAL_B2` = Blue 2 oben bei −23,546 / +47,091),
 die zwei vorplatzierten Pins folgen ihren Goals; neuer Test prüft jedes Goal und jeden Toggle gegen sein Dreieck.
 
-**6.2 Midfield 2× zu groß (SIM-54, angepasst am 1. Dez 2026, Annahme offen).** Die Bemaßung 34,05″ (S. 108) liegt in der Zeichnung **entlang einer Kante** der Raute, nicht an der Diagonale
+**6.2 Midfield 2× zu groß (SIM-54, angepasst am 8. Dez 2026, Messung am Feld offen).** Die Bemaßung 34,05″ (S. 108) liegt in der Zeichnung **entlang einer Kante** der Raute, nicht an der Diagonale
 (grobe Nachmessung am Bild: Feldbreite 140,4″ ≈ 745 Bildpunkte, Kante ≈ 175 Bildpunkte, also etwa 33″ – eine Diagonale von 34″ wäre 24″ lang). Die Raute hat damit eine Diagonale von etwa 48,15″.
 `field.json` und `sim/game.cpp` benutzen 48″ als **Kante**: die Ecken lägen bei 33,9″ von der Mitte statt bei 24,1″, die Fläche ist rund doppelt so groß.
 Das macht „Roboter im Midfield“ (8 Punkte je Roboter) und die Midfield-Parkposen in der Simulation zu großzügig. SIM-33 beschreibt 34,05″ als „Diagonale“,
@@ -158,7 +158,7 @@ Keine der sechs Fragen ist vollständig beantwortet; Stand je Frage unten („�
    Komitee einzelne SG-Regeln ausdrücklich aus (SG9/SG10: Q&A 3270, SG12: Q&A 3242), für SG7 gibt es keine solche Antwort. Bis zur Antwort: Routen so planen, dass sie mit und ohne SG7 gültig sind.
 5. **Midfield-Grenze:** Zählt SC6 „zumindest teilweise im Midfield“ ab der Innenkante des Bands, und zählt ein Roboter, der nur das Band berührt?
    → **teilweise beantwortet durch das Glossar** (v2.1 und v2.2 gleich): das Midfield ist „bounded by the inner edges of the white tape line square“, ein Roboter nur über
-   dem Band zählt danach nicht (Lesart der KI). Offen und für SIM-54 entscheidend: an welcher Bandkante die 34,05″ der Zeichnung gemessen sind. Kein Q&A gefunden.
+   dem Band zählt danach nicht (Lesart der KI). Die 34,05″ passen nicht genau zu den Kachel-Kreuzungen; SIM-54 nimmt bis zur Messung am Feld den kleinsten Wert (siehe 6.2), kein Q&A-Post.
 6. **Redaktionell:** Glossar „Pin Ø 1,6″“ gegen Zeichnung Ø 3,16″ (S. 123 gegen S. 102).
    → offen; die Definition in v2.2 nennt weiter „approximately 1.6” (40mm) in diameter“.
 
