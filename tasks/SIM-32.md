@@ -5,7 +5,7 @@ titel: SG3 (Höhe 50″) in der Simulation prüfen: Lifthöhe aus Winkel, RuleGu
 status: needs_hw
 owner: matelechner01
 branch: ticket/sim-32
-depends: [M-11]
+depends: []
 hw: nein
 ---
 
