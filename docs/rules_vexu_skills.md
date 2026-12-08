@@ -94,7 +94,7 @@ Ursprung der Zeichnung: Ecke links unten (Zuschauerblick, 0° nach oben, rote Al
 | Cup | 6,48″ hoch, Ø 3,16″ oben, Ø 2,32″ an der Naht (S. 103) | Höhe 6,5 | stimmt |
 | Toggle | 25,99″ lang, Dreieck 2,03″ hoch, 13,20″ über dem Boden montiert; Start: **gelb nach oben und ins Feld** (S. 105, 112) | Start „neutral“ | stimmt |
 | Loader | 4,02″ breit, nach der Zeichnung 14,37″ (abgesenkt) bzw. 22,97″ (angehoben) hoch; Abstände 11,44″ und 128,97″ von der unteren Kante (S. 106–107) | y = ±58,763 | stimmt |
-| Autonomous Line / Midfield | Band 2,5″ breit; Midfield ist ein um 45° gedrehtes Quadrat, **Kantenlänge 34,05″** (S. 108) | `seite_in` 48 als **Kante** | **falsch, siehe 6.2** |
+| Autonomous Line / Midfield | Band 2,5″ breit; Midfield ist ein um 45° gedrehtes Quadrat, **Kantenlänge 34,05″** (S. 108) | `seite_in` 30,79 (Wertungsfläche), vorher 48 | angepasst (SIM-54), **Annahme offen, siehe 6.2** |
 | AprilTags | je ein Tag an den neun Goals: Mitte = 0, Quadranten 1–4 (S. 113) | – | ungenutzt |
 
 ## 6. Befunde beim Abgleich (Tickets angelegt)
@@ -106,11 +106,15 @@ Routen (und jede Bewertung der Goal-Reihenfolge) würden falsch gewertet.
 Behebung: Koordinaten und Anfahrtswinkel der beiden Goals getauscht, die Namen bleiben (`NEUTRAL_R2` = Red 2 unten bei +23,546 / −47,091, `NEUTRAL_B2` = Blue 2 oben bei −23,546 / +47,091),
 die zwei vorplatzierten Pins folgen ihren Goals; neuer Test prüft jedes Goal und jeden Toggle gegen sein Dreieck.
 
-**6.2 Midfield 2× zu groß (SIM-54).** Die Bemaßung 34,05″ (S. 108) liegt in der Zeichnung **entlang einer Kante** der Raute, nicht an der Diagonale
+**6.2 Midfield 2× zu groß (SIM-54, angepasst am 8. Dez 2026, Messung am Feld offen).** Die Bemaßung 34,05″ (S. 108) liegt in der Zeichnung **entlang einer Kante** der Raute, nicht an der Diagonale
 (grobe Nachmessung am Bild: Feldbreite 140,4″ ≈ 745 Bildpunkte, Kante ≈ 175 Bildpunkte, also etwa 33″ – eine Diagonale von 34″ wäre 24″ lang). Die Raute hat damit eine Diagonale von etwa 48,15″.
 `field.json` und `sim/game.cpp` benutzen 48″ als **Kante**: die Ecken lägen bei 33,9″ von der Mitte statt bei 24,1″, die Fläche ist rund doppelt so groß.
 Das macht „Roboter im Midfield“ (8 Punkte je Roboter) und die Midfield-Parkposen in der Simulation zu großzügig. SIM-33 beschreibt 34,05″ als „Diagonale“,
 das ist nach der Zeichnung nicht richtig. Offen: ob 34,05″ zwischen den Bandmitten oder den Außenkanten gemessen ist (SC6 zählt die **Innenkante** des Bands).
+Umsetzung: `field.json` hat jetzt `seite_in` = 30,79 (Kante der Wertungsfläche), dazu `kante_bandmitte_in` 33,29, `band_in` 2,5 und die Quelle. Die Bandmitte liegt laut Zeichnung auf den
+Kachel-Kreuzungen (23,54″ von der Mitte). Die Bemaßung 34,05″ passt nicht genau dazu. **Annahme bis zur Messung am Feld: der kleinste Wert** (Mensch, 2026-12-08).
+Auswirkung auf die Skills-Routen: 20 Seeds, Punktestand wie mit 31,55″ (Mittel 78,75), beide Roboter zählen. Eindringtiefe beim Parken (Minimum / Mittel):
+Runner 0,84 / 1,49″, Stacker 2,28 / 2,84″. Mit ±1″ Feldtoleranz (T5) ist `MIDFIELD_R` weiter knapp (A-09, Mensch).
 
 **6.3 Bestätigt und kein Befund:** Goal-Koordinaten (alle neun), Preload und Loader-Lage, Toggle-Start, Pin- und Cup-Maße, RuleGuard-Grenzen (SG2 24″,
 SG3 50″, SG6), Wertungspunkte 5/5/10/8 (laut `docs/rules_scoring.md` und Scorer-Tests), zwei Startposen in verschiedenen Dreiecken (`START_STACKER` links = Red 1, `START_RUNNER` unten = Red 2).
@@ -154,7 +158,7 @@ Keine der sechs Fragen ist vollständig beantwortet; Stand je Frage unten („�
    Komitee einzelne SG-Regeln ausdrücklich aus (SG9/SG10: Q&A 3270, SG12: Q&A 3242), für SG7 gibt es keine solche Antwort. Bis zur Antwort: Routen so planen, dass sie mit und ohne SG7 gültig sind.
 5. **Midfield-Grenze:** Zählt SC6 „zumindest teilweise im Midfield“ ab der Innenkante des Bands, und zählt ein Roboter, der nur das Band berührt?
    → **teilweise beantwortet durch das Glossar** (v2.1 und v2.2 gleich): das Midfield ist „bounded by the inner edges of the white tape line square“, ein Roboter nur über
-   dem Band zählt danach nicht (Lesart der KI). Offen und für SIM-54 entscheidend: an welcher Bandkante die 34,05″ der Zeichnung gemessen sind. Kein Q&A gefunden.
+   dem Band zählt danach nicht (Lesart der KI). Die 34,05″ passen nicht genau zu den Kachel-Kreuzungen; SIM-54 nimmt bis zur Messung am Feld den kleinsten Wert (siehe 6.2), kein Q&A-Post.
 6. **Redaktionell:** Glossar „Pin Ø 1,6″“ gegen Zeichnung Ø 3,16″ (S. 123 gegen S. 102).
    → offen; die Definition in v2.2 nennt weiter „approximately 1.6” (40mm) in diameter“.
 

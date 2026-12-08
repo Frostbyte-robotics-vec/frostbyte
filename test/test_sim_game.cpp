@@ -144,6 +144,20 @@ TEST_CASE("Midfield: Quadrat ist um 45 Grad gedreht, Berühren eines Teils genü
     CHECK(robots_in_midfield(m, {box(0, 0)}) == 0);
 }
 
+// SIM-54: Fixture-Wert, nicht der Wert aus field/field.json (der beruht auf einer Annahme und kann sich nach der Entscheidung ändern; die
+// Übereinstimmung von field.json mit der Bemaßung prüft test_field_json.cpp). Bei Kante 31,55 in liegt die Spitze der Raute 22,3 in von der Mitte.
+TEST_CASE("Midfield: Spitze der Raute liegt bei Kante 31,55 in etwa 22 in von der Mitte") {
+    MidfieldSpec m;
+    m.present = true;
+    m.side_in = 31.55;
+    const auto runner = [](double x, double y) { return Box{x, y, 15.0, 15.0, 0.0}; };
+    CHECK(robots_in_midfield(m, {runner(0, -29)}) == 1);  // Vorderkante bei y = -21,5 liegt hinter der Spitze (22,3)
+    CHECK(robots_in_midfield(m, {runner(0, -30)}) ==
+          0);  // Vorderkante bei y = -22,5: die Spitze ragt nicht mehr in den Roboter (vorher: 1)
+    CHECK(robots_in_midfield(m, {runner(-29, 0)}) == 1);
+    CHECK(robots_in_midfield(m, {runner(-30, 0)}) == 0);
+}
+
 TEST_CASE("Midfield: field.json-Block wird gelesen, ohne Block ist es nicht vorhanden") {
     const MidfieldSpec m =
         load_midfield(parse_json(R"({"midfield": {"seite_in": 48, "mitte_x_in": 1, "mitte_y_in": -2}})"));

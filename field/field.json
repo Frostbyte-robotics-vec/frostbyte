@@ -171,10 +171,13 @@
     }
   ],
   "midfield": {
-    "form": "quadrat 2x2 Kacheln, 45 Grad gedreht",
-    "seite_in": 48,
+    "form": "Quadrat, um 45 Grad gedreht (Raute); seite_in ist die Kante der Wertungsfläche",
+    "seite_in": 30.79,
+    "kante_bandmitte_in": 33.29,
+    "band_in": 2.5,
     "mitte_x_in": 0,
-    "mitte_y_in": 0
+    "mitte_y_in": 0,
+    "quelle": "Game Manual v2.1, Tape Line Specifications (S. 108): Bandmitte der Raute auf den Kachel-Kreuzungen (23,54 in von der Mitte, Raster 46,66 / 70,20 / 93,75 S. 107), also Kante 33,29 in an der Bandmitte; Band 2,5 in; Wertung zählt die Innenkante (SC6, Glossar Midfield). Die Bemaßung 34,05 in derselben Zeichnung passt nicht genau dazu. ANNAHME bis zur Messung am Feld: kleinster Wert (Mensch, 2026-12-08, SIM-54)."
   },
   "posen": [
     {
