@@ -1,5 +1,7 @@
 # Startpaket Frostbyte-Codebasis
 
+**Seit 8. Dez 2026 nur noch Simulation (ADR-062).** PROS wird nicht mehr gebraucht.
+
 ## Schnellstart (automatisch)
 
 **Admin (einmal):** Ordner `frostbyte-start` in VS Code öffnen, Claude-Code-Chat öffnen, `setup/SETUP_FUER_ADMIN.md` in den Chat ziehen.
@@ -19,7 +21,7 @@ Dieses Paket ist der Anfang des Repos `frostbyte`. Claude Code baut den Rest Tic
 1. GitHub-Repo `frostbyte` anlegen und den Inhalt dieses Ordners hineinlegen.
 2. Den Bauplan aus Claude Docs als Markdown exportieren und als `docs/plan.md` speichern
    (Dokument „Codebasis – Bauplan für Claude Code“, Export → Markdown).
-3. PROS-CLI, CMake ≥ 3.20, einen C++20-Compiler und Python 3 installieren.
+3. CMake ≥ 3.20, einen C++20-Compiler und Python 3 installieren.
 4. Claude Code im Repo starten.
 
 ## Was schon drin ist
@@ -27,7 +29,7 @@ Dieses Paket ist der Anfang des Repos `frostbyte`. Claude Code baut den Rest Tic
 | Datei | Inhalt |
 | --- | --- |
 | CLAUDE.md | Arbeitsregeln, die Claude Code bei jedem Start liest |
-| docs/log_format.md | Log-Format v1, gilt für Roboter und Simulation |
+| docs/log_format.md | Log-Format v1, gilt für die Simulation |
 | docs/decisions/ADR-001-architektur.md | erste Architekturentscheidung |
 | sim/sim_params.json | Startwerte aller Simulationsmodelle (Schätzungen, markiert) |
 | field/field.json | alle Feldpunkte mit festen Namen, Koordinaten noch leer (A-01) |

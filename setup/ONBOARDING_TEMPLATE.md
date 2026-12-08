@@ -25,8 +25,7 @@ mich anmelden oder eine Installation bestätigen muss. Erkläre jeden Schritt in
    `git init -b main`, `git remote add origin {{REPO_URL}}`, `git fetch origin`, `git checkout -B main --track origin/main`.
 6. **Git-Identität:** mich nach meinem Namen fragen, genau so, wie er im Ticket-Board stehen soll.
    `git config user.name "<Name>"`; als E-Mail die GitHub-noreply-Adresse (`<id>+<login>@users.noreply.github.com`, Werte aus `gh api user`).
-7. **PROS (optional):** fragen, ob ich Programme auf das V5-Brain laden werde. Ja → `code --install-extension sigbots.pros`
-   (die PROS-Extension bringt CLI und Toolchain mit). Nein → überspringen, für Simulation und Tests nicht nötig.
+7. **PROS:** nicht nötig, das Repo ist nur die Simulation (ADR-062).
 8. **Prüfen:** `python3 tools/board.py validate` und `python3 tools/board.py summary` (unter Windows ggf. `python`).
    Zeigt das Board S-02 als done: zusätzlich `cmake -S test -B build-test && cmake --build build-test && ctest --test-dir build-test`.
 9. **Aufräumen:** Diese Einrichtungsdatei löschen. Sie gehört nicht ins Repo und darf nicht committet werden.

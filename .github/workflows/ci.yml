@@ -1,6 +1,6 @@
-# Prüft jeden Pull Request und main: Laptop-Tests, beide Roboter bauen, Board-Validierung.
+# Prüft jeden Pull Request und main: Laptop-Tests und Board-Validierung (nur Simulation, ADR-062).
 # Merge-Sperre: in den GitHub-Einstellungen (Branch protection für main) die Prüfungen
-# "tests", "roboter (stacker)", "roboter (runner)" und "board" als erforderlich eintragen.
+# "tests" und "board" als erforderlich eintragen.
 name: ci
 on:
   pull_request:
@@ -60,39 +60,6 @@ jobs:
           cmake --build build-test
       - name: Laptop-Tests ausführen
         run: ctest --test-dir build-test --output-on-failure
-
-  roboter:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        robot: [stacker, runner]
-    name: roboter (${{ matrix.robot }})
-    steps:
-      - uses: actions/checkout@v4
-      - name: ARM-Toolchain laden (fest 14.3.rel1, ADR-021)
-        id: arm-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/arm-toolchain
-          key: arm-gnu-toolchain-14.3.rel1-x86_64
-      - name: ARM-Toolchain installieren
-        if: steps.arm-cache.outputs.cache-hit != 'true'
-        run: |
-          f=arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi.tar.xz
-          curl -fsSL -o "$f" "https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/$f"
-          echo "8f6903f8ceb084d9227b9ef991490413014d991874a1e34074443c2a72b14dbd  $f" | sha256sum -c -
-          mkdir -p ~/arm-toolchain
-          tar -xJf "$f" -C ~/arm-toolchain --strip-components=1
-      - name: ARM-Toolchain in PATH
-        run: |
-          echo "$HOME/arm-toolchain/bin" >> "$GITHUB_PATH"
-      - name: Toolchain-Version
-        run: arm-none-eabi-g++ --version | head -1
-      - name: Roboter bauen
-        run: make ROBOT=${{ matrix.robot }}
-      - name: Display im Programm eingebunden (F-18)
-        run: python3 tools/check_display_link.py bin/${{ matrix.robot }}/monolith.elf bin/${{ matrix.robot }}/*.o
 
   board:
     runs-on: ubuntu-latest
