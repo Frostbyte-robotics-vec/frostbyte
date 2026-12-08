@@ -172,12 +172,12 @@
   ],
   "midfield": {
     "form": "Quadrat, um 45 Grad gedreht (Raute); seite_in ist die Kante der Wertungsfläche",
-    "seite_in": 31.55,
-    "kante_bandmitte_in": 34.05,
+    "seite_in": 30.79,
+    "kante_bandmitte_in": 33.29,
     "band_in": 2.5,
     "mitte_x_in": 0,
     "mitte_y_in": 0,
-    "quelle": "Game Manual v2.1: Bemaßung 34,05 in (864,8 mm) entlang einer Kante der Raute, S. 108 (Tape Line Specifications); Band 2,5 in breit (S. 108); Wertung zählt die Innenkante des Bands (SC6, Glossar Midfield). ANNAHME (Mensch noch nicht bestätigt, SIM-54): die 34,05 in gelten zwischen den Bandmitten, daher seite_in = 34,05 - 2,5. Am echten Feld nachmessen; gelten die 34,05 in schon an der Innenkante, ist seite_in = 34,05."
+    "quelle": "Game Manual v2.1, Tape Line Specifications: Bandmitte der Raute auf den Kachel-Kreuzungen (23,54 in von der Mitte), also Kante 33,29 in an der Bandmitte; Band 2,5 in; Wertung zählt die Innenkante (SC6, Glossar Midfield). Die Bemaßung 34,05 in derselben Zeichnung passt nicht genau dazu. ANNAHME bis zur Messung am Feld: kleinster Wert (Mensch, 2026-12-08, SIM-54)."
   },
   "posen": [
     {

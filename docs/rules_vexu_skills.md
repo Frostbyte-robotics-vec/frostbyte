@@ -94,7 +94,7 @@ Ursprung der Zeichnung: Ecke links unten (Zuschauerblick, 0° nach oben, rote Al
 | Cup | 6,48″ hoch, Ø 3,16″ oben, Ø 2,32″ an der Naht (S. 103) | Höhe 6,5 | stimmt |
 | Toggle | 25,99″ lang, Dreieck 2,03″ hoch, 13,20″ über dem Boden montiert; Start: **gelb nach oben und ins Feld** (S. 105, 112) | Start „neutral“ | stimmt |
 | Loader | 4,02″ breit, nach der Zeichnung 14,37″ (abgesenkt) bzw. 22,97″ (angehoben) hoch; Abstände 11,44″ und 128,97″ von der unteren Kante (S. 106–107) | y = ±58,763 | stimmt |
-| Autonomous Line / Midfield | Band 2,5″ breit; Midfield ist ein um 45° gedrehtes Quadrat, **Kantenlänge 34,05″** (S. 108) | `seite_in` 31,55 (Wertungsfläche), vorher 48 | angepasst (SIM-54), **Annahme offen, siehe 6.2** |
+| Autonomous Line / Midfield | Band 2,5″ breit; Midfield ist ein um 45° gedrehtes Quadrat, **Kantenlänge 34,05″** (S. 108) | `seite_in` 30,79 (Wertungsfläche), vorher 48 | angepasst (SIM-54), **Annahme offen, siehe 6.2** |
 | AprilTags | je ein Tag an den neun Goals: Mitte = 0, Quadranten 1–4 (S. 113) | – | ungenutzt |
 
 ## 6. Befunde beim Abgleich (Tickets angelegt)
@@ -111,11 +111,10 @@ die zwei vorplatzierten Pins folgen ihren Goals; neuer Test prüft jedes Goal un
 `field.json` und `sim/game.cpp` benutzen 48″ als **Kante**: die Ecken lägen bei 33,9″ von der Mitte statt bei 24,1″, die Fläche ist rund doppelt so groß.
 Das macht „Roboter im Midfield“ (8 Punkte je Roboter) und die Midfield-Parkposen in der Simulation zu großzügig. SIM-33 beschreibt 34,05″ als „Diagonale“,
 das ist nach der Zeichnung nicht richtig. Offen: ob 34,05″ zwischen den Bandmitten oder den Außenkanten gemessen ist (SC6 zählt die **Innenkante** des Bands).
-Umsetzung: `field.json` hat jetzt `seite_in` = 31,55 (Kante der Wertungsfläche = 34,05 − 2,5 Band), dazu `kante_bandmitte_in` 34,05, `band_in` 2,5 und die Quelle. **Das ist eine Annahme:** die Zeichnung
-bezieht sich auf die Bandmitte („center of tape line aligns with center of 4 tiles“, S. 108), die Bemaßung bleibt aber unklar (die Kachel-Kreuzungen im Goal-Raster ergäben 33,3″ statt 34,05″; gälten die 34,05″
-schon an der Innenkante, wäre `seite_in` = 34,05). Am Feld nachmessen. Auswirkung auf die Skills-Routen in der Simulation: keine, der Punktestand ist in 20 Seeds unverändert (Mittel 78,75), aber die geparkten
-Roboter ragen nur noch **0,8–1,5″** (Runner, Minimum / Mittel) bzw. **1,7–2,5″** (Stacker) in die Raute; bei 30,8″ wären es 0,4 bzw. 1,4″. Mit ±1″ Feldtoleranz (T5) ist das knapp:
-die Parkpose `MIDFIELD_R` gehört in A-09 und mit dem Menschen etwas tiefer ins Midfield.
+Umsetzung: `field.json` hat jetzt `seite_in` = 30,79 (Kante der Wertungsfläche), dazu `kante_bandmitte_in` 33,29, `band_in` 2,5 und die Quelle. Die Bandmitte liegt laut Zeichnung auf den
+Kachel-Kreuzungen (23,54″ von der Mitte). Die Bemaßung 34,05″ passt nicht genau dazu. **Annahme bis zur Messung am Feld: der kleinste Wert** (Mensch, 2026-12-08).
+Auswirkung auf die Skills-Routen: 20 Seeds, Punktestand wie mit 31,55″ (Mittel 78,75), beide Roboter zählen. Eindringtiefe beim Parken (Minimum / Mittel):
+Runner 0,84 / 1,49″, Stacker 2,28 / 2,84″. Mit ±1″ Feldtoleranz (T5) ist `MIDFIELD_R` weiter knapp (A-09, Mensch).
 
 **6.3 Bestätigt und kein Befund:** Goal-Koordinaten (alle neun), Preload und Loader-Lage, Toggle-Start, Pin- und Cup-Maße, RuleGuard-Grenzen (SG2 24″,
 SG3 50″, SG6), Wertungspunkte 5/5/10/8 (laut `docs/rules_scoring.md` und Scorer-Tests), zwei Startposen in verschiedenen Dreiecken (`START_STACKER` links = Red 1, `START_RUNNER` unten = Red 2).

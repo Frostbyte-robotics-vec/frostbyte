@@ -360,21 +360,19 @@ TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die
     CHECK((dx >= 0.0 || dy >= 0.0));
 }
 
-// SIM-54, Game Manual v2.1 S. 108: Die Bemaßung 34,05 in (864,8 mm) liegt entlang einer Kante der um 45 Grad gedrehten Raute. Gewertet wird die Fläche
-// innerhalb der **Innenkanten** des 2,5 in breiten Bands (SC6, Glossar „Midfield“). Annahme (Mensch noch nicht bestätigt): 34,05 in gilt zwischen den
-// Bandmitten, die Innenkante ist also 34,05 − 2,5 = 31,55 in. seite_in ist die Kante dieser Wertungsfläche.
-TEST_CASE("field.json: Midfield-Kante folgt aus der Bemaßung der Zeichnung minus Bandbreite") {
+// SIM-54, Game Manual v2.1, Tape Line Specifications: Die Bandmitte der Raute liegt auf den Kachel-Kreuzungen (23,54 in von der Feldmitte). Gewertet wird die
+// Fläche innerhalb der **Innenkanten** des 2,5 in breiten Bands (SC6, Glossar „Midfield“). Die Bemaßung 34,05 in passt nicht genau dazu; bis zur Messung am Feld
+// gilt der kleinste Wert (Mensch, 2026-12-08). seite_in ist die Kante dieser Wertungsfläche.
+TEST_CASE("field.json: Midfield-Kante folgt aus den Kachel-Kreuzungen minus Bandbreite") {
     const Json f = field();
     const Json& m = f.at("midfield");
     REQUIRE(m.find("kante_bandmitte_in") != nullptr);
     REQUIRE(m.find("band_in") != nullptr);
     REQUIRE(m.find("quelle") != nullptr);
-    CHECK(m.at("kante_bandmitte_in").as_number() == doctest::Approx(34.05));
+    CHECK(m.at("kante_bandmitte_in").as_number() == doctest::Approx(23.54 * std::sqrt(2.0)).epsilon(0.001));
     CHECK(m.at("band_in").as_number() == doctest::Approx(2.5));
     CHECK(m.at("seite_in").as_number() ==
           doctest::Approx(m.at("kante_bandmitte_in").as_number() - m.at("band_in").as_number()));
-    // Die Raute ist deutlich kleiner als die 48 in der ersten Fassung (dort war die Diagonale als Kante gelesen).
-    CHECK(m.at("seite_in").as_number() < 35.0);
 }
 
 // MIDFIELD_S/MIDFIELD_R: Parkposen für Matchende (SC6: zumindest teilweise im Midfield) und Bedienposen für das Midfield-Goal.

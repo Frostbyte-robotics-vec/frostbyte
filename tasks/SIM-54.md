@@ -30,24 +30,14 @@ docs/rules_vexu_skills.md (Abschnitt 6.2), SIM-33, A-13, A-09, field/field.json,
 Am echten Feld die Kantenlänge und die Lage der Raute messen (Maßband) und mit der Zeichnung vergleichen.
 
 ## Übergabe
-**PR #143 (Entwurf, tivonlim89), Branch ticket/sim-54: nicht neu anfangen.** KI-Review 2026-12-06: Empfehlung ändern.
-- Offen (Mensch): Lesart der 34,05 in (31,55 / 30,8 / 34,05) durch Messung am Feld oder VEX-Q&A (DOC-03).
-- Review-Punkte erledigt (geprüft 2026-12-08, Kopf d14cfac): Test mit Fixture-Wert, Kommentar in sim/game.hpp ohne festen Wert,
-  Hinweis in tasks/SIM-33.md, `branch` hier eingetragen. Kein owner/claim: das Ticket ist blocked. Probe-Merge mit main: ctest, Format, validate grün.
-**Blockiert (6. Dez 2026, DAVIDCOPCOP/Claude, /auto):** wartet auf die Entscheidung des Menschen zur Lesart der 34,05 in (Messung am Feld oder Q&A).
-Neu aus DOC-04: Die Zeichnung „Tape Line Specifications“ ist in v2.2 unverändert (gleiche Bilddatei, Alternativtext „The diagonal tape segment is dimensioned at 34.05 in“);
-das Glossar sagt „Midfield … bounded by the inner edges of the white tape line square“. Fertiger Q&A-Post dazu: tasks/DOC-03.md, Post 5. Danach Status todo und PR #143 weiterführen.
-Stand: Software fertig, Branch ticket/sim-54, **PR #143 (Entwurf, nicht mergen, bis die Lesart der 34,05 in entschieden ist)**. **Offen (Mensch):** Messung am echten Feld, siehe unten. Die Entscheidung Bandmitte/Innenkante ist als Annahme umgesetzt, nicht bestätigt.
-- field/field.json midfield: `seite_in` 31,55 (vorher 48) = Kante der **Wertungsfläche** (Innenkante des Bands, SC6); neu `kante_bandmitte_in` 34,05 (Zeichnung S. 108), `band_in` 2,5, `quelle` mit der Annahme.
-  Annahme: die 34,05 in gelten zwischen den Bandmitten (die Zeichnung bezieht sich auf die Bandmitte), Innenkante = 34,05 − 2,5. Andere Lesarten: 30,8 (Kachel-Kreuzungen 33,3 − 2,5) oder 34,05 (schon Innenkante).
-  `seite_in` blieb als Schlüssel und Wert der Wertungsfläche, damit sim/game.cpp, der Viewer (zeichnet den Umriss) und die Tests ohne Umbenennung weiterlaufen; livesim.js liest den Block nicht (Parität unberührt).
-- Tests zuerst: `field.json: Midfield-Kante folgt aus der Bemaßung der Zeichnung minus Bandbreite` (rot mit 48) und `Midfield aus field/field.json: Spitze der Raute bei etwa 22 in` (ein Runner bei y = −30 zählte vorher noch, jetzt nicht). 677 C++-Tests grün, einschließlich des bestehenden Parkposen-Tests.
-- Skills-Routen, 20 Seeds, `--field` mit der alten field.json gegen die neue: Punktestand identisch (66/71/76/81/86, Mittel 78,75), also zählen beide Roboter weiter als im Midfield (2 × 8 Punkte).
-- **Aber knapp:** Eindringtiefe der geparkten Roboter in die Raute (wahre Pose bei 60 s, Minimum / Mittel über 20 Seeds): Runner 0,82 / 1,52 in, Stacker 1,74 / 2,45 in (Stacker-Umriss 17,5 in aus sim_params.json ist eine Schätzung);
-  bei Kante 30,8 in: Runner 0,44 / 1,14. Mit der Feldtoleranz ±1 in (T5) und Odometriefehler ist `MIDFIELD_R` (0 / −28) zu flach: Vorschlag für A-09 und den Menschen, die Pose etwa 2 in tiefer (y ≈ −26). Nicht geändert, die Posen gehören A-09 und dem Menschen.
-- SIM-33 (blockiert, DAVIDCOPCOP) nennt 34,05 „Diagonale“ und das Midfield dort als Quadrat/Raute mit „Diagonale 34.05“: nach der Zeichnung ist 34,05 die Kante. Dort nicht geändert (anderer Besitzer), bitte beim Wiederaufnehmen korrigieren.
-- Robot-Build nicht geprüft (kein ARM-Toolchain); geändert sind nur field/field.json, sim/game.hpp (Kommentar), test/, docs/.
-Am echten Roboter: Raute am Feld nachmessen (Maßband: Kante zwischen den Bandmitten, Bandbreite, Abstand Spitze zur Feldmitte), Wert in field.json eintragen; danach `MIDFIELD_R` prüfen.
+**Stand 8. Dez 2026 (arjanssen/Claude): Software fertig, PR #143, Messung am echten Feld steht aus (needs_hw).**
+- Entscheidung des Menschen (2026-12-08): vorerst der kleinste Wert. Die Bandmitte liegt auf den Kachel-Kreuzungen (vom Menschen bestätigt), also
+  `kante_bandmitte_in` 33,29 und `seite_in` 30,79 (minus 2,5 Band). Die Bemaßung 34,05 passt nicht genau dazu. Kein Q&A-Post dazu (DOC-03).
+- Skills-Routen, 20 Seeds, 31,55 gegen 30,79: Punktestand gleich (Mittel 78,75), beide Roboter zählen. Eindringtiefe Minimum / Mittel:
+  Runner 0,84 / 1,49 in (vorher 1,37 / 1,99), Stacker 2,28 / 2,84 in (vorher 2,82 / 3,35). Roboterumrisse sind Schätzung bzw. CAD.
+- Offen (Mensch, A-09): `MIDFIELD_R` ist bei ±1 in Feldtoleranz knapp, eine etwa 2 in tiefere Pose wäre sicherer. Nicht geändert.
+- Testen: Befehle aus CLAUDE.md; Midfield-Test in test/test_field_json.cpp.
+- Am echten Feld: Abstand Feldmitte → Spitze der Innenkante messen (erwartet etwa 21,8 in), Bandbreite; Wert in field.json eintragen, `MIDFIELD_R` prüfen.
 
 ## Verlauf
 <!-- je Sitzung eine Zeile anhängen: Datum · Person · was gemacht wurde · Commit -->
@@ -56,3 +46,4 @@ Am echten Roboter: Raute am Feld nachmessen (Maßband: Kante zwischen den Bandmi
 2026-12-06 · arjanssen (Claude) · KI-Review PR #143: Empfehlung ändern, Punkte in der Übergabe · –
 2026-12-06 · DAVIDCOPCOP (Claude) · Status blocked: Lesart der 34,05 in nur durch Menschen (Messung/Q&A, DOC-03 Post 5); Befund aus v2.2 in der Übergabe · –
 2026-12-08 · arjanssen (Claude) · Review-Punkte PR #143 nachgeprüft und abgehakt, branch eingetragen · –
+2026-12-08 · arjanssen (Claude) · übernommen; kleinster Wert 30,79 nach Entscheidung des Menschen, Test zuerst, Sim vorher/nachher · –
