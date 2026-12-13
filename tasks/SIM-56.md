@@ -2,8 +2,8 @@
 id: SIM-56
 phase: "5"
 titel: Namen stacker/runner durch neutrale Namen robot_a/robot_b ersetzen (Konzept "gleiche Roboter")
-status: todo
-owner: -
+status: in_progress
+owner: Claude
 branch: ticket/sim-56
 depends: [SIM-55]
 hw: nein
