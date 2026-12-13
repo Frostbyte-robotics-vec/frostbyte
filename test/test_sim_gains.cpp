@@ -35,8 +35,8 @@ TEST_CASE("Gains: leeres Objekt ändert nichts") {
 TEST_CASE("Gains: nur die genannten Felder des genannten Roboters werden ersetzt") {
     RouteControl s = base(), r = base();
     apply_gains(parse_json(R"({"_hinweis": "Kommentar",
-        "stacker": {"angular": {"kp": 0.3, "kd": 0.02}, "motion": {"turn_tol_deg": 0.5, "min_move_v": 1.1}},
-        "runner": {"lateral": {"ki": 0.05, "i_zone": 3}}})"),
+        "robot_a": {"angular": {"kp": 0.3, "kd": 0.02}, "motion": {"turn_tol_deg": 0.5, "min_move_v": 1.1}},
+        "robot_b": {"lateral": {"ki": 0.05, "i_zone": 3}}})"),
                 s, r);
     CHECK(s.angular.kp == doctest::Approx(0.3));
     CHECK(s.angular.kd == doctest::Approx(0.02));
@@ -52,7 +52,7 @@ TEST_CASE("Gains: nur die genannten Felder des genannten Roboters werden ersetzt
 
 TEST_CASE("Gains: alle Felder von PidGains und MotionConfig sind erreichbar") {
     RouteControl s = base(), r = base();
-    apply_gains(parse_json(R"({"runner": {
+    apply_gains(parse_json(R"({"robot_b": {
         "lateral": {"kp": 1, "ki": 2, "kd": 3, "i_zone": 4, "i_max_v": 5, "out_max_v": 6},
         "motion": {"max_volts": 11, "track_width_in": 12.5, "turn_tol_deg": 1, "move_tol_in": 0.3, "settle_s": 0.2,
                    "near_in": 3, "near_turn_deg": 15, "min_move_v": 0.7, "lookahead_in": 8, "follow_max_volts": 7,
@@ -71,31 +71,31 @@ TEST_CASE("Gains: alle Felder von PidGains und MotionConfig sind erreichbar") {
 TEST_CASE("Gains: Tippfehler und ungültige Werte werden gemeldet, nichts wird still ignoriert") {
     RouteControl s = base(), r = base();
     CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacekr": {}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"angluar": {}}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"angular": {"kP": 1}}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"angular": {"kp": "1"}}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"angular": {"kp": -0.1}}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"motion": {"settle_s": null}}})"), s, r),
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"angluar": {}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"angular": {"kP": 1}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"angular": {"kp": "1"}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"angular": {"kp": -0.1}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"motion": {"settle_s": null}}})"), s, r),
                     std::runtime_error);
     CHECK_THROWS_AS(apply_gains(parse_json(R"([1])"), s, r), std::runtime_error);
     // Fehlermeldung nennt den Pfad
     try {
-        apply_gains(parse_json(R"({"runner": {"lateral": {"kq": 1}}})"), s, r);
+        apply_gains(parse_json(R"({"robot_b": {"lateral": {"kq": 1}}})"), s, r);
         FAIL("erwartet: Fehler");
     } catch (const std::runtime_error& e) {
-        CHECK(std::string(e.what()).find("runner.lateral.kq") != std::string::npos);
+        CHECK(std::string(e.what()).find("robot_b.lateral.kq") != std::string::npos);
     }
 }
 
 TEST_CASE("Gains: ein Fehler lässt beide Roboter unverändert") {
     RouteControl s = base(), r = base();
-    CHECK_THROWS(apply_gains(parse_json(R"({"stacker": {"angular": {"kp": 9}}, "runner": {"x": {}}})"), s, r));
+    CHECK_THROWS(apply_gains(parse_json(R"({"robot_a": {"angular": {"kp": 9}}, "robot_b": {"x": {}}})"), s, r));
     CHECK(s.angular.kp == doctest::Approx(0.2));
 }
 
 TEST_CASE("Gains D-15: Profilmodus und seine Felder sind erreichbar, mode nur pid/profile") {
     RouteControl s = base(), r = base();
-    apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "profile", "ff_ks_v": 0.5, "ff_kv_v_per_in_s": 0.2,
+    apply_gains(parse_json(R"({"robot_a": {"motion": {"mode": "profile", "ff_ks_v": 0.5, "ff_kv_v_per_in_s": 0.2,
         "ff_ka_v_per_in_s2": 0.03, "profile_v_max_in_s": 30, "profile_a_max_in_s2": 50,
         "profile_turn_v_max_deg_s": 150, "profile_turn_a_max_deg_s2": 300}}})"),
                 s, r);
@@ -108,15 +108,15 @@ TEST_CASE("Gains D-15: Profilmodus und seine Felder sind erreichbar, mode nur pi
     CHECK(s.motion.profile_turn_v_max_deg_s == doctest::Approx(150.0));
     CHECK(s.motion.profile_turn_a_max_deg_s2 == doctest::Approx(300.0));
     CHECK(r.motion.mode == frostbyte::MotionMode::pid);
-    apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "pid"}}})"), s, r);
+    apply_gains(parse_json(R"({"robot_a": {"motion": {"mode": "pid"}}})"), s, r);
     CHECK(s.motion.mode == frostbyte::MotionMode::pid);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"motion": {"mode": "trapez"}}})"), s, r),
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"motion": {"mode": "trapez"}}})"), s, r),
                     std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"motion": {"mode": 1}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"motion": {"mode": 1}}})"), s, r), std::runtime_error);
     try {
-        apply_gains(parse_json(R"({"runner": {"motion": {"mode": "s"}}})"), s, r);
+        apply_gains(parse_json(R"({"robot_b": {"motion": {"mode": "s"}}})"), s, r);
         FAIL("erwartet: Fehler");
     } catch (const std::runtime_error& e) {
-        CHECK(std::string(e.what()).find("runner.motion.mode") != std::string::npos);
+        CHECK(std::string(e.what()).find("robot_b.motion.mode") != std::string::npos);
     }
 }

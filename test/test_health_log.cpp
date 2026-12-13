@@ -187,7 +187,7 @@ TEST_CASE("SharedHealth: Warnung und Motor kommen zusammen an, auch Index -1") {
 
 TEST_CASE("HealthLog mit echtem Logger: volle Schlange -> Token genau einmal in der Datei, in Reihenfolge") {
     hal::MemoryLogSink sink;
-    Logger<1> log("stacker", "b");
+    Logger<1> log("robot_a", "b");
     REQUIRE(log.open(sink));
     FakeMonitor monitor;
     HealthLog<Logger<1>, FakeMonitor> health(log, monitor);

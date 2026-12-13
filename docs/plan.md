@@ -51,7 +51,7 @@ Der Regelwächter sitzt quer über allen Schichten: Er prüft jeden Befehl gegen
 
 ## Repository-Struktur und Konfiguration
 
-Ein Repository, zwei Build-Ziele: `stacker` und `runner` (seit SIM-55 beide 15″, ADR-063). Die Logik in `lib/` kompiliert zusätzlich auf dem Laptop für Tests – deshalb darf dort nichts Hardware-Spezifisches stehen.
+Ein Repository, zwei Build-Ziele: `robot_a` und `robot_b` (seit SIM-55 beide 15″, ADR-063). Die Logik in `lib/` kompiliert zusätzlich auf dem Laptop für Tests – deshalb darf dort nichts Hardware-Spezifisches stehen.
 
 ```
 frostbyte-code/
@@ -68,8 +68,8 @@ frostbyte-code/
 │   ├── pros/
 │   └── sim/                # Fake-Hardware für Tests und Simulation
 ├── robots/
-│   ├── stacker/config.hpp  # Ports, Übersetzungen, Grenzwerte, Reglerparameter
-│   └── runner/config.hpp
+│   ├── robot_a/config.hpp  # Ports, Übersetzungen, Grenzwerte, Reglerparameter
+│   └── robot_b/config.hpp
 ├── autos/                  # Autonomie-Routinen als Daten (Pfade + Aktionen)
 ├── src/main.cpp            # Competition Template, verdrahtet alles
 ├── test/                   # Unit-Tests für lib/ auf dem Laptop
@@ -83,7 +83,7 @@ frostbyte-code/
 - Getriebeübersetzungen, Raddurchmesser, Spurweite, Tracking-Rad-Abstände
 - Reglerparameter (PID, Profile: v\_max, a\_max)
 - Mechanische Grenzen: Lift-Endlagen, Endgame-Höhe, Expansionsgrenzen
-- Welche Subsysteme existieren (z. B. Toggle-Arm nur am Runner)
+- Welche Subsysteme existieren (z. B. Toggle-Arm nur am Roboter B)
 
 **Konventionen:** SI-Einheiten intern (m, s, rad), Einheit im Variablennamen wo nötig (`dist_m`); `main` ist immer turnierfähig, Arbeit läuft auf Feature-Branches mit Review durch eine zweite Person.
 

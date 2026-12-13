@@ -3,8 +3,8 @@
 #include <string>
 
 #include "config/field_size.hpp"
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "doctest/doctest.h"
 #include "estimation/localization_setup.hpp"
 #include "fake_localization_hal.hpp"
@@ -141,15 +141,15 @@ TEST_CASE("D-31: drive_rows_match verlangt gleich viele Zeilen je Seite und höc
     const PortExpect too_many[] = {{1, DeviceKind::motor, "Antrieb L7", nullptr}};
     CHECK_FALSE(drive_rows_match(too_many, 1));
     CHECK(drive_rows_match(kTable, kCount));
-    CHECK(drive_rows_match(config::stacker::port_expect, config::stacker::port_expect_count));
-    CHECK(drive_rows_match(config::runner::port_expect, config::runner::port_expect_count));
+    CHECK(drive_rows_match(config::robot_a::port_expect, config::robot_a::port_expect_count));
+    CHECK(drive_rows_match(config::robot_b::port_expect, config::robot_b::port_expect_count));
 }
 
 TEST_CASE("config: distance_count passt zur Zahl der Distanzsensor-Ports (oder ist 0)") {
-    CHECK(distance_ports_match(config::stacker::port_expect, config::stacker::port_expect_count,
-                               config::stacker::sensors));
-    CHECK(
-        distance_ports_match(config::runner::port_expect, config::runner::port_expect_count, config::runner::sensors));
+    CHECK(distance_ports_match(config::robot_a::port_expect, config::robot_a::port_expect_count,
+                               config::robot_a::sensors));
+    CHECK(distance_ports_match(config::robot_b::port_expect, config::robot_b::port_expect_count,
+                               config::robot_b::sensors));
     const SensorSuite four{.distance_count = 4};
     const SensorSuite three{.distance_count = 3};
     CHECK(distance_ports_match(kTable, kCount, four));

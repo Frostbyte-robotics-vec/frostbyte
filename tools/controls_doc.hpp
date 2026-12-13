@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "match/driver_map.hpp"
 
 // Erzeugt docs/controls.md aus der Belegung in config/ (C-03). Nur für Laptop-Werkzeug und Test; nicht im Roboter.
@@ -72,15 +72,15 @@ inline std::string controls_table(const char* robot, const Binding* bindings, in
 
 inline std::string controls_markdown() {
     std::string s =
-        "<!-- Erzeugt aus config/stacker.hpp und config/runner.hpp mit frostbyte_controls_export. Nicht von Hand "
+        "<!-- Erzeugt aus config/robot_a.hpp und config/robot_b.hpp mit frostbyte_controls_export. Nicht von Hand "
         "ändern. -->\n"
         "# Fahrerbedienung\n\n"
         "Greifen, Setzen und Fahren liegen auf beiden Robotern auf denselben Tasten. Jede manuelle Fahreingabe bricht "
         "laufende Makros am Antrieb sofort ab. Der Controller vibriert bei 15 s und 10 s Restzeit.\n\n";
-    s += controls_table(config::stacker::robot_name, config::stacker::bindings, config::stacker::bindings_count,
-                        config::stacker::profiles, config::stacker::profile_count);
-    s += controls_table(config::runner::robot_name, config::runner::bindings, config::runner::bindings_count,
-                        config::runner::profiles, config::runner::profile_count);
+    s += controls_table(config::robot_a::robot_name, config::robot_a::bindings, config::robot_a::bindings_count,
+                        config::robot_a::profiles, config::robot_a::profile_count);
+    s += controls_table(config::robot_b::robot_name, config::robot_b::bindings, config::robot_b::bindings_count,
+                        config::robot_b::profiles, config::robot_b::profile_count);
     return s;
 }
 

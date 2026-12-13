@@ -89,11 +89,11 @@ TEST_CASE("Sim-Adapter: move_to im Match mit Schätzpose kommt an und meldet DON
     REQUIRE(mc.request(MotionCommand::move_to(-36.0, 36.0, 5.0), 0.0));
     int calls = 0;
     const auto inner = motion_loop(mc);
-    cfg.stacker.closed_loop = [&](int t_ms, const Pose& est) {
+    cfg.robot_a.closed_loop = [&](int t_ms, const Pose& est) {
         ++calls;
         return inner(t_ms, est);
     };
-    cfg.stacker.open_loop = [](int) { return std::make_pair(12.0, -12.0); };  // closed_loop hat Vorrang
+    cfg.robot_a.open_loop = [](int) { return std::make_pair(12.0, -12.0); };  // closed_loop hat Vorrang
 
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
@@ -106,7 +106,7 @@ TEST_CASE("Sim-Adapter: move_to im Match mit Schätzpose kommt an und meldet DON
 
 TEST_CASE("Sim-Adapter: Regler, der bei 0:00 noch Spannung will, ist ein Regelverstoß; Motoren stehen trotzdem") {
     SimConfig cfg = one_robot("none");
-    cfg.stacker.closed_loop = [](int t_ms, const Pose&) {
+    cfg.robot_a.closed_loop = [](int t_ms, const Pose&) {
         return t_ms >= 59990 ? std::make_pair(3.0, 3.0) : std::make_pair(0.0, 0.0);
     };
     std::ostringstream s, r;
@@ -125,7 +125,7 @@ TEST_CASE("Sim-Adapter: gleicher Seed = byte-gleiches Log auch mit Regelung (Pro
         path.add(-60.0, 40.0);
         path.add(-30.0, 40.0);
         mc.request(MotionCommand::follow(path, 6.0), 0.0);
-        cfg.stacker.closed_loop = motion_loop(mc);
+        cfg.robot_a.closed_loop = motion_loop(mc);
         std::ostringstream s, r;
         run_match(cfg, seed, s, r);
         return s.str();

@@ -2,8 +2,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "doctest/doctest.h"
 #include "estimation/fallback_odometry.hpp"
 #include "estimation/localization.hpp"
@@ -144,13 +144,13 @@ TEST_CASE("sensors_supported: bis 4 Distanzsensoren") {
 }
 
 TEST_CASE("config: Distanzsensoren je Roboter – nur Invarianten (Einbaulagen sind Platzhalter, TODO(HW))") {
-    for (const DistanceConfig* d : {&config::stacker::distance, &config::runner::distance}) {
+    for (const DistanceConfig* d : {&config::robot_a::distance, &config::robot_b::distance}) {
         CHECK(distance_params_valid(d->wall));
         CHECK(d->samples >= 1);
         CHECK(d->samples <= WallResetStep::kMaxSamples);
     }
-    CHECK(sensors_supported(config::stacker::sensors));
-    CHECK(sensors_supported(config::runner::sensors));
+    CHECK(sensors_supported(config::robot_a::sensors));
+    CHECK(sensors_supported(config::robot_b::sensors));
 }
 
 namespace {

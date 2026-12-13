@@ -25,7 +25,7 @@ namespace frostbyte::sim {
 constexpr int match_ms = 60000;
 
 struct RobotSetup {
-    std::string name;                // "stacker" oder "runner"
+    std::string name;                // "robot_a" oder "robot_b"
     std::optional<Pose> start;       // leer, solange field.json null-Koordinaten hat (A-01)
     std::vector<std::string> route;  // Routenzeilen ohne Kommentare (Text, wie gelesen)
     std::vector<RouteCmd> cmds;      // dieselbe Route geparst (A-04); leer = keine Route
@@ -53,8 +53,8 @@ struct SimConfig {
     bool log_distance = true;
     std::string noise_profile = "realistic";  // none | realistic | harsh (rauschen_profile in sim_params.json)
     double field_in = 144.0;                  // Kantenlänge des Feldquadrats; load_config nimmt feld_in aus field.json
-    RobotSetup stacker;
-    RobotSetup runner;
+    RobotSetup robot_a;
+    RobotSetup robot_b;
     std::vector<FieldPoint> points;  // Feldpunkte mit Koordinaten (null = leer), für goto <NAME>
     // Spielzustand und Punktestand (SIM-20). Leer (kein Goal) = Spalte score bleibt leer; gefüllt nur vom Demo.
     GameSetup game;
@@ -73,13 +73,13 @@ struct RunResult {
     double effective_volts_at_end = 0.0;  // größter Betrag der wirksamen Spannung bei 0:00 (nach Totzeit, SIM-50)
 };
 
-// Liest welt und roboter.<name> (Fahrmodell) aus sim_params.json, Startposen aus field.json (posen START_STACKER/START_RUNNER) und die Routen.
-SimConfig load_config(const std::string& params_path, const std::string& field_path, const std::string& stacker_route,
-                      const std::string& runner_route, const std::string& noise_profile = "realistic");
+// Liest welt und roboter.<name> (Fahrmodell) aus sim_params.json, Startposen aus field.json (posen START_ROBOT_A/START_ROBOT_B) und die Routen.
+SimConfig load_config(const std::string& params_path, const std::string& field_path, const std::string& robot_a_route,
+                      const std::string& robot_b_route, const std::string& noise_profile = "realistic");
 
 std::vector<std::string> load_route(const std::string& path);
 
 // Ein Match. Schreibt je Roboter eine CSV nach docs/log_format.md (Zeilenende '\n').
-RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stacker_csv, std::ostream& runner_csv);
+RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& robot_a_csv, std::ostream& robot_b_csv);
 
 }  // namespace frostbyte::sim

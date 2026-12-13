@@ -4,14 +4,14 @@ import unittest
 
 import log_plot
 
-HEAD = "# frostbyte-log v2 robot=runner source=robot seed=- build=abc\n"
+HEAD = "# frostbyte-log v2 robot=robot_b source=robot seed=- build=abc\n"
 COLS = ",".join(log_plot.COLUMNS) + "\n"
 
 
 def row(t, x="", y="", cpu="", event=""):
     cells = [""] * len(log_plot.COLUMNS)
     cells[0] = t
-    cells[1] = "runner"
+    cells[1] = "robot_b"
     cells[2] = x
     cells[3] = y
     cells[log_plot.COLUMNS.index("cpu_ms")] = cpu
@@ -31,7 +31,7 @@ class LogPlotTest(unittest.TestCase):
     def test_liest_zeilen_leere_zelle_ist_none(self):
         p = self.write(HEAD + COLS + row("0.000", cpu="0.250") + row("0.020", x="1.5", y="-2", event="PHASE:DRIVER"))
         head, rows = log_plot.read_log(p)
-        self.assertEqual(head["robot"], "runner")
+        self.assertEqual(head["robot"], "robot_b")
         self.assertEqual(len(rows), 2)
         self.assertIsNone(rows[0]["x_in"])
         self.assertEqual(rows[1]["x_in"], 1.5)
@@ -46,7 +46,7 @@ class LogPlotTest(unittest.TestCase):
         head1 = HEAD.replace("v2", "v1")
         cols1 = ",".join(log_plot.COLUMNS_V1) + "\n"
         cells = [""] * len(log_plot.COLUMNS_V1)
-        cells[0], cells[1], cells[2] = "0.000", "runner", "1.5"
+        cells[0], cells[1], cells[2] = "0.000", "robot_b", "1.5"
         p = self.write(head1 + cols1 + ",".join(cells) + "\n")
         head, rows = log_plot.read_log(p)
         self.assertEqual(head["version"], 1)
@@ -61,7 +61,7 @@ class LogPlotTest(unittest.TestCase):
 
     def test_v2_distanzwerte_werden_gelesen(self):
         cells = [""] * len(log_plot.COLUMNS)
-        cells[0], cells[1] = "0.000", "runner"
+        cells[0], cells[1] = "0.000", "robot_b"
         cells[log_plot.COLUMNS.index("d_right_in")] = "30.250"
         head, rows = log_plot.read_log(self.write(HEAD + COLS + ",".join(cells) + "\n"))
         self.assertEqual(rows[0]["d_right_in"], 30.25)
@@ -69,7 +69,7 @@ class LogPlotTest(unittest.TestCase):
 
     def test_falsche_kopfzeile_spalten_und_zahl_werden_abgelehnt(self):
         for text in ("# anderes\n" + COLS, HEAD + "t_s,robot\n", HEAD + COLS + "x," + "," * (len(log_plot.COLUMNS) - 1) + "\n",
-                     HEAD + COLS + "0.0,runner\n"):
+                     HEAD + COLS + "0.0,robot_b\n"):
             with self.assertRaises(log_plot.LogError):
                 log_plot.read_log(self.write(text))
 

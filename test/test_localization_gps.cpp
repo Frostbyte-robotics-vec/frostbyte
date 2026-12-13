@@ -2,8 +2,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/logger.hpp"
 #include "core/units.hpp"
 #include "doctest/doctest.h"
@@ -334,6 +334,6 @@ TEST_CASE("gps_token und GpsEventTracker") {
 }
 
 TEST_CASE("config: GPS-Block je Roboter folgt sensors.has_gps") {
-    CHECK(config::stacker::localization.gps.enabled == config::stacker::sensors.has_gps);
-    CHECK(config::runner::localization.gps.enabled == config::runner::sensors.has_gps);
+    CHECK(config::robot_a::localization.gps.enabled == config::robot_a::sensors.has_gps);
+    CHECK(config::robot_b::localization.gps.enabled == config::robot_b::sensors.has_gps);
 }

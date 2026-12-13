@@ -1,6 +1,6 @@
 # SIM-50: Fehlerquellen. Block fehlt = Block mit aktiv=false (byte-gleich); aktiv=true = andere Logs.
 # Aufruf: cmake -DSIM=<frostbyte_sim> -DFIXTURES=<test/fixtures> -DOUT=<Arbeitsordner> -P cli_faults.cmake
-set(ARGS --stacker "${FIXTURES}/route_meet_stacker.route" --runner "${FIXTURES}/route_meet_runner.route"
+set(ARGS --robot-a "${FIXTURES}/route_meet_robot_a.route" --robot-b "${FIXTURES}/route_meet_robot_b.route"
          --field "${FIXTURES}/field_route.json" --noise realistic --runs 2 --seed 3)
 
 function(run name params)

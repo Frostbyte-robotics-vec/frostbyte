@@ -116,7 +116,7 @@ TEST_CASE("Integration: Fahrt in einen Cup erzeugt genau ein TOPPLED, schiebt ih
     const auto drive = [](int t_ms) { return t_ms < 1500 ? std::make_pair(6.0, 6.0) : std::make_pair(0.0, 0.0); };
     SimConfig cfg = load_config(fixtures + "/sim_params_objects.json", fixtures + "/field_objects.json",
                                 fixtures + "/empty.route", fixtures + "/empty.route", "none");
-    cfg.stacker.open_loop = drive;
+    cfg.robot_a.open_loop = drive;
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     const std::string log = s.str();
@@ -131,7 +131,7 @@ TEST_CASE("Integration: Fahrt in einen Cup erzeugt genau ein TOPPLED, schiebt ih
     // Gegenprobe ohne Objekte (sim_params_min hat keinen Block feldobjekte): gleiche Fahrt kommt weiter.
     SimConfig free_cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_objects.json",
                                      fixtures + "/empty.route", fixtures + "/empty.route", "none");
-    free_cfg.stacker.open_loop = drive;
+    free_cfg.robot_a.open_loop = drive;
     std::ostringstream fs, fr;
     run_match(free_cfg, 1, fs, fr);
     CHECK(fs.str().find("TOPPLED") == std::string::npos);
@@ -149,7 +149,7 @@ TEST_CASE("Integration: Fahrt in einen Cup erzeugt genau ein TOPPLED, schiebt ih
     CHECK(last_x(log) < last_x(fs.str()) - 1.0);
     // Dieselbe Endpose prüft der Browser (livesim_test.js, Abschnitt 13). Entstanden mit:
     // frostbyte_sim --input test/fixtures/objects_input.csv --params test/fixtures/sim_params_objects.json
-    //   --field test/fixtures/field_objects.json --noise none  (Stacker, Zeile t = 3.000 s: tx_in -18.643).
+    //   --field test/fixtures/field_objects.json --noise none  (Roboter A, Zeile t = 3.000 s: tx_in -18.643).
     // Ändert sich das Modell bewusst, beide Zahlen zusammen neu erzeugen.
     CHECK(last_x(log) == doctest::Approx(-18.643).epsilon(0.0001));
 }
@@ -312,7 +312,7 @@ TEST_CASE("Aufnahme im Lauf: ohne Block aufnahme bleibt es beim Verhalten von SI
 TEST_CASE("Aufnahme im Lauf: Brücke an, aber nichts in Reichweite -> Rückfallebene wie ohne Block, nichts entfernt") {
     // Bewusste Rückfallebene (ADR-025, Nachtrag SIM-34): Objekte obenauf oder ohne Koordinaten fehlen im Feldmodell,
     // deshalb scheitert die Aufnahme ohne Objekt in Reichweite nicht, sondern bleibt die abstrakte Bodeneinheit.
-    // Der Runner steht bei (20, 0): beide Cups des Testfelds liegen außerhalb der Reichweite.
+    // Der Roboter B steht bei (20, 0): beide Cups des Testfelds liegen außerhalb der Reichweite.
     const std::string f = FB_TEST_FIXTURES;
     const auto run_with = [&](const char* params, std::ostringstream& s, std::ostringstream& r) {
         SimConfig cfg = load_config(f + "/" + params, f + "/field_game_objects.json", f + "/empty.route",
@@ -333,7 +333,7 @@ TEST_CASE("Aufnahme im Lauf: ein umgestoßener Cup lässt sich nur mit dem Zusch
     const auto run_with = [&](const char* params) {
         SimConfig cfg = load_config(f + "/" + params, f + "/field_game_objects.json",
                                     f + "/game_floor_topple_intake.route", f + "/empty.route", "none");
-        cfg.stacker.control = route_control();
+        cfg.robot_a.control = route_control();
         std::ostringstream s, r;
         return run_match(cfg, 1, s, r);
     };

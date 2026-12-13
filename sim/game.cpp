@@ -8,8 +8,8 @@ namespace frostbyte::sim {
 
 void load_game_params(const Json& params, GameSetup& g) {
     g.events = load_event_params(params);
-    g.mech[0] = load_mechanism_params(params, "stacker");
-    g.mech[1] = load_mechanism_params(params, "runner");
+    g.mech[0] = load_mechanism_params(params, "robot_a");
+    g.mech[1] = load_mechanism_params(params, "robot_b");
     const Json& spiel = params.at("spiel");
     g.cup_opaque_lower = spiel.at("cup_undurchsichtig_unten").as_bool();
     const double toggle_s = spiel.at("toggle_dauer_s").as_number();
@@ -45,16 +45,16 @@ int robots_in_midfield(const MidfieldSpec& m, const std::vector<Box>& robots) {
     return std::min(n, max_scored_robots);
 }
 
-Game::Game(const GameSetup& setup, std::uint64_t seed_stacker, std::uint64_t seed_runner, int end_ms)
+Game::Game(const GameSetup& setup, std::uint64_t seed_robot_a, std::uint64_t seed_robot_b, int end_ms)
     : setup_(setup),
-      models_{ObjectModel(setup.events, seed_stacker), ObjectModel(setup.events, seed_runner)},
+      models_{ObjectModel(setup.events, seed_robot_a), ObjectModel(setup.events, seed_robot_b)},
       end_ms_(end_ms),
       goals_(setup.goals),
       started_(setup.cycles.size(), false),
       lift_{Joint(setup.mech[0].lift, setup.mech[0].lift.min), Joint(setup.mech[1].lift, setup.mech[1].lift.min)},
       // eigene Ströme (nicht die der ObjectModel): die Ziehungen der Objekte bleiben mit und ohne Stau gleich
-      rollers_{IntakeRollers(setup.jam, seed_stacker ^ 0x9e3779b97f4a7c15ULL),
-               IntakeRollers(setup.jam, seed_runner ^ 0x9e3779b97f4a7c15ULL)} {
+      rollers_{IntakeRollers(setup.jam, seed_robot_a ^ 0x9e3779b97f4a7c15ULL),
+               IntakeRollers(setup.jam, seed_robot_b ^ 0x9e3779b97f4a7c15ULL)} {
     for (const GameCycle& c : setup_.cycles)
         if (c.robot < 0 || c.robot > 1 || c.goal < 0 || c.goal >= static_cast<int>(goals_.size()) || c.level < 0 ||
             c.level > game_max_level)

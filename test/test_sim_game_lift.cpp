@@ -128,12 +128,12 @@ RouteControl test_control() {
     return c;
 }
 
-SimConfig load(const std::string& stacker, const std::string& runner) {
+SimConfig load(const std::string& robot_a, const std::string& robot_b) {
     const std::string fx = FB_TEST_FIXTURES;
-    SimConfig cfg = load_config(fx + "/sim_params_game.json", fx + "/field_game.json", fx + "/" + stacker,
-                                fx + "/" + runner, "none");
-    cfg.stacker.control = test_control();
-    cfg.runner.control = test_control();
+    SimConfig cfg = load_config(fx + "/sim_params_game.json", fx + "/field_game.json", fx + "/" + robot_a,
+                                fx + "/" + robot_b, "none");
+    cfg.robot_a.control = test_control();
+    cfg.robot_b.control = test_control();
     return cfg;
 }
 

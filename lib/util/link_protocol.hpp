@@ -13,7 +13,7 @@
 // über; gerechnet wird nur mit Differenzen). Die Uhren der beiden Roboter sind nicht synchron und werden nie verglichen.
 namespace frostbyte {
 
-enum class LinkRobot : std::uint8_t { stacker = 0, runner = 1 };
+enum class LinkRobot : std::uint8_t { robot_a = 0, robot_b = 1 };
 
 // Was der Partner vom anderen Roboter sehen kann. Software-Festlegung (ADR-043), kein Spielregel-Satz.
 struct LinkStatus {
@@ -46,7 +46,7 @@ struct LinkFrame {
     static constexpr std::size_t max_wire_size = header_size + name_len + 1;
 
     Kind kind = Kind::status;
-    LinkRobot sender = LinkRobot::stacker;
+    LinkRobot sender = LinkRobot::robot_a;
     std::uint8_t session = 0;  // je Start des Roboters neu (Neustart ist von Wiederholung unterscheidbar)
     std::uint16_t seq = 0;
     LinkStatus status{};                       // status

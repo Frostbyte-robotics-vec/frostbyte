@@ -16,26 +16,26 @@ TEST_CASE("Log v2: Spaltenzeile exakt wie docs/log_format.md") {
 
 TEST_CASE("Log v2: Kopfzeile, Seed fehlt -> Strich") {
     char buf[128];
-    logfmt::format_header(buf, sizeof buf, "stacker", "sim", 42, "abc123");
-    CHECK(std::string(buf) == "# frostbyte-log v2 robot=stacker source=sim seed=42 build=abc123");
-    logfmt::format_header(buf, sizeof buf, "runner", "robot", logfmt::no_seed, "abc123");
-    CHECK(std::string(buf) == "# frostbyte-log v2 robot=runner source=robot seed=- build=abc123");
+    logfmt::format_header(buf, sizeof buf, "robot_a", "sim", 42, "abc123");
+    CHECK(std::string(buf) == "# frostbyte-log v3 robot=robot_a source=sim seed=42 build=abc123");
+    logfmt::format_header(buf, sizeof buf, "robot_b", "robot", logfmt::no_seed, "abc123");
+    CHECK(std::string(buf) == "# frostbyte-log v3 robot=robot_b source=robot seed=- build=abc123");
 }
 
 TEST_CASE("Log v2: leere Zeile hat nur Zeit und Roboter, Rest leer") {
     char buf[512];
     logfmt::Row r;
     r.t_s = 1.24;
-    r.robot = "runner";
+    r.robot = "robot_b";
     logfmt::format_row(buf, sizeof buf, r);
-    CHECK(std::string(buf) == "1.240,runner,,,,,,,,,,,,,,,,,,,,,,,,,,,,,");
+    CHECK(std::string(buf) == "1.240,robot_b,,,,,,,,,,,,,,,,,,,,,,,,,,,,,");
 }
 
 TEST_CASE("Log v2: Zahlen mit fester Präzision, keine negative Null, Ganzzahl-Flags") {
     char buf[512];
     logfmt::Row r;
     r.t_s = 0.0;
-    r.robot = "stacker";
+    r.robot = "robot_a";
     r.x_in = -12.3456;
     r.y_in = -0.0001;
     r.h_deg = 90.0;
@@ -44,23 +44,23 @@ TEST_CASE("Log v2: Zahlen mit fester Präzision, keine negative Null, Ganzzahl-F
     r.score = 0;
     r.event = "BLOCKED;RULE:SG6";
     logfmt::format_row(buf, sizeof buf, r);
-    CHECK(std::string(buf) == "0.000,stacker,-12.346,0.000,90.000,,,,,,,,,,,,,BEREIT,,1,,,0,,,,BLOCKED;RULE:SG6,,,,");
+    CHECK(std::string(buf) == "0.000,robot_a,-12.346,0.000,90.000,,,,,,,,,,,,,BEREIT,,1,,,0,,,,BLOCKED;RULE:SG6,,,,");
 }
 
 TEST_CASE("Log v2: Abschneiden wird ueber den Rueckgabewert gemeldet, Puffer bleibt abgeschlossen") {
     char buf[16];
     logfmt::Row r;
     r.t_s = 12.5;
-    r.robot = "stacker";
+    r.robot = "robot_a";
     r.event = "BLOCKED;RULE:SG6";
     const int need = logfmt::format_row(buf, sizeof buf, r);
     CHECK(need >= static_cast<int>(sizeof buf));
-    CHECK(std::string(buf) == "12.500,stacker,");
+    CHECK(std::string(buf) == "12.500,robot_a,");
     char big[512];
     CHECK(logfmt::format_row(big, sizeof big, r) == need);
 
     char head[32];
-    CHECK(logfmt::format_header(head, sizeof head, "stacker", "sim", 1, "sehr-langer-build-name") >=
+    CHECK(logfmt::format_header(head, sizeof head, "robot_a", "sim", 1, "sehr-langer-build-name") >=
           static_cast<int>(sizeof head));
     CHECK(std::string(head).size() == sizeof head - 1);
 }
@@ -69,12 +69,12 @@ TEST_CASE("Log v2: Text mit Komma, Anfuehrungszeichen oder Zeilenende verschiebt
     char buf[512];
     logfmt::Row r;
     r.t_s = 0.0;
-    r.robot = "runner";
+    r.robot = "robot_b";
     r.cycle = "A,B";
     r.route_step = "12:cycle \"X\"";
     r.event = "E\r\nF";
     logfmt::format_row(buf, sizeof buf, r);
-    CHECK(std::string(buf) == "0.000,runner,,,,,,,,,,,,,,,,A_B,12:cycle _X_,,,,,,,,E__F,,,,");
+    CHECK(std::string(buf) == "0.000,robot_b,,,,,,,,,,,,,,,,A_B,12:cycle _X_,,,,,,,,E__F,,,,");
 }
 
 TEST_CASE("Log v2: Ersetzen bleibt innerhalb des Puffers, auch genau an der Abschneidegrenze") {
@@ -93,7 +93,7 @@ TEST_CASE("Log v2: Distanzspalten stehen hinter event, v1-Teil der Zeile bleibt 
     char v1[512], v2[512];
     logfmt::Row r;
     r.t_s = 2.0;
-    r.robot = "stacker";
+    r.robot = "robot_a";
     r.event = "WALL:ACCEPTED:Y:+1.23";
     logfmt::format_row(v1, sizeof v1, r);  // ohne Distanzen
     r.d_front_in = 12.3456;

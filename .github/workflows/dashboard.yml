@@ -28,7 +28,7 @@ jobs:
           cmake -S test -B build-test -DCMAKE_BUILD_TYPE=Release
           cmake --build build-test --target frostbyte_sim
           ./build-test/frostbyte_sim --demo --seed 1 --out site/viewer/demo
-          ./build-test/frostbyte_sim --stacker routes/skills_stacker.route --runner routes/skills_runner.route --seed 1 --out site/viewer/lauf/skills
+          ./build-test/frostbyte_sim --robot-a routes/skills_robot_a.route --robot-b routes/skills_robot_b.route --seed 1 --out site/viewer/lauf/skills
           ./build-test/frostbyte_sim --demo --runs 100 --seed 1 --out out/sim
           python3 tools/sim_report.py out/sim --html site/viewer/report.html
       - name: Viewer in die Seite legen

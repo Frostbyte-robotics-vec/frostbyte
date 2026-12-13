@@ -26,5 +26,5 @@ function(check_same name)
 endfunction()
 
 check_same(demo --demo --params "${FIXTURES}/sim_params_game.json" --field "${FIXTURES}/field_game.json")
-check_same(route --stacker "${FIXTURES}/route_meet_stacker.route" --runner "${FIXTURES}/route_meet_runner.route"
+check_same(route --robot-a "${FIXTURES}/route_meet_robot_a.route" --robot-b "${FIXTURES}/route_meet_robot_b.route"
            --params "${FIXTURES}/sim_params_min.json" --field "${FIXTURES}/field_route.json" --noise realistic)

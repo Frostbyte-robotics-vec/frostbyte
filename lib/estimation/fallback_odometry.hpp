@@ -8,7 +8,7 @@
 #include "estimation/pose.hpp"
 #include "estimation/wheel_check.hpp"
 
-// Odometrie Stacker mit Rückfall (D-08, ADR-018): Tracking-Räder plus IMU im Normalbetrieb, bei Ausfall eines
+// Odometrie Roboter A mit Rückfall (D-08, ADR-018): Tracking-Räder plus IMU im Normalbetrieb, bei Ausfall eines
 // Tracking-Rads (oder des IMU) endgültig DriveOdometry (Antriebsencoder). Die aktive Pose gehört dieser Klasse; die
 // jeweils andere Odometrie wird jeden Takt auf sie gesetzt, deshalb gibt es beim Umschalten keinen Posensprung.
 // Erst prüfen, dann integrieren: der Takt, der den Ausfall zeigt, und Verdachtstakte rechnen mit den Antriebsencodern

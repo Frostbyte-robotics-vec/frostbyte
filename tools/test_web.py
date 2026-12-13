@@ -500,7 +500,7 @@ class WebTest(unittest.TestCase):
         self.assertRegex(llms, r"(?m)^> .+")
         for muss in ("ETH Zurich", "Switzerland", "VEX U", "frostbyte.eth.robotics@gmail.com"):
             self.assertIn(muss, llms)
-        verboten = r"(?i)stacker|runner|cascade|intake|\bCAD\b|24\s*(″|\"|in\b|inch)|15\s*(″|\"|in\b|inch)|firmware|PROS|lift|claw|odometr|best team|beste"
+        verboten = r"(?i)robot_a|robot_b|cascade|intake|\bCAD\b|24\s*(″|\"|in\b|inch)|15\s*(″|\"|in\b|inch)|firmware|PROS|lift|claw|odometr|best team|beste"
         self.assertNotRegex(llms, verboten)
         links = re.findall(r"\]\((https?://[^)\s]+)\)", llms)
         self.assertTrue(links)

@@ -18,8 +18,8 @@
 #include "util/port_table.hpp"
 #include "util/rule_guard.hpp"
 
-namespace config::stacker {
-inline constexpr const char* robot_name = "stacker";
+namespace config::robot_a {
+inline constexpr const char* robot_name = "robot_a";
 // SIM-55 (Teamentscheidung 13. Dez 2026): beide Roboter sind 15 in; die Regelgrenze SG2 bleibt 24 in (RuleGuard).
 inline constexpr double footprint_in = 15.0;
 // TODO(HW): Lage der Tracking-Raeder (Versatz vom Drehmittelpunkt, Zoll) fuer FallbackOdometry (estimation/fallback_odometry.hpp, ADR-018):
@@ -328,9 +328,9 @@ inline constexpr std::uint32_t link_timeout_ms = 500;
 // nie zusammen. Zeiten sind Startwerte (Software-Entscheidung).
 // TODO(HW): link_max_packet_bytes ist die Paketobergrenze von pros::Link im Paketmodus; 64 ist eine Annahme, am Gerät messen (L-04).
 inline constexpr bool link_enabled = false;
-inline constexpr bool link_self_is_stacker = true;
+inline constexpr bool link_self_is_robot_a = true;
 inline constexpr std::size_t link_max_packet_bytes = 64;
-// Selbsttest fuer die Hardware-Pruefung (nur mit link_enabled): der Stacker sendet alle link_selftest_period_ms das Signal
+// Selbsttest fuer die Hardware-Pruefung (nur mit link_enabled): der Roboter A sendet alle link_selftest_period_ms das Signal
 // link_selftest_name, display_task zeigt den Link-Stand auf den LCD-Zeilen 2/3 (statt der Takt-Statistik). Im Match false.
 inline constexpr bool link_selftest = false;
 inline constexpr std::uint32_t link_selftest_period_ms = 3000;
@@ -342,4 +342,4 @@ inline constexpr std::uint32_t link_retry_ms = 50;
 inline constexpr std::uint32_t link_signal_deadline_ms = 2000;
 inline constexpr std::uint32_t link_loss_ms = 1000;
 
-}  // namespace config::stacker
+}  // namespace config::robot_a

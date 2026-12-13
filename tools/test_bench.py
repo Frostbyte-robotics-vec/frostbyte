@@ -12,7 +12,7 @@ COLS = ("t_s,robot,x_in,y_in,h_deg,gx_in,gy_in,gh_deg,g_err_in,tx_in,ty_in,th_de
 
 def row(t, est, truth, step="", event=""):
     c = [""] * 27
-    c[0], c[1] = f"{t:.3f}", "stacker"
+    c[0], c[1] = f"{t:.3f}", "robot_a"
     c[2], c[3], c[4] = (str(v) for v in est)
     c[9], c[10], c[11] = (str(v) for v in truth)
     c[18] = step
@@ -22,24 +22,24 @@ def row(t, est, truth, step="", event=""):
 
 def write_log(rows):
     d = tempfile.mkdtemp()
-    p = os.path.join(d, "run000_stacker.csv")
+    p = os.path.join(d, "run000_robot_a.csv")
     with open(p, "w", encoding="utf-8") as f:
-        f.write("# frostbyte-log v1 robot=stacker source=sim seed=1 build=x\n" + COLS + "\n" + "\n".join(rows) + "\n")
+        f.write("# frostbyte-log v1 robot=robot_a source=sim seed=1 build=x\n" + COLS + "\n" + "\n".join(rows) + "\n")
     return p
 
 
 class LogV2Test(unittest.TestCase):
     def test_v2_log_wird_gelesen(self):
         d = tempfile.mkdtemp()
-        p = os.path.join(d, "run000_stacker.csv")
+        p = os.path.join(d, "run000_robot_a.csv")
         with open(p, "w", encoding="utf-8") as f:
-            f.write("# frostbyte-log v2 robot=stacker source=sim seed=1 build=x\n" + COLS +
+            f.write("# frostbyte-log v2 robot=robot_a source=sim seed=1 build=x\n" + COLS +
                     ",d_front_in,d_back_in,d_left_in,d_right_in\n")
             f.write(row(0.0, (1.0, 2.0, 3.0), (1.0, 2.0, 3.0), "0:x", "") + ",,,,31.0\n")
         rows = bench.read_log(p)
         self.assertEqual(rows[0]["est"], (1.0, 2.0, 3.0))
         with open(p, "w", encoding="utf-8") as f:
-            f.write("# frostbyte-log v3 robot=stacker source=sim seed=1 build=x\n" + COLS + "\n")
+            f.write("# frostbyte-log v4 robot=robot_a source=sim seed=1 build=x\n" + COLS + "\n")
         with self.assertRaises(bench.BenchError):
             bench.read_log(p)
 
@@ -60,10 +60,10 @@ class ScenarioTest(unittest.TestCase):
         self.assertIn("turn 90 timeout=3", r)
 
     def test_field_puts_robot_at_start_and_other_parked(self):
-        f = bench.bench_field("runner", MOVE)
+        f = bench.bench_field("robot_b", MOVE)
         poses = {p["id"]: p for p in f["posen"]}
-        self.assertEqual((poses["START_RUNNER"]["x_in"], poses["START_RUNNER"]["y_in"]), (0.0, 0.0))
-        park = poses["START_STACKER"]
+        self.assertEqual((poses["START_ROBOT_B"]["x_in"], poses["START_ROBOT_B"]["y_in"]), (0.0, 0.0))
+        park = poses["START_ROBOT_A"]
         self.assertGreater(abs(park["x_in"]) + abs(park["y_in"]), 60)
         self.assertEqual(f["goals"], [])
         json.dumps(f)  # muss serialisierbar sein
@@ -180,15 +180,15 @@ class SummaryTest(unittest.TestCase):
 
     def test_summary_pass_rate(self):
         res = [
-            {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 0.5,
+            {"robot": "robot_a", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 0.5,
              "err_ctrl_in": 0.1, "err_est_in": 0.4, "err_rest_in": 0.5, "duration_s": 1.0},
-            {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 1.0,
+            {"robot": "robot_a", "scenario": "s", "kind": "move", "timeout": False, "err_total_in": 1.0,
              "err_ctrl_in": 0.1, "err_est_in": 0.9, "err_rest_in": 1.0, "duration_s": 1.2},
-            {"robot": "stacker", "scenario": "s", "kind": "move", "timeout": True, "err_total_in": 0.1,
+            {"robot": "robot_a", "scenario": "s", "kind": "move", "timeout": True, "err_total_in": 0.1,
              "err_ctrl_in": 0.1, "err_est_in": 0.0, "err_rest_in": 0.1, "duration_s": 3.0},
         ]
         s = bench.summarize(res, limit_in=0.8, limit_deg=2.0)
-        row_ = s[("stacker", "s")]
+        row_ = s[("robot_a", "s")]
         self.assertEqual(row_["n"], 3)
         self.assertAlmostEqual(row_["pass_rate"], 1 / 3)
         self.assertEqual(row_["timeouts"], 1)
@@ -248,31 +248,31 @@ class ChainTest(unittest.TestCase):
 
 class SweepTest(unittest.TestCase):
     def test_parse_sweep(self):
-        axes = bench.parse_sweep("stacker.angular.kp=0.1,0.2; stacker.motion.turn_tol_deg=0.5")
-        self.assertEqual(axes, [(("stacker", "angular", "kp"), [0.1, 0.2]),
-                                (("stacker", "motion", "turn_tol_deg"), [0.5])])
+        axes = bench.parse_sweep("robot_a.angular.kp=0.1,0.2; robot_a.motion.turn_tol_deg=0.5")
+        self.assertEqual(axes, [(("robot_a", "angular", "kp"), [0.1, 0.2]),
+                                (("robot_a", "motion", "turn_tol_deg"), [0.5])])
 
     def test_parse_sweep_errors(self):
-        for bad in ["", "stacker.angular=1", "x.angular.kp=1", "stacker.angluar.kp=1", "stacker.angular.kp=",
-                    "stacker.angular.kp=a", "stacker.angular.kp=1;stacker.angular.kp=2"]:
+        for bad in ["", "robot_a.angular=1", "x.angular.kp=1", "robot_a.angluar.kp=1", "robot_a.angular.kp=",
+                    "robot_a.angular.kp=a", "robot_a.angular.kp=1;robot_a.angular.kp=2"]:
             with self.assertRaises(bench.BenchError, msg=bad):
                 bench.parse_sweep(bad)
 
     def test_candidates_are_product_merged_into_base(self):
-        base = {"stacker": {"lateral": {"kp": 1.0}, "angular": {"kd": 0.01}}}
-        axes = bench.parse_sweep("stacker.angular.kp=0.1,0.2;runner.lateral.ki=0,0.05")
+        base = {"robot_a": {"lateral": {"kp": 1.0}, "angular": {"kd": 0.01}}}
+        axes = bench.parse_sweep("robot_a.angular.kp=0.1,0.2;robot_b.lateral.ki=0,0.05")
         cands = bench.candidates(axes, base)
         self.assertEqual(len(cands), 4)
         label, g = cands[1]
-        self.assertEqual(label, "stacker.angular.kp=0.1 runner.lateral.ki=0.05")
-        self.assertEqual(g["stacker"]["angular"], {"kd": 0.01, "kp": 0.1})
-        self.assertEqual(g["stacker"]["lateral"], {"kp": 1.0})
-        self.assertEqual(g["runner"]["lateral"], {"ki": 0.05})
-        self.assertEqual(base["stacker"]["angular"], {"kd": 0.01})  # Basis unverändert
+        self.assertEqual(label, "robot_a.angular.kp=0.1 robot_b.lateral.ki=0.05")
+        self.assertEqual(g["robot_a"]["angular"], {"kd": 0.01, "kp": 0.1})
+        self.assertEqual(g["robot_a"]["lateral"], {"kp": 1.0})
+        self.assertEqual(g["robot_b"]["lateral"], {"ki": 0.05})
+        self.assertEqual(base["robot_a"]["angular"], {"kd": 0.01})  # Basis unverändert
 
     def test_score_and_ranking(self):
         def summ(pass_rate, p95_rest, dur):
-            return {("stacker", "turn_90"): {"unit": "deg", "pass_rate": pass_rate, "err_rest": {"p95": p95_rest},
+            return {("robot_a", "turn_90"): {"unit": "deg", "pass_rate": pass_rate, "err_rest": {"p95": p95_rest},
                                              "duration": {"mean": dur}}}
         a = bench.score(summ(1.0, 1.0, 2.0), limit_in=0.8, limit_deg=2.0)
         b = bench.score(summ(1.0, 0.5, 3.0), limit_in=0.8, limit_deg=2.0)
@@ -282,11 +282,11 @@ class SweepTest(unittest.TestCase):
         self.assertEqual([n for n, _ in ranked], ["b", "a", "c"])  # bestanden zuerst, dann P95, dann Dauer
 
     def test_sim_command_passes_gains(self):
-        cmd = bench.sim_command("sim", "p.json", "realistic", {"stacker": "s.route", "runner": "e.route"}, 3, 7,
+        cmd = bench.sim_command("sim", "p.json", "realistic", {"robot_a": "s.route", "robot_b": "e.route"}, 3, 7,
                                 "out", "f.json", gains="g.json")
         self.assertEqual(cmd[cmd.index("--gains") + 1], "g.json")
         self.assertNotIn("--gains", bench.sim_command("sim", "p.json", "realistic",
-                                                       {"stacker": "s", "runner": "e"}, 3, 7, "out", "f.json"))
+                                                       {"robot_a": "s", "robot_b": "e"}, 3, 7, "out", "f.json"))
 
 
 class FaultsTest(unittest.TestCase):
@@ -300,23 +300,23 @@ class FaultsTest(unittest.TestCase):
         return d, src
 
     def test_switches_on_copy_and_keeps_original(self):
-        d, src = self._params({"stacker": True, "runner": True})
+        d, src = self._params({"robot_a": True, "robot_b": True})
         dst = os.path.join(d, "out.json")
         bench.params_with_faults(src, dst)
         out = json.load(open(dst, encoding="utf-8"))
-        self.assertTrue(out["roboter"]["stacker"]["fehlerquellen"]["aktiv"])
-        self.assertTrue(out["roboter"]["runner"]["fehlerquellen"]["aktiv"])
-        self.assertEqual(out["roboter"]["runner"]["fehlerquellen"]["totzeit_ms"], 10)
-        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["stacker"]["fehlerquellen"]["aktiv"])
+        self.assertTrue(out["roboter"]["robot_a"]["fehlerquellen"]["aktiv"])
+        self.assertTrue(out["roboter"]["robot_b"]["fehlerquellen"]["aktiv"])
+        self.assertEqual(out["roboter"]["robot_b"]["fehlerquellen"]["totzeit_ms"], 10)
+        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["robot_a"]["fehlerquellen"]["aktiv"])
 
     def test_missing_block_is_error(self):
-        d, src = self._params({"stacker": True, "runner": False})
+        d, src = self._params({"robot_a": True, "robot_b": False})
         with self.assertRaises(bench.BenchError):
             bench.params_with_faults(src, os.path.join(d, "out.json"))
 
     def test_repo_params_have_inactive_blocks(self):
         data = json.load(open(os.path.join(bench.ROOT, "sim", "sim_params.json"), encoding="utf-8"))
-        for r in ("stacker", "runner"):
+        for r in ("robot_a", "robot_b"):
             self.assertFalse(data["roboter"][r]["fehlerquellen"]["aktiv"], r)
 
 
@@ -334,32 +334,32 @@ class LocalizationSwitchTest(unittest.TestCase):
         return d, src
 
     def test_switches_on_copy_and_keeps_original(self):
-        d, src = self._params({"stacker": True, "runner": True})
+        d, src = self._params({"robot_a": True, "robot_b": True})
         dst = os.path.join(d, "out.json")
         bench.params_with_localization(src, dst)
         out = json.load(open(dst, encoding="utf-8"))
-        for r in ("stacker", "runner"):
+        for r in ("robot_a", "robot_b"):
             self.assertTrue(out["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"])
             self.assertEqual(out["roboter"][r]["sensoren"]["lokalisierung"]["parallel_y_in"], 1.0)
-        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["stacker"]["sensoren"]["lokalisierung"]["aktiv"])
+        self.assertFalse(json.load(open(src, encoding="utf-8"))["roboter"]["robot_a"]["sensoren"]["lokalisierung"]["aktiv"])
 
     def test_missing_block_is_error(self):
-        d, src = self._params({"stacker": True, "runner": False})
+        d, src = self._params({"robot_a": True, "robot_b": False})
         with self.assertRaises(bench.BenchError):
             bench.params_with_localization(src, os.path.join(d, "out.json"))
 
     def test_repo_params_have_inactive_blocks(self):
         data = json.load(open(os.path.join(bench.ROOT, "sim", "sim_params.json"), encoding="utf-8"))
-        for r in ("stacker", "runner"):
+        for r in ("robot_a", "robot_b"):
             self.assertFalse(data["roboter"][r]["sensoren"]["lokalisierung"]["aktiv"], r)
 
 
 class PerturbTest(unittest.TestCase):
     DATA = {"roboter": {
-        "stacker": {"antrieb": {"kS_V": 1.0, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12.0,
+        "robot_a": {"antrieb": {"kS_V": 1.0, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12.0,
                                 "mu": 1.0, "motor_max_V": 12.0, "quelle": "x"},
                     "akku": {"spannung_V": 12.6}, "fehlerquellen": {"aktiv": True, "totzeit_ms": 10}},
-        "runner": {"antrieb": {"kS_V": 2.0, "kV_V_per_in_s": 0.3, "kA_V_per_in_s2": 0.05, "spurbreite_in": 10.0,
+        "robot_b": {"antrieb": {"kS_V": 2.0, "kV_V_per_in_s": 0.3, "kA_V_per_in_s2": 0.05, "spurbreite_in": 10.0,
                                "mu": 0.8, "motor_max_V": 12.0}, "akku": {"spannung_V": 12.6}}}}
 
     def test_parse_ranges(self):
@@ -381,17 +381,17 @@ class PerturbTest(unittest.TestCase):
         b, _ = bench.perturb_params(self.DATA, random.Random(7), ranges)
         self.assertEqual(a, b)
         self.assertEqual(json.dumps(self.DATA, sort_keys=True), before)
-        for robot, ks, sp in (("stacker", 1.0, 12.0), ("runner", 2.0, 10.0)):
+        for robot, ks, sp in (("robot_a", 1.0, 12.0), ("robot_b", 2.0, 10.0)):
             ant = a["roboter"][robot]["antrieb"]
             self.assertTrue(0.7 * ks <= ant["kS_V"] <= 1.3 * ks)
             self.assertTrue(0.95 * sp <= ant["spurbreite_in"] <= 1.05 * sp)
             self.assertEqual(ant["kV_V_per_in_s"], self.DATA["roboter"][robot]["antrieb"]["kV_V_per_in_s"])
             self.assertEqual(ant["motor_max_V"], 12.0)
             self.assertTrue(11.5 <= a["roboter"][robot]["akku"]["spannung_V"] <= 12.8)
-        self.assertEqual(a["roboter"]["stacker"]["fehlerquellen"], self.DATA["roboter"]["stacker"]["fehlerquellen"])
-        self.assertNotEqual(a["roboter"]["stacker"]["antrieb"]["kS_V"] / 1.0,
-                            a["roboter"]["runner"]["antrieb"]["kS_V"] / 2.0)  # je Roboter eigener Zug
-        self.assertIn("stacker", desc)
+        self.assertEqual(a["roboter"]["robot_a"]["fehlerquellen"], self.DATA["roboter"]["robot_a"]["fehlerquellen"])
+        self.assertNotEqual(a["roboter"]["robot_a"]["antrieb"]["kS_V"] / 1.0,
+                            a["roboter"]["robot_b"]["antrieb"]["kS_V"] / 2.0)  # je Roboter eigener Zug
+        self.assertIn("robot_a", desc)
         self.assertIn("kS_V", desc)
 
     def test_make_variants_first_is_nominal(self):
@@ -409,7 +409,7 @@ class PerturbTest(unittest.TestCase):
         self.assertEqual(bench.make_variants(src, 0, 5, {}, d), [("nominal", src, "Nennwerte")])
 
     def _res(self, variant, scen, err, timeout=False):
-        return {"robot": "stacker", "scenario": scen, "kind": "move", "variant": variant, "timeout": timeout,
+        return {"robot": "robot_a", "scenario": scen, "kind": "move", "variant": variant, "timeout": timeout,
                 "err_total_in": err, "err_ctrl_in": err, "err_est_in": 0.0, "err_rest_in": err, "duration_s": 1.0}
 
     def test_worst_variant_and_score(self):
@@ -417,8 +417,8 @@ class PerturbTest(unittest.TestCase):
                self._res("var_01", "a", 0.1), self._res("var_01", "a", 2.0), self._res("var_01", "b", 0.1),
                self._res("var_02", "a", 2.0), self._res("var_02", "a", 2.0), self._res("var_02", "b", 0.1)]
         worst = bench.worst_variants(res, limit_in=0.8, limit_deg=2.0)
-        self.assertEqual(worst[("stacker", "a")], ("var_02", 0.0))
-        self.assertEqual(worst[("stacker", "b")][1], 1.0)
+        self.assertEqual(worst[("robot_a", "a")], ("var_02", 0.0))
+        self.assertEqual(worst[("robot_a", "b")][1], 1.0)
         summary = bench.summarize(res, limit_in=0.8, limit_deg=2.0)
         sc = bench.score(summary, 0.8, 2.0, res)
         self.assertAlmostEqual(sc["min_variant_pass"], 0.5)  # var_02: a 0 %, b 100 %
@@ -430,28 +430,28 @@ class PerturbTest(unittest.TestCase):
 
 class BrakeSweepTest(unittest.TestCase):
     def test_drive_brake_mode_values_are_text(self):
-        axes = bench.parse_sweep("stacker.drive.brake_mode=off,hold;stacker.angular.kp=0.2")
-        self.assertEqual(axes[0], (("stacker", "drive", "brake_mode"), ["off", "hold"]))
+        axes = bench.parse_sweep("robot_a.drive.brake_mode=off,hold;robot_a.angular.kp=0.2")
+        self.assertEqual(axes[0], (("robot_a", "drive", "brake_mode"), ["off", "hold"]))
         label, g = bench.candidates(axes, {})[1]
-        self.assertEqual(g["stacker"]["drive"], {"brake_mode": "hold"})
-        self.assertEqual(label, "stacker.drive.brake_mode=hold stacker.angular.kp=0.2")
+        self.assertEqual(g["robot_a"]["drive"], {"brake_mode": "hold"})
+        self.assertEqual(label, "robot_a.drive.brake_mode=hold robot_a.angular.kp=0.2")
 
     def test_drive_brake_mode_errors(self):
-        for bad in ["stacker.drive.brake_mode=stop", "stacker.drive.mode=hold", "stacker.drive.brake_mode=1"]:
+        for bad in ["robot_a.drive.brake_mode=stop", "robot_a.drive.mode=hold", "robot_a.drive.brake_mode=1"]:
             with self.assertRaises(bench.BenchError, msg=bad):
                 bench.parse_sweep(bad)
 
 
 class MotionModeSweepTest(unittest.TestCase):
     def test_motion_mode_values_are_text(self):
-        axes = bench.parse_sweep("stacker.motion.mode=pid,profile;stacker.motion.turn_tol_deg=1")
-        self.assertEqual(axes[0], (("stacker", "motion", "mode"), ["pid", "profile"]))
+        axes = bench.parse_sweep("robot_a.motion.mode=pid,profile;robot_a.motion.turn_tol_deg=1")
+        self.assertEqual(axes[0], (("robot_a", "motion", "mode"), ["pid", "profile"]))
         label, g = bench.candidates(axes, {})[1]
-        self.assertEqual(g["stacker"]["motion"], {"mode": "profile", "turn_tol_deg": 1.0})
-        self.assertEqual(label, "stacker.motion.mode=profile stacker.motion.turn_tol_deg=1")
+        self.assertEqual(g["robot_a"]["motion"], {"mode": "profile", "turn_tol_deg": 1.0})
+        self.assertEqual(label, "robot_a.motion.mode=profile robot_a.motion.turn_tol_deg=1")
 
     def test_motion_mode_errors(self):
-        for bad in ["stacker.motion.mode=trapez", "stacker.motion.mode=1", "stacker.motion.mode="]:
+        for bad in ["robot_a.motion.mode=trapez", "robot_a.motion.mode=1", "robot_a.motion.mode="]:
             with self.assertRaises(bench.BenchError, msg=bad):
                 bench.parse_sweep(bad)
 

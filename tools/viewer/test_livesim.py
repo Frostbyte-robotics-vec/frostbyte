@@ -75,7 +75,7 @@ const params = {params.read_text(encoding="utf-8")}, field = {field.read_text(en
 const live = FBLive.create(params, field);
 live.setKeys({{ w: true }});
 for (let i = 0; i < 100; i++) live.advance(0.01);
-console.log(JSON.stringify({{ notes: live.notes.length, pose: live.pose('stacker'), draw: live.objects().every(o => !!o.draw), n: live.objects().length }}));""")
+console.log(JSON.stringify({{ notes: live.notes.length, pose: live.pose('robot_a'), draw: live.objects().every(o => !!o.draw), n: live.objects().length }}));""")
         self.assertTrue(res["draw"] and res["n"] > 0, "Block physik in sim_params.json: jedes Objekt hat Zeichendaten")
         self.assertLessEqual(res["notes"], 2)
         self.assertTrue(all(abs(v) < 1e6 for v in res["pose"].values()))
@@ -85,8 +85,8 @@ console.log(JSON.stringify({{ notes: live.notes.length, pose: live.pose('stacker
         fx = ROOT / "test" / "fixtures"
         params = json.loads((fx / "sim_params_min.json").read_text(encoding="utf-8"))
         # Nur der Browser-Block fehlt in der Fixture; kein live.kollision: das C++-Modell kennt keine Feldelemente.
-        params["live"] = {"langsam_faktor": 0.4, "ersatzpose_in": {"stacker": {"x_in": 0, "y_in": 0, "h_deg": 0},
-                                                                   "runner": {"x_in": 0, "y_in": 0, "h_deg": 0}}}
+        params["live"] = {"langsam_faktor": 0.4, "ersatzpose_in": {"robot_a": {"x_in": 0, "y_in": 0, "h_deg": 0},
+                                                                   "robot_b": {"x_in": 0, "y_in": 0, "h_deg": 0}}}
         data = {
             "params": params,
             "field": json.loads((fx / "field_two.json").read_text(encoding="utf-8")),

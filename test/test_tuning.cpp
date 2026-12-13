@@ -3,8 +3,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "control/pid.hpp"
 #include "control/tuning.hpp"
 #include "control/tuning_store.hpp"
@@ -171,8 +171,8 @@ TEST_CASE("Tuning: Parameter-Tabelle ist vollständig und die Standardwerte lieg
         for (int j = i + 1; j < tuning_param_count; ++j)
             CHECK(std::strcmp(p.key, tuning_param(j).key) != 0);
     }
-    for (const TuningSet& s : {TuningSet{config::stacker::lateral_pid, config::stacker::angular_pid},
-                               TuningSet{config::runner::lateral_pid, config::runner::angular_pid}}) {
+    for (const TuningSet& s : {TuningSet{config::robot_a::lateral_pid, config::robot_a::angular_pid},
+                               TuningSet{config::robot_b::lateral_pid, config::robot_b::angular_pid}}) {
         for (int i = 0; i < tuning_param_count; ++i) {
             const double v = tuning_get(s, i);
             CHECK(v >= tuning_param(i).min_value);
@@ -286,6 +286,6 @@ TEST_CASE("apply_tuning: schreibt die Werte in beide Regler") {
 }
 
 TEST_CASE("Tuning ist in den ausgelieferten Konfigurationen aus") {
-    CHECK_FALSE(config::stacker::tuning_enabled);
-    CHECK_FALSE(config::runner::tuning_enabled);
+    CHECK_FALSE(config::robot_a::tuning_enabled);
+    CHECK_FALSE(config::robot_b::tuning_enabled);
 }

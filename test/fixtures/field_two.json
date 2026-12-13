@@ -3,7 +3,7 @@
   "version": 1,
   "feld_in": 144,
   "posen": [
-    { "id": "START_STACKER", "x_in": -20.0, "y_in": 0.0, "h_deg": 0 },
-    { "id": "START_RUNNER", "x_in": 20.0, "y_in": 0.0, "h_deg": 180 }
+    { "id": "START_ROBOT_A", "x_in": -20.0, "y_in": 0.0, "h_deg": 0 },
+    { "id": "START_ROBOT_B", "x_in": 20.0, "y_in": 0.0, "h_deg": 180 }
   ]
 }

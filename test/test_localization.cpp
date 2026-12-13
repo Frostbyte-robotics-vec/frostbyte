@@ -3,8 +3,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/logger.hpp"
 #include "core/units.hpp"
 #include "doctest/doctest.h"
@@ -287,16 +287,17 @@ TEST_CASE("LogRecord::append_event hängt mit ; an") {
 
 TEST_CASE("config: Sensor-Ausstattung und Lokalisierung je Roboter") {
     // Heute umgesetzt: 2 Tracking-Räder, 1 IMU, ohne GPS und Distanz (D-19/D-20/D-21 erweitern das).
-    CHECK(config::stacker::sensors.imu_count == 1);
-    CHECK(config::runner::sensors.imu_count == 1);
-    CHECK_FALSE(config::stacker::sensors.has_gps);
-    CHECK_FALSE(config::runner::sensors.has_gps);
-    CHECK(config::stacker::sensors.distance_count == 0);
-    CHECK(config::runner::sensors.distance_count == 0);
-    // Runner: Geometrie aus CAD-01 übernommen.
-    CHECK(config::runner::localization.odometry.geometry.parallel_y_in ==
-          config::runner::tracking_geometry.parallel_y_in);
-    CHECK(config::runner::localization.scale.tracking_wheel_diameter_in == config::runner::tracking_wheel_diameter_in);
+    CHECK(config::robot_a::sensors.imu_count == 1);
+    CHECK(config::robot_b::sensors.imu_count == 1);
+    CHECK_FALSE(config::robot_a::sensors.has_gps);
+    CHECK_FALSE(config::robot_b::sensors.has_gps);
+    CHECK(config::robot_a::sensors.distance_count == 0);
+    CHECK(config::robot_b::sensors.distance_count == 0);
+    // Roboter B: Geometrie aus CAD-01 übernommen.
+    CHECK(config::robot_b::localization.odometry.geometry.parallel_y_in ==
+          config::robot_b::tracking_geometry.parallel_y_in);
+    CHECK(config::robot_b::localization.scale.tracking_wheel_diameter_in ==
+          config::robot_b::tracking_wheel_diameter_in);
 }
 
 TEST_CASE("Localization: Reset-Wunsch wartet auf gültige Rohwerte (IMU kalibriert noch), danach kein Rückfall") {
@@ -431,7 +432,7 @@ TEST_CASE("record_with_localization mit echtem Logger: nicht geöffnet -> abgele
     in.imu_valid = false;
     loc.update(in);
     REQUIRE(loc.pending_event() != nullptr);
-    Logger<4> logger("stacker", "-");
+    Logger<4> logger("robot_a", "-");
     LogRecord rec;
     CHECK_FALSE(record_with_localization(logger, rec, loc));
     CHECK(loc.pending_event() != nullptr);

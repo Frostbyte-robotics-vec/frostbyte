@@ -1,11 +1,11 @@
 // frostbyte_sim: Kommandozeile der Simulation.
-//   frostbyte_sim --stacker <route> --runner <route> [--runs N] [--seed S] [--out DIR]
+//   frostbyte_sim --robot-a <route> --robot-b <route> [--runs N] [--seed S] [--out DIR]
 //                 [--params sim/sim_params.json] [--field field/field.json] [--noise none|realistic|harsh]
 //                 [--gains <datei.json>]   Reglerwerte aus config/ einzeln ersetzen, nur Simulation (SIM-52, sim/gains.hpp)
 //   frostbyte_sim --input <verlauf.csv> [--runs N] [--seed S] [--out DIR] [--params ...] [--field ...] [--noise ...]
 //                 feste Motorspannungen statt Routen (SIM-17, sim/input_script.hpp); Startposen in field.json nötig
 //   frostbyte_sim --demo [--runs N] [--seed S] [--out DIR] [--noise ...]   Demo ohne Routen (Platzhalter-Posen, build=demo)
-// Schreibt je Lauf i: DIR/run<NNN>_stacker.csv und DIR/run<NNN>_runner.csv, Seed = S + i.
+// Schreibt je Lauf i: DIR/run<NNN>_robot_a.csv und DIR/run<NNN>_robot_b.csv, Seed = S + i.
 
 #include <cstdint>
 #include <cstdio>
@@ -15,8 +15,8 @@
 #include <stdexcept>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "sim/demo.hpp"
 #include "sim/gains.hpp"
 #include "sim/input_script.hpp"
@@ -30,7 +30,7 @@ namespace {
 
 int usage() {
     std::fprintf(stderr,
-                 "Aufruf: frostbyte_sim --stacker <route> --runner <route> [--runs N] [--seed S] [--out DIR]\n"
+                 "Aufruf: frostbyte_sim --robot-a <route> --robot-b <route> [--runs N] [--seed S] [--out DIR]\n"
                  "                     [--params sim/sim_params.json] [--field field/field.json] [--noise "
                  "none|realistic|harsh] [--gains <datei.json>]\n"
                  "       frostbyte_sim --input <verlauf.csv> [--runs N] [--seed S] [--out DIR] ...\n"
@@ -41,7 +41,7 @@ int usage() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string stacker, runner, input, out = "out/sim", params = "sim/sim_params.json", field = "field/field.json";
+    std::string robot_a, robot_b, input, out = "out/sim", params = "sim/sim_params.json", field = "field/field.json";
     std::string noise = "realistic", gains;
     bool demo = false;
     long long runs = 1, seed = 1;
@@ -54,10 +54,10 @@ int main(int argc, char** argv) {
         if (i + 1 >= argc)
             return usage();
         const std::string v = argv[++i];
-        if (a == "--stacker")
-            stacker = v;
-        else if (a == "--runner")
-            runner = v;
+        if (a == "--robot-a")
+            robot_a = v;
+        else if (a == "--robot-b")
+            robot_b = v;
         else if (a == "--input")
             input = v;
         else if (a == "--out")
@@ -86,35 +86,35 @@ int main(int argc, char** argv) {
     }
     if (demo && !input.empty())
         return usage();
-    if ((!demo && input.empty() && (stacker.empty() || runner.empty())) || runs < 1 || seed < 0)
+    if ((!demo && input.empty() && (robot_a.empty() || robot_b.empty())) || runs < 1 || seed < 0)
         return usage();
 
     try {
-        frostbyte::sim::SimConfig cfg = frostbyte::sim::load_config(params, field, stacker, runner, noise);
+        frostbyte::sim::SimConfig cfg = frostbyte::sim::load_config(params, field, robot_a, robot_b, noise);
         cfg.build = FB_BUILD;
         // Regler und Standard-Timeouts der Routen wie am Roboter (config/, A-04).
-        cfg.stacker.control = {config::stacker::motion, config::stacker::lateral_pid, config::stacker::angular_pid,
-                               config::stacker::route_player};
-        cfg.runner.control = {config::runner::motion, config::runner::lateral_pid, config::runner::angular_pid,
-                              config::runner::route_player};
-        cfg.stacker.control.drive_brake = config::stacker::drive_brake;  // D-16
-        cfg.runner.control.drive_brake = config::runner::drive_brake;
+        cfg.robot_a.control = {config::robot_a::motion, config::robot_a::lateral_pid, config::robot_a::angular_pid,
+                               config::robot_a::route_player};
+        cfg.robot_b.control = {config::robot_b::motion, config::robot_b::lateral_pid, config::robot_b::angular_pid,
+                               config::robot_b::route_player};
+        cfg.robot_a.control.drive_brake = config::robot_a::drive_brake;  // D-16
+        cfg.robot_b.control.drive_brake = config::robot_b::drive_brake;
         if (!gains.empty())
-            frostbyte::sim::apply_gains_file(gains, cfg.stacker.control, cfg.runner.control);
+            frostbyte::sim::apply_gains_file(gains, cfg.robot_a.control, cfg.robot_b.control);
         cfg.game.intake_cfg[0] =
-            config::stacker::intake;  // Staus des Intakes laufen mit den Regelwerten des Roboters (SIM-31)
-        cfg.game.intake_cfg[1] = config::runner::intake;
+            config::robot_a::intake;  // Staus des Intakes laufen mit den Regelwerten des Roboters (SIM-31)
+        cfg.game.intake_cfg[1] = config::robot_b::intake;
         if (demo)
             frostbyte::sim::apply_demo(cfg, params);
         if (!input.empty()) {
             const frostbyte::sim::InputScript script = frostbyte::sim::load_input_script(input, cfg.steuer_ms);
-            cfg.stacker.open_loop = frostbyte::sim::input_open_loop(script.stacker);
-            cfg.runner.open_loop = frostbyte::sim::input_open_loop(script.runner);
+            cfg.robot_a.open_loop = frostbyte::sim::input_open_loop(script.robot_a);
+            cfg.robot_b.open_loop = frostbyte::sim::input_open_loop(script.robot_b);
         }
-        if (!demo && !cfg.stacker.start)
-            std::fprintf(stderr, "Hinweis: START_STACKER in field.json ist null (A-01) - Pose bleibt leer.\n");
-        if (!demo && !cfg.runner.start)
-            std::fprintf(stderr, "Hinweis: START_RUNNER in field.json ist null (A-01) - Pose bleibt leer.\n");
+        if (!demo && !cfg.robot_a.start)
+            std::fprintf(stderr, "Hinweis: START_ROBOT_A in field.json ist null (A-01) - Pose bleibt leer.\n");
+        if (!demo && !cfg.robot_b.start)
+            std::fprintf(stderr, "Hinweis: START_ROBOT_B in field.json ist null (A-01) - Pose bleibt leer.\n");
         std::filesystem::create_directories(out);
         for (long long i = 0; i < runs; ++i) {
             const auto run_seed = static_cast<std::uint64_t>(seed + i);
@@ -122,8 +122,8 @@ int main(int argc, char** argv) {
             std::snprintf(name, sizeof name, "run%03lld_", i);
             // binär: '\n' auch unter Windows, damit die Dateien überall byte-gleich sind
             const std::filesystem::path dir(out);
-            std::ofstream s(dir / (std::string(name) + "stacker.csv"), std::ios::binary);
-            std::ofstream r(dir / (std::string(name) + "runner.csv"), std::ios::binary);
+            std::ofstream s(dir / (std::string(name) + "robot_a.csv"), std::ios::binary);
+            std::ofstream r(dir / (std::string(name) + "robot_b.csv"), std::ios::binary);
             if (!s || !r)
                 throw std::runtime_error("Ausgabe nicht schreibbar: " + out);
             frostbyte::sim::run_match(cfg, run_seed, s, r);

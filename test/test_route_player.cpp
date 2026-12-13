@@ -195,7 +195,7 @@ TEST_CASE("Befehle laufen nacheinander in Reihenfolge") {
 TEST_CASE("Jeder Befehl hat ein Timeout: ohne timeout= gilt der Standardwert") {
     RoutePlayerConfig cfg;
     cfg.wait_for_s = 2.0;
-    H h({cmd(RouteOp::wait_for, "runner.x"), cmd(RouteOp::goto_name, "B"), end_hold()}, cfg);
+    H h({cmd(RouteOp::wait_for, "robot_b.x"), cmd(RouteOp::goto_name, "B"), end_hold()}, cfg);
     h.ex.script = [](const RouteCmd&, int) { return Behavior{100.0}; };
     h.begin();
     h.run(1.9);

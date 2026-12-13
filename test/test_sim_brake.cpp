@@ -64,17 +64,17 @@ TEST_CASE("Bremsmodi: fehlender Wert für coast/hold wird gemeldet, nicht gerate
 }
 
 TEST_CASE("Bremsmodi: bremse-Block in sim_params ist optional") {
-    const Json base = parse_json(R"({"welt": {"g_in_s2": 386.1}, "roboter": {"stacker": {
+    const Json base = parse_json(R"({"welt": {"g_in_s2": 386.1}, "roboter": {"robot_a": {
         "antrieb": {"kS_V": 1, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12, "mu": 1,
                     "motor_max_V": 12}, "akku": {"spannung_V": 12.6}}}})");
-    const DriveParams none = load_drive_params(base, "stacker");
+    const DriveParams none = load_drive_params(base, "robot_a");
     CHECK(std::isnan(none.coast_kv_anteil));
     CHECK(std::isnan(none.hold_a_in_s2));
-    const Json with = parse_json(R"({"welt": {"g_in_s2": 386.1}, "roboter": {"stacker": {
+    const Json with = parse_json(R"({"welt": {"g_in_s2": 386.1}, "roboter": {"robot_a": {
         "antrieb": {"kS_V": 1, "kV_V_per_in_s": 0.2, "kA_V_per_in_s2": 0.04, "spurbreite_in": 12, "mu": 1,
                     "motor_max_V": 12}, "akku": {"spannung_V": 12.6},
         "bremse": {"coast_kv_anteil": 0.1, "hold_a_in_s2": 250, "quelle": "test"}}}})");
-    const DriveParams p = load_drive_params(with, "stacker");
+    const DriveParams p = load_drive_params(with, "robot_a");
     CHECK(p.coast_kv_anteil == doctest::Approx(0.1));
     CHECK(p.hold_a_in_s2 == doctest::Approx(250.0));
 }
@@ -82,13 +82,13 @@ TEST_CASE("Bremsmodi: bremse-Block in sim_params ist optional") {
 TEST_CASE("Gains: drive.brake_mode setzt den Bremsmodus, falsche Werte werden gemeldet") {
     RouteControl s, r;
     CHECK(s.drive_brake == DriveBrake::off);
-    apply_gains(parse_json(R"({"stacker": {"drive": {"brake_mode": "hold"}}})"), s, r);
+    apply_gains(parse_json(R"({"robot_a": {"drive": {"brake_mode": "hold"}}})"), s, r);
     CHECK(s.drive_brake == DriveBrake::hold);
     CHECK(r.drive_brake == DriveBrake::off);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"drive": {"brake_mode": "stop"}}})"), s, r),
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"drive": {"brake_mode": "stop"}}})"), s, r),
                     std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"drive": {"brake_mode": 1}}})"), s, r), std::runtime_error);
-    CHECK_THROWS_AS(apply_gains(parse_json(R"({"stacker": {"drive": {"mode": "hold"}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"drive": {"brake_mode": 1}}})"), s, r), std::runtime_error);
+    CHECK_THROWS_AS(apply_gains(parse_json(R"({"robot_a": {"drive": {"mode": "hold"}}})"), s, r), std::runtime_error);
 }
 
 TEST_CASE("Welt: Bremswunsch nach goto bremst je Modus; off ändert nichts") {
@@ -96,12 +96,12 @@ TEST_CASE("Welt: Bremswunsch nach goto bremst je Modus; off ändert nichts") {
     const auto run = [&](DriveBrake mode) {
         SimConfig cfg = load_config(fx + "/sim_params_brake.json", fx + "/field_drive.json", fx + "/drive_short.route",
                                     fx + "/empty.route", "none");
-        cfg.stacker.control.motion.max_volts = 12.0;
-        cfg.stacker.control.motion.move_tol_in = 1.0;
-        cfg.stacker.control.motion.settle_s = 0.0;  // „done“ bei voller Fahrt: der Unterschied liegt nur im Bremsen
-        cfg.stacker.control.lateral = {1.0, 0.0, 0.0, 0.0, 2.0, 12.0};
-        cfg.stacker.control.angular = {0.15, 0.0, 0.0, 0.0, 2.0, 12.0};
-        cfg.stacker.control.drive_brake = mode;
+        cfg.robot_a.control.motion.max_volts = 12.0;
+        cfg.robot_a.control.motion.move_tol_in = 1.0;
+        cfg.robot_a.control.motion.settle_s = 0.0;  // „done“ bei voller Fahrt: der Unterschied liegt nur im Bremsen
+        cfg.robot_a.control.lateral = {1.0, 0.0, 0.0, 0.0, 2.0, 12.0};
+        cfg.robot_a.control.angular = {0.15, 0.0, 0.0, 0.0, 2.0, 12.0};
+        cfg.robot_a.control.drive_brake = mode;
         std::ostringstream s, r;
         run_match(cfg, 1, s, r);
         return s.str();

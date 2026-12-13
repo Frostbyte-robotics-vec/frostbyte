@@ -68,9 +68,9 @@ InputScript parse_input_script(std::istream& in, int steuer_ms) {
             fail(line_no, "t_ms muss ein Vielfaches des Steuertakts (" + std::to_string(steuer_ms) + " ms) sein");
         row.left_V = number(c[2], line_no, "left_V");
         row.right_V = number(c[3], line_no, "right_V");
-        std::vector<VoltRow>* rows = c[1] == "stacker" ? &out.stacker : c[1] == "runner" ? &out.runner : nullptr;
+        std::vector<VoltRow>* rows = c[1] == "robot_a" ? &out.robot_a : c[1] == "robot_b" ? &out.robot_b : nullptr;
         if (!rows)
-            fail(line_no, "robot muss stacker oder runner sein: '" + c[1] + "'");
+            fail(line_no, "robot muss robot_a oder robot_b sein: '" + c[1] + "'");
         if (!rows->empty() && row.t_ms < rows->back().t_ms)
             fail(line_no, "t_ms läuft rückwärts");
         rows->push_back(row);

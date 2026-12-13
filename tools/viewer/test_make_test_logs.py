@@ -49,15 +49,15 @@ class TestSpec(unittest.TestCase):
 
 class TestLogs(unittest.TestCase):
     def setUp(self):
-        self.sim = mtl.make_log("stacker", "sim", seed=7)
-        self.rob = mtl.make_log("stacker", "robot", seed=7)
-        self.run = mtl.make_log("runner", "sim", seed=7)
+        self.sim = mtl.make_log("robot_a", "sim", seed=7)
+        self.rob = mtl.make_log("robot_a", "robot", seed=7)
+        self.run = mtl.make_log("robot_b", "sim", seed=7)
 
     def test_kopfzeile(self):
         head, _, _ = parse(self.sim)
-        self.assertRegex(head, r"^# frostbyte-log v%d robot=stacker source=sim seed=7 build=\S+$" % mtl.VERSION)
+        self.assertRegex(head, r"^# frostbyte-log v%d robot=robot_a source=sim seed=7 build=\S+$" % mtl.VERSION)
         head, _, _ = parse(self.rob)
-        self.assertRegex(head, r"^# frostbyte-log v%d robot=stacker source=robot seed=- build=\S+$" % mtl.VERSION)
+        self.assertRegex(head, r"^# frostbyte-log v%d robot=robot_a source=robot seed=- build=\S+$" % mtl.VERSION)
 
     def test_spalten_wie_spec(self):
         for text in (self.sim, self.rob, self.run):
@@ -74,7 +74,7 @@ class TestLogs(unittest.TestCase):
             self.assertAlmostEqual(b - a, 0.02, places=6)
 
     def test_robot_spalte_passt_zur_kopfzeile(self):
-        for text, name in ((self.sim, "stacker"), (self.run, "runner")):
+        for text, name in ((self.sim, "robot_a"), (self.run, "robot_b")):
             _, _, rows = parse(text)
             self.assertEqual({r["robot"] for r in rows}, {name})
 
@@ -84,7 +84,7 @@ class TestLogs(unittest.TestCase):
         _, _, rows = parse(self.sim)
         self.assertTrue(all(r["tx_in"] != "" for r in rows))
 
-    def test_runner_ohne_arm(self):
+    def test_robot_b_ohne_arm(self):
         _, _, rows = parse(self.run)
         self.assertTrue(all(r["arm_deg"] == "" and r["arm_set_deg"] == "" for r in rows))
 
@@ -116,14 +116,14 @@ class TestLogs(unittest.TestCase):
             self.assertEqual(len(line.split(",")), len(cols))
 
     def test_gleicher_seed_bytegleich(self):
-        self.assertEqual(self.sim, mtl.make_log("stacker", "sim", seed=7))
-        self.assertNotEqual(self.sim, mtl.make_log("stacker", "sim", seed=8))
+        self.assertEqual(self.sim, mtl.make_log("robot_a", "sim", seed=7))
+        self.assertNotEqual(self.sim, mtl.make_log("robot_a", "sim", seed=8))
 
     def test_main_schreibt_dateien(self):
         with tempfile.TemporaryDirectory() as d:
             mtl.main(["--out", d, "--seed", "3"])
             namen = sorted(p.name for p in Path(d).iterdir())
-            self.assertEqual(namen, ["robot_stacker.csv", "sim_runner.csv", "sim_stacker.csv"])
+            self.assertEqual(namen, ["robot_robot_a.csv", "sim_robot_a.csv", "sim_robot_b.csv"])
 
 
 if __name__ == "__main__":

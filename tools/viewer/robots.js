@@ -1,8 +1,8 @@
-/* Robotermodelle Stacker und Runner für den Viewer.
-   Zeilen 151–490 (= Vorlage 294–633) unverändert aus reference/frostbyte-lift.html übernommen (Texturen, Materialien, Bauteile, buildStacker,
-   buildRunner, build). Ändert sich die Vorlage, diesen Block neu übernehmen; nichts hier von Hand anpassen.
+/* Robotermodelle Roboter A und Roboter B für den Viewer.
+   Zeilen 151–490 (= Vorlage 294–633) unverändert aus reference/frostbyte-lift.html übernommen (Texturen, Materialien, Bauteile, buildRobotA,
+   buildRobotB, build). Ändert sich die Vorlage, diesen Block neu übernehmen; nichts hier von Hand anpassen.
    Modell-Koordinaten: Zoll, y nach oben, Vorderseite des Roboters zeigt nach −z.
-   FBRobots(renderer) → { stacker(), runner(), tileTex }; stacker()/runner() → { root, layers, info:{ set(th_rad, t), thMin, thMax, … } } */
+   FBRobots(renderer) → { robot_a(), robot_b(), tileTex }; robot_a()/robot_b() → { root, layers, info:{ set(th_rad, t), thMin, thMax, … } } */
 function FBRobots(renderer){
 const T = 0.045, Y = 2;                       // Blechstärke, Achshöhe (4″-Rad)
 /* ---------- Texturen ---------- */
@@ -349,7 +349,7 @@ function tray(x0, x1, z0, z1, s){   // gedruckte Wanne unter dem Innenprofil, mi
   const t = petg(new THREE.BoxGeometry(Math.abs(x1 - x0), .12, z1 - z0)); t.position.set((x0 + x1) / 2, .72, (z0 + z1) / 2); put(t, 'aufnahme');
   [z0 + .3, z1 - .3].forEach(zh => { if (Math.abs(Math.abs(zh) - 3) < 1.35) zh = zh < 3 ? 1.6 : 4.4; const h = petg(new THREE.BoxGeometry(.12, .8, .4)); h.position.set(s * 5.38, 1.08, zh); put(h, 'aufnahme'); });   // Aufhängungen nur neben den Antriebsmotoren
 }
-function intakeStacker(){
+function intakeRobotA(){
   const A = LAYERS.aufnahme, M = LAYERS.motor;
   /* Förderband: unten an der offenen Rückseite, oben über dem Köcher */
   const z1 = 7.4, y1 = 1.1, z2 = -2.6, y2 = 8.3, len = Math.hypot(z1 - z2, y2 - y1), ang = Math.atan2(y2 - y1, z1 - z2);
@@ -388,9 +388,9 @@ function intakeStacker(){
   const opt = mesh(new THREE.BoxGeometry(.8, .6, .45), mBuy); opt.position.set(0, 4.6, qz + 2.1); put(opt, 'zukauf'); count('Optischer Sensor');
 }
 
-/* Runner-Aufnahme (Rev. E): gleiche Bauweise wie beim Stacker, aber steiler, weil der Rahmen nur 14,5″ lang ist.
+/* Roboter B-Aufnahme (Rev. E): gleiche Bauweise wie beim Roboter A, aber steiler, weil der Rahmen nur 14,5″ lang ist.
    Hinten unten nimmt das Band vom Boden und aus dem Loader auf, oben fällt alles über den Abweiser in den Köcher vorne über dem Brain. */
-function intakeRunner(){
+function intakeRobotB(){
   const A = LAYERS.aufnahme, M = LAYERS.motor, cx = 2.65;
   const z1 = 5.9, y1 = 1.1, z2 = -.3, y2 = 11.2, len = Math.hypot(z1 - z2, y2 - y1), ang = Math.atan2(y2 - y1, z1 - z2);
   const band = new THREE.Group(); band.position.set(0, (y1 + y2) / 2, (z1 + z2) / 2); band.rotation.x = Math.PI + ang; A.add(band);
@@ -430,7 +430,7 @@ function intakeRunner(){
   bump.position.set(0, qy + .31, qz + 1.95); A.add(bump); count('Bumper-Schalter');
 }
 
-function buildStacker(){
+function buildRobotA(){
   const cfg = {xo:8.5, xi:5.5, xw:7, xg:6.1, wheels:[[-6, true], [0, false], [6, true]], motors:[[-3, Y], [3, Y]]};
   const ports = [];
   [-1, 1].forEach(s => { rail(35, s * cfg.xo, 0, s); rail(35, s * cfg.xi, 0, s); ports.push(...driveSide(s, cfg)); });
@@ -451,12 +451,12 @@ function buildStacker(){
   ports.forEach(p => cable(p.x < 0 ? [[p.x, p.y, p.z], [p.x, p.y + .9, p.z], [-3.7, 3.4, (p.z + 3) / 2], [-2.8, 3.3, 3.0]] : [[p.x, p.y, p.z], [p.x, p.y + 1, p.z], [3.4, 3.6, -1.5], ...under]));
   cable([[3.1, 3.4, 2.8], [2.9, 3.6, -1.5], ...under]);
   cable([[-3.3, 1.9, 1.6], [-3.1, 2.3, 2.0], [-2.9, 1.6, 2.4]]);
-  intakeStacker();
+  intakeRobotA();
   const set = dr4b({z0:-8.5, yP1:22.19, L:12, armHoles:25});
   arrow(-17.0);
-  return {set, thMin:-40, thMax:45, start:24, title:'Stacker komplett', specs:[['Rahmen', '17,5″ × 17,5″, hinten offen'], ['Startvolumen', '≤ 24″ × 24″ × 24″'], ['Lift', 'DR4B, Turm vorne, 2 × 12″'], ['Liftwinkel', '−40° … +45°'], ['Greifarm', 'Parallelarm 4,7″ · 1 Motor 7 : 1'], ['Greifer', 'V-Backen, Zahnstange · 1 Motor'], ['Aufnahme', 'Band + Kipprolle hinten · 1 Motor'], ['Boden / Loader', 'beides über die Aufnahme, rückwärts an den Loader'], ['Übergabe', 'Köcher vorne innen, Cup + Pin'], ['Motoren', '9 = 4 Antrieb, 2 Lift, 3 Mechanik'], ['Fahrtempo', '≈ 1,49 m/s']]};
+  return {set, thMin:-40, thMax:45, start:24, title:'Roboter A komplett', specs:[['Rahmen', '17,5″ × 17,5″, hinten offen'], ['Startvolumen', '≤ 24″ × 24″ × 24″'], ['Lift', 'DR4B, Turm vorne, 2 × 12″'], ['Liftwinkel', '−40° … +45°'], ['Greifarm', 'Parallelarm 4,7″ · 1 Motor 7 : 1'], ['Greifer', 'V-Backen, Zahnstange · 1 Motor'], ['Aufnahme', 'Band + Kipprolle hinten · 1 Motor'], ['Boden / Loader', 'beides über die Aufnahme, rückwärts an den Loader'], ['Übergabe', 'Köcher vorne innen, Cup + Pin'], ['Motoren', '9 = 4 Antrieb, 2 Lift, 3 Mechanik'], ['Fahrtempo', '≈ 1,49 m/s']]};
 }
-function buildRunner(){
+function buildRobotB(){
   const cfg = {xo:7, xi:4.5, xw:5.75, xg:4.95, wheels:[[-3, true], [3, false]], motors:[[0, Y], [4.5, Y + 2.598]]};
   const ports = [];
   const DU = .625;   // Brain-Platte auf Distanzhülsen über den Innenprofilen (Platz für die Tracking-Räder), CAD-01 DECK_UP
@@ -474,10 +474,10 @@ function buildRunner(){
   trackingWheel(-2.1, 1.375, -4.15, 'x'); trackingWheel(1.1, 1.375, -3.7, 'z');   // CAD-01: Längsrad links vorn, Querrad rechts vorn (CAD X rechts, Y vorn → z = −Y)
   ports.forEach(p => { const sx = Math.sign(p.x); cable(p.z > 2 ? up([[p.x, p.y, p.z], [p.x, p.y + .8, p.z], [sx * 3.0, 5.4, 1.0], [sx * 2.95, 3.6, -1.2], [sx * 2.5, 3.6, -2.9]], 3) : up([[p.x, p.y, p.z], [p.x, p.y + .8, p.z], [sx * 2.95, 3.4, -1.2], [sx * 2.5, 3.6, -2.9]], 2)); });   // außen an den Bandstützen vorbei zum Brain
   cable(up([[-1.2, 3.8, .0], [-1.0, 3.95, -1.6], [-1.6, 3.7, -2.9]], 0));
-  intakeRunner();
+  intakeRobotB();
   const set = fourBar({z0:6.3, yP1:11.5, L:10, armHoles:21});
   arrow(-10.4);
-  return {set, thMin:-20, thMax:60, start:15, title:'Runner komplett', specs:[['Rahmen', '14,5″ × 14,5″, hinten offen'], ['Startvolumen', '≤ 15″ × 15″ × 15″'], ['Lift', 'Viergelenk, 10″'], ['Liftwinkel', '−20° … +60°'], ['Liftantrieb', '2 Motoren, 12T → 60T (5 : 1)'], ['Toggle', 'Mitnehmer am Schlitten'], ['Greifer', 'V-Backen, Zahnstange · 1 Motor'], ['Aufnahme', 'Band + Kipprolle hinten · 1 Motor'], ['Boden / Loader', 'beides über die Aufnahme, rückwärts an den Loader'], ['Übergabe', 'Köcher vorne über dem Brain'], ['Motoren', '8 = 4 Antrieb, 2 Lift, 2 Mechanik (1 Zukauf)'], ['Fahrtempo', '≈ 1,49 m/s']]};
+  return {set, thMin:-20, thMax:60, start:15, title:'Roboter B komplett', specs:[['Rahmen', '14,5″ × 14,5″, hinten offen'], ['Startvolumen', '≤ 15″ × 15″ × 15″'], ['Lift', 'Viergelenk, 10″'], ['Liftwinkel', '−20° … +60°'], ['Liftantrieb', '2 Motoren, 12T → 60T (5 : 1)'], ['Toggle', 'Mitnehmer am Schlitten'], ['Greifer', 'V-Backen, Zahnstange · 1 Motor'], ['Aufnahme', 'Band + Kipprolle hinten · 1 Motor'], ['Boden / Loader', 'beides über die Aufnahme, rückwärts an den Loader'], ['Übergabe', 'Köcher vorne über dem Brain'], ['Motoren', '8 = 4 Antrieb, 2 Lift, 2 Mechanik (1 Zukauf)'], ['Fahrtempo', '≈ 1,49 m/s']]};
 }
 
 const LAYER_KEYS = ['lift', 'aufnahme', 'struktur', 'antrieb', 'motor', 'verbindung', 'elektronik', 'zukauf'];
@@ -488,5 +488,5 @@ function build(fn){
   ROOT.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return {root:ROOT, layers:LAYERS, bom:BOM, spin:SPIN, info};
 }
-return { stacker: () => build(buildStacker), runner: () => build(buildRunner), tileTex };
+return { robot_a: () => build(buildRobotA), robot_b: () => build(buildRobotB), tileTex };
 }

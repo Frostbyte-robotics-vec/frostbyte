@@ -209,7 +209,7 @@ const SIM = document.body.dataset.ansicht === 'sim';
 if (SIM) $('evtitle').textContent = 'Log';
 const DEG = Math.PI / 180;
 const LOG_COLORS = ['#1E6BAE', '#E0703A', '#2F7D4F', '#6A4FC8', '#B3261E', '#8A6D1C'];
-// Kleinteil-Ebenen aus robots.js: ~1600 Zeichenaufrufe je Stacker, deshalb nur mit „Details“
+// Kleinteil-Ebenen aus robots.js: ~1600 Zeichenaufrufe je Roboter A, deshalb nur mit „Details“
 const DETAIL_LAYERS = ['verbindung', 'elektronik', 'zukauf'];
 const EV_KINDS = ['PLACED', 'TIMEOUT', 'BLOCKED', 'COLLISION', 'RULE', 'andere'];
 const FIELD_HALF_IN = 72;   // Ersatz, solange keine field.json geladen ist (feld_in = 144)
@@ -441,7 +441,7 @@ const ghostCache = {};
 function makeModel(rn, ghostColor){
   let r;
   // SIM-55: beide Roboter sind gleich (15 in, CAD-01): beide zeigen das Modell des 15-in-Roboters.
-  if (rn === 'stacker' || rn === 'runner') r = bakeRigid(models.runner());
+  if (rn === 'robot_a' || rn === 'robot_b') r = bakeRigid(models.robot_b());
   const g = new THREE.Group(); g.userData.fbLog = true;
   if (r) {
     g.add(r.root); g.userData.info = r.info;
@@ -597,7 +597,7 @@ function renderFilter(){
 }
 function liveItem(e){
   const li = document.createElement('li');
-  li.innerHTML = `<span>${fmt(e.t_s, 2)}</span><span class="sw" style="background:${e.robot === 'runner' ? '#4e9bff' : '#ff5a4e'}"></span><span class="evtext"><span class="k-${kindOf(e)}">${esc(e.text)}</span> · ${esc(e.robot)}</span>`;
+  li.innerHTML = `<span>${fmt(e.t_s, 2)}</span><span class="sw" style="background:${e.robot === 'robot_b' ? '#4e9bff' : '#ff5a4e'}"></span><span class="evtext"><span class="k-${kindOf(e)}">${esc(e.text)}</span> · ${esc(e.robot)}</span>`;
   li.title = `${e.robot} · t = ${fmt(e.t_s, 2)} s`;
   return li;
 }
@@ -618,7 +618,7 @@ function liveAdd(t_s, robot, text){
   }
 }
 function liveSeed(){
-  S.live.sim.notes.forEach(t => liveAdd(0, /START_RUNNER/.test(t) ? 'runner' : 'stacker', 'NOTE:' + t));
+  S.live.sim.notes.forEach(t => liveAdd(0, /START_ROBOT_B/.test(t) ? 'robot_b' : 'robot_a', 'NOTE:' + t));
 }
 function renderEvents(){
   if (S.live) return renderLiveEvents();
@@ -751,7 +751,7 @@ function updateObjects(L){
 function updateLive(){
   const L = S.live, a = L.sim.active();
   updateObjects(L);
-  ['stacker', 'runner'].forEach(n => {
+  ['robot_a', 'robot_b'].forEach(n => {
     const p = L.sim.pose(n);
     placeOnField(L.models[n], p.x_in, p.y_in, p.h_deg);
     const info = L.models[n].userData.info, ld = L.sim.liftDeg(n);   // Lift folgt der Simulation (SIM-42); ohne hand_hoehe bleibt die Startstellung
@@ -765,7 +765,7 @@ function updateLive(){
   if (fresh.length) { renderFilter(); $('evcount').textContent = `${L.entries.filter(x => S.kinds.has(kindOf(x))).length} von ${L.entries.length}`; }
   if (L.log.length > 4) L.log.splice(0, L.log.length - 4);
   const p = L.sim.pose(a);
-  const head = `Live · ${a === 'stacker' ? 'Stacker' : 'Runner'} aktiv · ${fmt(L.sim.speed(a))} in/s · x ${fmt(p.x_in)} y ${fmt(p.y_in)} h ${fmt(p.h_deg, 0)}°`
+  const head = `Live · ${a === 'robot_a' ? 'Roboter A' : 'Roboter B'} aktiv · ${fmt(L.sim.speed(a))} in/s · x ${fmt(p.x_in)} y ${fmt(p.y_in)} h ${fmt(p.h_deg, 0)}°`
     + (liveHeld.shift ? ' · langsam' : '');
   $('liveinfo').textContent = SIM ? head : head + '\nW/S fahren · A/D drehen · Shift langsam · Tab Roboter wechseln · Rücktaste zurücksetzen · R Kamera zurück · C Kollisionsumriss\nE greifen · Q ablegen · F/V Lift hoch/runter (nur mit Block physik.greifen)'
     + (L.log.length ? '\n' + L.log.join('\n') : '')
@@ -777,11 +777,11 @@ async function startLive(){
   const paramsText = await fetchText(q.get('params') || '../../sim/sim_params.json').catch(() => fetchText('sim_params.json'));
   const sim = FBLive.create(JSON.parse(paramsText), S.field);
   const models = {};
-  ['stacker', 'runner'].forEach(n => { const m = makeModel(n, null); m.userData.fbLog = false; scene.add(m); models[n] = m; });
+  ['robot_a', 'robot_b'].forEach(n => { const m = makeModel(n, null); m.userData.fbLog = false; scene.add(m); models[n] = m; });
   S.playing = false; syncPlay();
   const outlines = {};
-  ['stacker', 'runner'].forEach(n => {
-    const l = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: n === 'stacker' ? 0xff5a4e : 0x4e9bff }));
+  ['robot_a', 'robot_b'].forEach(n => {
+    const l = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: n === 'robot_a' ? 0xff5a4e : 0x4e9bff }));
     l.frustumCulled = false; l.visible = false; scene.add(l); outlines[n] = l;
   });
   S.live = { sim, models, outlines, objects: [], showOutline: false, log: [], entries: [] };
@@ -842,13 +842,13 @@ const autoLive = () => { if (SIM) startLive().catch(e => console.warn('Live-Auto
 if (location.protocol !== 'file:') {
   // Lokal liegt das Feld zwei Ordner höher, auf der Veröffentlichung (Pages) neben dem Viewer.
   fetchText(q.get('field') || '../../field/field.json').catch(() => fetchText('field.json')).then(t => loadField(t, 'field.json')).catch(() => {}).then(autoLive);
-  // Läufe (SIM-47): laeufe.json nennt die Läufe der Veröffentlichung (Ordner mit run000_stacker.csv/run000_runner.csv). Der erste
+  // Läufe (SIM-47): laeufe.json nennt die Läufe der Veröffentlichung (Ordner mit run000_robot_a.csv/run000_robot_b.csv). Der erste
   // ist der Standard, ?lauf=<id> wählt einen anderen. Mit ?log=… oder ?nodemo und auf /sim/ wird nichts geladen.
   const loadUrls = urls => Promise.all(urls.map(u => fetchText(u).then(t => [u, t])))
     .then(list => { list.forEach(([u, t]) => addLog(t, u.split('/').pop())); });
   const setRun = run => {
     S.logs.slice().forEach(removeLog);
-    return loadUrls(['stacker', 'runner'].map(r => run.dir + '/run000_' + r + '.csv')).then(() => setTime(0));
+    return loadUrls(['robot_a', 'robot_b'].map(r => run.dir + '/run000_' + r + '.csv')).then(() => setTime(0));
   };
   const sel = $('runSel');
   if (q.getAll('log').length || SIM || q.has('nodemo')) {

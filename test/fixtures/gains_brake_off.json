@@ -1,1 +1,1 @@
-{ "_hinweis": "D-16: Bremsmodus off = wie ohne --gains (byte-gleich).", "stacker": { "drive": { "brake_mode": "off" } }, "runner": { "drive": { "brake_mode": "off" } } }
+{ "_hinweis": "D-16: Bremsmodus off = wie ohne --gains (byte-gleich).", "robot_a": { "drive": { "brake_mode": "off" } }, "robot_b": { "drive": { "brake_mode": "off" } } }

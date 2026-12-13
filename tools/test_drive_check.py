@@ -10,7 +10,7 @@ COLS = ("t_s,robot,x_in,y_in,h_deg,gx_in,gy_in,gh_deg,g_err_in,tx_in,ty_in,th_de
 
 def row(t, est=None, truth=None, event=""):
     c = [""] * 27
-    c[0], c[1] = f"{t:.3f}", "stacker"
+    c[0], c[1] = f"{t:.3f}", "robot_a"
     if est:
         c[2], c[3], c[4] = (str(v) for v in est)
     if truth:
@@ -20,7 +20,7 @@ def row(t, est=None, truth=None, event=""):
 
 
 def log(rows, source="sim"):
-    return f"# frostbyte-log v1 robot=stacker source={source} seed=1 build=x\n{COLS}\n" + "\n".join(rows) + "\n"
+    return f"# frostbyte-log v1 robot=robot_a source={source} seed=1 build=x\n{COLS}\n" + "\n".join(rows) + "\n"
 
 
 STRAIGHT = "start pose x=-39.37 y=0 h=0\ngoto pose x=39.37 y=0 h=0 timeout=8\nend hold\n"

@@ -256,7 +256,7 @@ TEST_CASE("Health: Kabel ziehen -> Text am Controller in höchstens 200 ms (alle
                     (t - feedback_phase_ms) % feedback_period_ms == 0) {  // opcontrol-Schleife
                     char warn[16];
                     health.text(shared.load(), warn, sizeof warn);
-                    feedback.update((t - feedback_phase_ms) / 1000.0, warn[0] ? warn : "stacker");
+                    feedback.update((t - feedback_phase_ms) / 1000.0, warn[0] ? warn : "robot_a");
                 }
                 for (const auto& p : out.prints)
                     if (p.text.find("AUS") != std::string::npos)

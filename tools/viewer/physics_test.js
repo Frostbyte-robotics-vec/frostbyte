@@ -180,15 +180,15 @@ function runPhysicsTests(FBPhysics, FBLive) {
     const dr = (spur) => ({ kS_V: 1.0, kV_V_per_in_s: 0.2, kA_V_per_in_s2: 0.04, spurbreite_in: spur, mu: 1.0, motor_max_V: 11.5 });
     const lp = {
       welt: base.welt,
-      live: { langsam_faktor: 0.4, ersatzpose_in: { stacker: { x_in: 0, y_in: 0, h_deg: 0 }, runner: { x_in: 0, y_in: 0, h_deg: 0 } } },
-      roboter: { stacker: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } },
-                 runner: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
+      live: { langsam_faktor: 0.4, ersatzpose_in: { robot_a: { x_in: 0, y_in: 0, h_deg: 0 }, robot_b: { x_in: 0, y_in: 0, h_deg: 0 } } },
+      roboter: { robot_a: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } },
+                 robot_b: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
       feldobjekte: { radius_in: { cup: 2.0, pin: 2.0 }, roboter_anteil: 0.5 }, physik };
     const lf = { feld_in: 144,
-      posen: [{ id: 'START_STACKER', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_RUNNER', x_in: 40, y_in: 60, h_deg: 180 }],
+      posen: [{ id: 'START_ROBOT_A', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_ROBOT_B', x_in: 40, y_in: 60, h_deg: 180 }],
       objekte_start: { cups: [{ id: 'CUP_X', x_in: -25, y_in: 0, lage: 'steht', ebene: 0 }, { id: 'CUP_FAR', x_in: 0, y_in: -50, lage: 'steht', ebene: 0 }],
                        pins: [{ id: 'PIN_LIEGT', x_in: 20, y_in: 20, lage: 'liegt', ebene: 0, variante: 'red_yellow', gelb_deg: 90 }] } };
-    const volts = (n, t_ms) => (n === 'stacker' && t_ms < 1500 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
+    const volts = (n, t_ms) => (n === 'robot_a' && t_ms < 1500 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
     const drive = (chunkMs) => {
       const live = FBLive.create(lp, lf, { voltsAt: volts });
       const states = [], topples = [];
@@ -205,7 +205,7 @@ function runPhysicsTests(FBPhysics, FBLive) {
     const one = drive(1);
     check('Livesim: Cup durchläuft standing → tipping → lying', one.states.join() === 'standing,tipping,lying', one.states.join());
     check('Livesim: Cup-Fußpunkt springt nie (< 0,5 in je ms)', one.maxJump < 0.5, one.maxJump);
-    check('Livesim: ein TOPPLED:CUP_X, dem Roboter zugeordnet, der ihn berührt hat', one.topples.join() === 'stacker TOPPLED:CUP_X', one.topples.join());
+    check('Livesim: ein TOPPLED:CUP_X, dem Roboter zugeordnet, der ihn berührt hat', one.topples.join() === 'robot_a TOPPLED:CUP_X', one.topples.join());
     const cup = one.live.objects()[0];
     check('Livesim: Cup liegt vor dem Roboter, auf Höhe r', cup.state === 'lying' && cup.standing === false && cup.x_in > -25 && cup.draw.z_in === 2.0, JSON.stringify(cup));
     check('Livesim: fernes Objekt steht unberührt', one.live.objects()[1].state === 'standing' && one.live.objects()[1].draw.z_in === 0);
@@ -295,20 +295,20 @@ function runPhysicsTests(FBPhysics, FBLive) {
     const dr = (spur) => ({ kS_V: 1.0, kV_V_per_in_s: 0.2, kA_V_per_in_s2: 0.04, spurbreite_in: spur, mu: 1.0, motor_max_V: 11.5 });
     const gp = {
       welt: base.welt,
-      live: { langsam_faktor: 0.4, ersatzpose_in: { stacker: { x_in: 0, y_in: 0, h_deg: 0 }, runner: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
-      roboter: { stacker: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } },
-                 runner: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
+      live: { langsam_faktor: 0.4, ersatzpose_in: { robot_a: { x_in: 0, y_in: 0, h_deg: 0 }, robot_b: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
+      roboter: { robot_a: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } },
+                 robot_b: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
       feldobjekte: { radius_in: { cup: 2.0, pin: 2.0 }, roboter_anteil: 0.5 }, physik: baseG.physik };
     const mkField = (objs) => ({ feld_in: 144, goals: [{ id: 'G1', typ: 'neutral', x_in: 0, y_in: 0, hoehe_in: 3.25 }],
-      posen: [{ id: 'START_STACKER', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_RUNNER', x_in: 40, y_in: 60, h_deg: 180 }], objekte_start: objs });
+      posen: [{ id: 'START_ROBOT_A', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_ROBOT_B', x_in: 40, y_in: 60, h_deg: 180 }], objekte_start: objs });
     const pinA = { id: 'PIN_A', x_in: -30, y_in: 0, lage: 'steht', ebene: 0, variante: 'yellow' }, cupA = { id: 'CUP_A', x_in: -30, y_in: -3.5, lage: 'steht', ebene: 0 };
     const grabF = mkField({ cups: [cupA, { id: 'CUP_UNTEN', x_in: -60, y_in: -40, lage: 'steht', ebene: 0 }],
                             pins: [pinA, { id: 'PIN_B', x_in: -30, y_in: 3.5, lage: 'steht', ebene: 0, variante: 'yellow' },
                                    { id: 'PIN_LIEGT', x_in: -60, y_in: 40, lage: 'liegt', ebene: 0 }, { id: 'PIN_OBEN', x_in: -60, y_in: -40, lage: 'steht', ebene: 1 }] });
     const oneF = mkField({ pins: [pinA] }), twoF = mkField({ cups: [cupA], pins: [pinA] });   // fahren ohne weitere Hindernisse auf dem Weg
     // Skript: Takt (ms) → Befehl; Fahren bis 3000 ms
-    const script = (plan) => (n, t_ms) => (n === 'stacker' && plan[t_ms]) || null;
-    const volts = (n, t_ms) => (n === 'stacker' && t_ms < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
+    const script = (plan) => (n, t_ms) => (n === 'robot_a' && plan[t_ms]) || null;
+    const volts = (n, t_ms) => (n === 'robot_a' && t_ms < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
     const play = (field, plan, chunkMs, endMs, withVolts, noRise) => {
       const pp = noRise ? Object.assign({}, gp, { physik: Object.assign({}, gp.physik, { greifen: Object.assign({}, grab, { aufricht_rad_s: undefined }) }) }) : gp;
       const live = FBLive.create(pp, field, { voltsAt: withVolts === false ? () => ({ left_V: 0, right_V: 0 }) : volts, cmdAt: script(plan) });
@@ -333,24 +333,24 @@ function runPhysicsTests(FBPhysics, FBLive) {
 
     // Greifen, anheben, zum Goal fahren, ablegen
     const r1 = play(oneF, { 10: g1, 20: up, 3000: rel }, 1, 4500);
-    check('Livesim: GRAB-Ereignis, Pin in der Hand, danach gestapelt', r1.events.indexOf('stacker GRAB:PIN_A') >= 0 && r1.events.indexOf('stacker STACK:PIN_A') >= 0, r1.events.join(' | '));
+    check('Livesim: GRAB-Ereignis, Pin in der Hand, danach gestapelt', r1.events.indexOf('robot_a GRAB:PIN_A') >= 0 && r1.events.indexOf('robot_a STACK:PIN_A') >= 0, r1.events.join(' | '));
     const a = r1.get('PIN_A');
     check('Livesim: Pin liegt auf dem Goal (z = hoehe_in), in dessen Mitte, steht', a.state === 'standing' && Math.abs(a.draw.z_in - 3.25) < 1e-9 && Math.hypot(a.x_in, a.y_in) < 0.01, JSON.stringify(a));
     check('Livesim: Greifen, Halten, Ablegen ohne Sprung (< 0,5 in je ms)', r1.maxJump < 0.5, r1.maxJump);
-    check('Livesim: Hand ist danach leer, Lift steht auf Stufe 1', r1.live.hand('stacker').length === 0 && r1.live.liftLevel('stacker') === 1);
+    check('Livesim: Hand ist danach leer, Lift steht auf Stufe 1', r1.live.hand('robot_a').length === 0 && r1.live.liftLevel('robot_a') === 1);
     const r16 = play(oneF, { 10: g1, 20: up, 3000: rel }, 16, 4500);
     check('Livesim: andere Bildrate, gleicher Zustand', JSON.stringify(r16.live.objects()) === JSON.stringify(r1.live.objects()));
 
-    // SIM-41: Ereignisse gehören dem Roboter, der greift und ablegt (nicht dem Stacker als Ersatz)
+    // SIM-41: Ereignisse gehören dem Roboter, der greift und ablegt (nicht dem Roboter A als Ersatz)
     const runF = { feld_in: 144, goals: [{ id: 'G1', typ: 'neutral', x_in: 0, y_in: 0, hoehe_in: 3.25 }],
-      posen: [{ id: 'START_STACKER', x_in: 40, y_in: 60, h_deg: 180 }, { id: 'START_RUNNER', x_in: -9, y_in: 0, h_deg: 0 }],
+      posen: [{ id: 'START_ROBOT_A', x_in: 40, y_in: 60, h_deg: 180 }, { id: 'START_ROBOT_B', x_in: -9, y_in: 0, h_deg: 0 }],
       objekte_start: { pins: [{ id: 'PIN_R', x_in: -2, y_in: 0, lage: 'steht', ebene: 0, variante: 'yellow' }] } };
     const runPlan = { 10: g1, 20: { type: 'lift', dir: 1 }, 500: rel };   // SIM-43: ohne Heben läge die Hand unter der Goal-Oberkante (3,25), dann fällt das Teil zum Boden statt aufs Goal
-    const runLive = FBLive.create(gp, runF, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: (n, t_ms) => (n === 'runner' && runPlan[t_ms]) || null });
+    const runLive = FBLive.create(gp, runF, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: (n, t_ms) => (n === 'robot_b' && runPlan[t_ms]) || null });
     const runEv = [];
     for (let t = 0; t < 2000; t++) { runLive.advance(0.001); runLive.takeEvents().forEach((e) => runEv.push(e.robot + ' ' + e.text)); }
-    check('Livesim: der Runner greift und legt ab (GRAB, DROP)', runEv.indexOf('runner GRAB:PIN_R') >= 0 && runEv.indexOf('runner DROP:PIN_R') >= 0, runEv.join(' | '));
-    check('Livesim: STACK geht an den Runner, nicht an den Stacker', runEv.indexOf('runner STACK:PIN_R') >= 0 && !runEv.some((e) => /^stacker (GRAB|DROP|STACK|TOPPLED)/.test(e)), runEv.join(' | '));
+    check('Livesim: der Roboter B greift und legt ab (GRAB, DROP)', runEv.indexOf('robot_b GRAB:PIN_R') >= 0 && runEv.indexOf('robot_b DROP:PIN_R') >= 0, runEv.join(' | '));
+    check('Livesim: STACK geht an den Roboter B, nicht an den Roboter A', runEv.indexOf('robot_b STACK:PIN_R') >= 0 && !runEv.some((e) => /^robot_a (GRAB|DROP|STACK|TOPPLED)/.test(e)), runEv.join(' | '));
 
     // Ablegen weit weg vom Goal: Boden, kein STACK
     const r2 = play(oneF, { 10: g1, 500: rel }, 1, 3000, false);   // Roboter steht: das abgelegte Teil wird nicht überfahren
@@ -358,15 +358,15 @@ function runPhysicsTests(FBPhysics, FBLive) {
 
     // SG6: zweiter Pin abgelehnt, Cup daneben erlaubt
     const r3 = play(grabF, { 10: g1, 20: g1, 30: g1 }, 1, 200, false);
-    check('Livesim: SG6: zweiter Pin wird abgelehnt (RULE:SG6), Cup wird gegriffen', r3.events.indexOf('stacker RULE:SG6') >= 0 && r3.live.hand('stacker').sort().join() === 'CUP_A,PIN_A' && r3.get('PIN_B').state === 'standing', r3.live.hand('stacker').join() + ' | ' + r3.events.join(' | '));
+    check('Livesim: SG6: zweiter Pin wird abgelehnt (RULE:SG6), Cup wird gegriffen', r3.events.indexOf('robot_a RULE:SG6') >= 0 && r3.live.hand('robot_a').sort().join() === 'CUP_A,PIN_A' && r3.get('PIN_B').state === 'standing', r3.live.hand('robot_a').join() + ' | ' + r3.events.join(' | '));
     const r3b = play(grabF, { 10: g1, 20: g1 }, 1, 200, false);
-    check('Livesim: Pin und Cup in der Hand sind kein Verstoß', r3b.events.indexOf('stacker RULE:SG6') === -1 && r3b.live.hand('stacker').length === 2, r3b.events.join(' | '));
+    check('Livesim: Pin und Cup in der Hand sind kein Verstoß', r3b.events.indexOf('robot_a RULE:SG6') === -1 && r3b.live.hand('robot_a').length === 2, r3b.events.join(' | '));
 
     // SIM-41: auch mit Aufrichten (aufricht_rad_s) greift die Hand kein entferntes liegendes Teil, und SG6 gilt für liegende Teile
     const farL = play(mkField({ pins: [{ id: 'PIN_FERN_L', x_in: -10, y_in: 30, lage: 'liegt', ebene: 0 }] }), { 10: g1 }, 1, 200, false);
-    check('Livesim: entferntes liegendes Teil wird auch mit Aufrichten nicht gegriffen', farL.live.hand('stacker').length === 0 && !farL.events.some((e) => /GRAB/.test(e)), farL.events.join(' | '));
+    check('Livesim: entferntes liegendes Teil wird auch mit Aufrichten nicht gegriffen', farL.live.hand('robot_a').length === 0 && !farL.events.some((e) => /GRAB/.test(e)), farL.events.join(' | '));
     const sgL = play(mkField({ pins: [{ id: 'PIN_ST', x_in: -31, y_in: 0, lage: 'steht', ebene: 0 }, { id: 'PIN_LA', x_in: -26, y_in: 0, lage: 'liegt', ebene: 0 }] }), { 10: g1, 20: g1 }, 1, 200, false);
-    check('Livesim: SG6 gilt auch für ein liegendes Pin (RULE:SG6, bleibt liegen)', sgL.events.indexOf('stacker GRAB:PIN_ST') >= 0 && sgL.events.indexOf('stacker RULE:SG6') >= 0 && sgL.get('PIN_LA').state === 'lying' && sgL.live.hand('stacker').join() === 'PIN_ST', sgL.events.join(' | ') + ' / ' + sgL.live.hand('stacker').join());
+    check('Livesim: SG6 gilt auch für ein liegendes Pin (RULE:SG6, bleibt liegen)', sgL.events.indexOf('robot_a GRAB:PIN_ST') >= 0 && sgL.events.indexOf('robot_a RULE:SG6') >= 0 && sgL.get('PIN_LA').state === 'lying' && sgL.live.hand('robot_a').join() === 'PIN_ST', sgL.events.join(' | ') + ' / ' + sgL.live.hand('robot_a').join());
 
     // SIM-42: die Hand fasst das Teil greif_hoehe_in über dem Fußpunkt; ein Bodenteil springt beim Greifen auf Stufe 0 nicht um die ganze Handhöhe
     const gh = (n) => Object.assign({}, gp, { physik: Object.assign({}, gp.physik, { greifen: Object.assign({}, grab, { greif_hoehe_in: n }) }) });
@@ -380,57 +380,57 @@ function runPhysicsTests(FBPhysics, FBLive) {
     const nc = nest.get('CUP_A').draw, np = nest.get('PIN_A').draw;
     check('Livesim: Pin steckt auf dem Cup in der Hand (gleiches x/y, eine Stapelstufe höher)', Math.hypot(nc.bx_in - np.bx_in, nc.by_in - np.by_in) < 0.01 && Math.abs(np.z_in - nc.z_in - 4.0) < 0.05, JSON.stringify([nc, np]));
     const nrel = play(twoF, { 10: g1, 20: g1, 1200: rel }, 1, 1500);
-    check('Livesim: Q legt zuerst den Cup ab, der Pin bleibt in der Hand', nrel.live.hand('stacker').join() === 'PIN_A', nrel.live.hand('stacker').join());
+    check('Livesim: Q legt zuerst den Cup ab, der Pin bleibt in der Hand', nrel.live.hand('robot_a').join() === 'PIN_A', nrel.live.hand('robot_a').join());
     const pinZ = (live) => live.objects().filter((o) => o.id === 'PIN_A')[0].draw.z_in;
     check('Livesim: nach dem Ablegen des Cups sinkt der Pin nicht in den Cup (bleibt auf seiner Höhe)', Math.abs(pinZ(nrel.live) - pinZ(nest.live)) < 0.05, pinZ(nrel.live) + ' / ' + pinZ(nest.live));
     // Zwei Teile übereinander: Pin + Cup halten, Lift auf Stufe 2, beide nacheinander ablegen
     const r4 = play(twoF, { 10: g1, 20: g1, 30: up, 40: up, 3000: rel, 3300: rel }, 1, 5000);
     const zs = ['PIN_A', 'CUP_A'].map((id) => r4.get(id).draw.z_in).sort((x, y) => x - y);
     check('Livesim: zwei Teile gestapelt: 3,25 und 7,25 (Stufe 4)', Math.abs(zs[0] - 3.25) < 1e-9 && Math.abs(zs[1] - 7.25) < 1e-9, zs.join());
-    check('Livesim: Hand nach beiden Ablagen leer', r4.live.hand('stacker').length === 0, r4.events.join(' | '));
+    check('Livesim: Hand nach beiden Ablagen leer', r4.live.hand('robot_a').length === 0, r4.events.join(' | '));
 
     // Nichts in Reichweite / liegende Objekte / Grenzen
     const r5 = play(grabF, { 10: g1 }, 1, 200, false);
-    check('Livesim: Greifen mit Objekt in Reichweite funktioniert nur einmal je Takt', r5.live.hand('stacker').length === 1);
+    check('Livesim: Greifen mit Objekt in Reichweite funktioniert nur einmal je Takt', r5.live.hand('robot_a').length === 1);
     const far5 = play(mkField({ pins: [{ id: 'PIN_FERN', x_in: -10, y_in: 30, lage: 'steht', ebene: 0 }, { id: 'PIN_LIEGT', x_in: -30, y_in: 0, lage: 'liegt', ebene: 0 }] }), { 10: g1 }, 1, 200, false, true);
-    check('Livesim: ohne aufricht_rad_s wird weder ein fernes noch ein liegendes Objekt gegriffen', far5.live.hand('stacker').length === 0 && far5.events.filter((e) => /GRAB/.test(e)).length === 0, far5.events.join(' | '));
+    check('Livesim: ohne aufricht_rad_s wird weder ein fernes noch ein liegendes Objekt gegriffen', far5.live.hand('robot_a').length === 0 && far5.events.filter((e) => /GRAB/.test(e)).length === 0, far5.events.join(' | '));
     const lift = play(grabF, { 10: up, 20: up, 30: up, 40: up, 50: up, 60: up, 70: up }, 1, 1000, false);
-    check('Livesim: Lift bleibt bei Stufe 5 stehen (Grenze)', lift.live.liftLevel('stacker') === 5);
+    check('Livesim: Lift bleibt bei Stufe 5 stehen (Grenze)', lift.live.liftLevel('robot_a') === 5);
 
     // SIM-42: Greifen nur auf Höhe des Teils (SIM-41) und SG6 vor der Auswahl: ein nahes, abgelehntes Pin sperrt keinen ferneren Cup
     const hi3 = play(grabF, { 10: up, 20: up, 30: up, 40: up, 800: g1 }, 1, 1000, false);
-    check('Livesim: Hand weit über dem Boden greift kein Teil vom Boden', hi3.live.hand('stacker').length === 0 && hi3.events.filter((e) => /GRAB/.test(e)).length === 0, hi3.events.join(' | '));
+    check('Livesim: Hand weit über dem Boden greift kein Teil vom Boden', hi3.live.hand('robot_a').length === 0 && hi3.events.filter((e) => /GRAB/.test(e)).length === 0, hi3.events.join(' | '));
     const sg6 = play(mkField({ pins: [{ id: 'PIN_NAH', x_in: -30, y_in: 0, lage: 'steht', ebene: 0, variante: 'yellow' }, { id: 'PIN_HAND', x_in: -30, y_in: 3.5, lage: 'steht', ebene: 0, variante: 'yellow' }],
       cups: [{ id: 'CUP_FERN', x_in: -30, y_in: -5.5, lage: 'steht', ebene: 0 }] }), { 10: g1, 20: g1 }, 1, 200, false);
-    check('Livesim: SG6 filtert die Kandidaten: Pin in der Hand, nahes Pin abgelehnt, ferner Cup wird trotzdem gegriffen', sg6.live.hand('stacker').length === 2 && sg6.live.hand('stacker').some((id) => /CUP/.test(id)), sg6.live.hand('stacker').join() + ' | ' + sg6.events.join(' | '));
+    check('Livesim: SG6 filtert die Kandidaten: Pin in der Hand, nahes Pin abgelehnt, ferner Cup wird trotzdem gegriffen', sg6.live.hand('robot_a').length === 2 && sg6.live.hand('robot_a').some((id) => /CUP/.test(id)), sg6.live.hand('robot_a').join() + ' | ' + sg6.events.join(' | '));
     // SIM-42: Liftwinkel aus der Handhöhe (Basis + Hub · sin θ), damit das CAD-Modell dem Lift folgt und nie im Boden steht
     const hh = (b, h) => Object.assign({}, gp, {
-      roboter: Object.assign({}, gp.roboter, { stacker: Object.assign({}, gp.roboter.stacker, { mechanismen: { lift: { min_deg: -40, max_deg: 45 } } }) }),
-      physik: Object.assign({}, gp.physik, { greifen: Object.assign({}, grab, { hand_hoehe: { stacker: { basis_in: b, hub_in: h } } }) }) });
+      roboter: Object.assign({}, gp.roboter, { robot_a: Object.assign({}, gp.roboter.robot_a, { mechanismen: { lift: { min_deg: -40, max_deg: 45 } } }) }),
+      physik: Object.assign({}, gp.physik, { greifen: Object.assign({}, grab, { hand_hoehe: { robot_a: { basis_in: b, hub_in: h } } }) }) });
     const mkHH = (b, h) => FBLive.create(hh(b, h), grabF, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: script({ 10: up, 20: up, 30: up, 40: up, 50: up, 60: up, 70: up, 80: up, 90: up, 100: up }) });
-    const lz = mkHH(20, 24), s0 = lz.liftDeg('stacker');
+    const lz = mkHH(20, 24), s0 = lz.liftDeg('robot_a');
     const zOf = (deg) => 20 + 24 * Math.sin(deg * Math.PI / 180);
     check('Livesim: Liftwinkel beginnt bei min_deg', Math.abs(s0 - -40) < 1e-9, String(s0));
-    check('Livesim: ohne hand_hoehe ist liftDeg null (Altverhalten)', play(grabF, {}, 1, 10, false).live.liftDeg('stacker') === null);
+    check('Livesim: ohne hand_hoehe ist liftDeg null (Altverhalten)', play(grabF, {}, 1, 10, false).live.liftDeg('robot_a') === null);
     let prevDeg = s0, mono = true, inRange = true;
-    for (let t = 0; t < 1500; t += 5) { lz.advance(0.005); const d = lz.liftDeg('stacker'); if (d < prevDeg - 1e-9) mono = false; if (d < -40 - 1e-9 || d > 45 + 1e-9) inRange = false; prevDeg = d; }
+    for (let t = 0; t < 1500; t += 5) { lz.advance(0.005); const d = lz.liftDeg('robot_a'); if (d < prevDeg - 1e-9) mono = false; if (d < -40 - 1e-9 || d > 45 + 1e-9) inRange = false; prevDeg = d; }
     check('Livesim: Liftwinkel steigt monoton und bleibt zwischen min_deg und max_deg', mono && inRange && Math.abs(prevDeg - 45) < 1e-6, String(prevDeg));
-    check('Livesim: Handhöhe oben = Basis + Hub·sin(max_deg), unten = Basis + Hub·sin(min_deg)', Math.abs(lz.handZ('stacker') - zOf(45)) < 1e-6 && Math.abs(mkHH(20, 24).handZ('stacker') - zOf(-40)) < 1e-9, lz.handZ('stacker') + '');
+    check('Livesim: Handhöhe oben = Basis + Hub·sin(max_deg), unten = Basis + Hub·sin(min_deg)', Math.abs(lz.handZ('robot_a') - zOf(45)) < 1e-6 && Math.abs(mkHH(20, 24).handZ('robot_a') - zOf(-40)) < 1e-9, lz.handZ('robot_a') + '');
     check('Livesim: eine Stufe hebt die Hand um lift_stufe_in (wie eine Stapelebene), die oberste endet genau bei max_deg', (() => {
       const l = FBLive.create(hh(20, 24), grabF, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: script({ 10: up }) }); for (let t = 0; t < 1000; t += 10) l.advance(0.01);
-      return Math.abs(l.handZ('stacker') - (zOf(-40) + 4.0)) < 1e-6 && l.liftLevel('stacker') === 1 && Math.abs(lz.handZ('stacker') - zOf(45)) < 1e-6 && lz.liftLevel('stacker') === 9; })(), 'Stufen oben: ' + lz.liftLevel('stacker'));
+      return Math.abs(l.handZ('robot_a') - (zOf(-40) + 4.0)) < 1e-6 && l.liftLevel('robot_a') === 1 && Math.abs(lz.handZ('robot_a') - zOf(45)) < 1e-6 && lz.liftLevel('robot_a') === 9; })(), 'Stufen oben: ' + lz.liftLevel('robot_a'));
     let threw2 = false;
     try { FBLive.create(hh(5, 24), grabF, { voltsAt: () => ({ left_V: 0, right_V: 0 }) }); } catch (e) { threw2 = true; }
     check('Livesim: Hand unter dem Boden bei min_deg wird abgelehnt', threw2);
 
     // Reset: Hand und Lift leer, Objekte wie am Anfang
     r1.live.reset();
-    check('Livesim: Reset leert Hand und Lift, stellt Objekte zurück', r1.live.hand('stacker').length === 0 && r1.live.liftLevel('stacker') === 0 && r1.live.objects().filter((o) => o.id === 'PIN_A')[0].x_in === -30 && r1.live.objects().filter((o) => o.id === 'PIN_A')[0].draw.z_in === 0);
+    check('Livesim: Reset leert Hand und Lift, stellt Objekte zurück', r1.live.hand('robot_a').length === 0 && r1.live.liftLevel('robot_a') === 0 && r1.live.objects().filter((o) => o.id === 'PIN_A')[0].x_in === -30 && r1.live.objects().filter((o) => o.id === 'PIN_A')[0].draw.z_in === 0);
 
     // Ohne Block greifen: Befehle ohne Wirkung
     const noG = FBLive.create(Object.assign({}, gp, { physik: physik }), grabF, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: script({ 10: g1 }) });
     for (let t = 0; t < 100; t++) noG.advance(0.001);
-    check('Livesim ohne Block greifen: Befehl wirkungslos, kein Ereignis', noG.hand('stacker').length === 0 && noG.takeEvents().filter((e) => /GRAB/.test(e.text)).length === 0);
+    check('Livesim ohne Block greifen: Befehl wirkungslos, kein Ereignis', noG.hand('robot_a').length === 0 && noG.takeEvents().filter((e) => /GRAB/.test(e.text)).length === 0);
   }
 
   // ---- SIM-40: liegende Teile greifen, sichtbar aufrichten ----
@@ -469,15 +469,15 @@ function runPhysicsTests(FBPhysics, FBLive) {
   }
   {
     const lieF = { feld_in: 144, goals: [{ id: 'G1', typ: 'neutral', x_in: 0, y_in: 0, hoehe_in: 3.25 }],
-      posen: [{ id: 'START_STACKER', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_RUNNER', x_in: 40, y_in: 60, h_deg: 180 }],
+      posen: [{ id: 'START_ROBOT_A', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_ROBOT_B', x_in: 40, y_in: 60, h_deg: 180 }],
       objekte_start: { pins: [{ id: 'PIN_L', x_in: -30, y_in: 0, lage: 'liegt', ebene: 0, gelb_deg: 0 }] } };
     const dr = (spur) => ({ kS_V: 1.0, kV_V_per_in_s: 0.2, kA_V_per_in_s2: 0.04, spurbreite_in: spur, mu: 1.0, motor_max_V: 11.5 });
-    const lp = { welt: base.welt, live: { langsam_faktor: 0.4, ersatzpose_in: { stacker: { x_in: 0, y_in: 0, h_deg: 0 }, runner: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
-      roboter: { stacker: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } }, runner: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
+    const lp = { welt: base.welt, live: { langsam_faktor: 0.4, ersatzpose_in: { robot_a: { x_in: 0, y_in: 0, h_deg: 0 }, robot_b: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
+      roboter: { robot_a: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } }, robot_b: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
       feldobjekte: { radius_in: { cup: 2.0, pin: 2.0 }, roboter_anteil: 0.5 }, physik: baseG.physik };
     // SIM-41: Reichweite und Abstand gelten für den Fußpunkt des liegenden Teils (Schwerpunkt − c), nicht für dessen Mitte
     const nearFoot = Object.assign({}, lieF, { objekte_start: { pins: [{ id: 'PIN_L', x_in: -28, y_in: 0, lage: 'liegt', ebene: 0 }] } });   // Mitte 6 in vor der Front (> Reichweite + r = 5), Fußpunkt 2,75 in
-    const liveF = FBLive.create(lp, nearFoot, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: (n, t) => (n === 'stacker' && t === 10 ? { type: 'grab' } : null) });
+    const liveF = FBLive.create(lp, nearFoot, { voltsAt: () => ({ left_V: 0, right_V: 0 }), cmdAt: (n, t) => (n === 'robot_a' && t === 10 ? { type: 'grab' } : null) });
     const evF = [];
     for (let t = 0; t < 50; t++) { liveF.advance(0.001); liveF.takeEvents().forEach((e) => evF.push(e.text)); }
     check('Livesim: liegendes Teil mit Fußpunkt in Reichweite (Mitte außerhalb) wird gegriffen', evF.indexOf('GRAB:PIN_L') >= 0, evF.join(' | '));
@@ -485,8 +485,8 @@ function runPhysicsTests(FBPhysics, FBLive) {
     const wl = makeG([spec('L', 0, 0, { standing: false }), spec('S', 1, 1, { z_in: 4 })]);
     check('liegendes Teil ist frei, auch mit einem erhöhten stehenden Teil in der Nähe', wl.isFree(0) === true);
     const plan = { 10: { type: 'grab' }, 20: { type: 'lift', dir: 1 }, 3000: { type: 'release' } };
-    const volts = (n, t_ms) => (n === 'stacker' && t_ms < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
-    const live = FBLive.create(lp, lieF, { voltsAt: volts, cmdAt: (n, t) => (n === 'stacker' && plan[t]) || null });
+    const volts = (n, t_ms) => (n === 'robot_a' && t_ms < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 });
+    const live = FBLive.create(lp, lieF, { voltsAt: volts, cmdAt: (n, t) => (n === 'robot_a' && plan[t]) || null });
     const tilts = [], events = [];
     let prev = live.objects()[0].draw, maxJump = 0;
     for (let t = 0; t < 4500; t++) {
@@ -573,17 +573,17 @@ function runPhysicsTests(FBPhysics, FBLive) {
   {
     // SIM-43 (Review #123): Pin kurz nach dem Cup abgelegt, der Cup prallt noch: je Teil höchstens ein STACK je Ablage
     const mk = (objs) => ({ feld_in: 144, goals: [{ id: 'G1', typ: 'neutral', x_in: 0, y_in: 0, hoehe_in: 3.25 }],
-      posen: [{ id: 'START_STACKER', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_RUNNER', x_in: 40, y_in: 60, h_deg: 180 }], objekte_start: objs });
+      posen: [{ id: 'START_ROBOT_A', x_in: -40, y_in: 0, h_deg: 0 }, { id: 'START_ROBOT_B', x_in: 40, y_in: 60, h_deg: 180 }], objekte_start: objs });
     const dr = (spur) => ({ kS_V: 1.0, kV_V_per_in_s: 0.2, kA_V_per_in_s2: 0.04, spurbreite_in: spur, mu: 1.0, motor_max_V: 11.5 });
-    const lp = { welt: base.welt, live: { langsam_faktor: 0.4, ersatzpose_in: { stacker: { x_in: 0, y_in: 0, h_deg: 0 }, runner: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
-      roboter: { stacker: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } }, runner: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
+    const lp = { welt: base.welt, live: { langsam_faktor: 0.4, ersatzpose_in: { robot_a: { x_in: 0, y_in: 0, h_deg: 0 }, robot_b: { x_in: 0, y_in: 0, h_deg: 0 } }, kollision: { radius_in: { goals: 4.0 } } },
+      roboter: { robot_a: { antrieb: dr(12), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 12, breite: 12 } }, robot_b: { antrieb: dr(10), akku: { spannung_V: 12.6 }, umriss_in: { laenge: 10, breite: 10 } } },
       feldobjekte: { radius_in: { cup: 2.0, pin: 2.0 }, roboter_anteil: 0.5 }, physik: baseG.physik };
     const f = mk({ cups: [{ id: 'CUP_A', x_in: -30, y_in: -3.5, lage: 'steht', ebene: 0 }], pins: [{ id: 'PIN_A', x_in: -30, y_in: 0, lage: 'steht', ebene: 0, variante: 'yellow' }] });
     let worst = 0;
     [0, 3, 8, 15, 30, 60].forEach((gap) => {
       const plan = { 10: { type: 'grab' }, 20: { type: 'lift', dir: 1 }, 30: { type: 'lift', dir: 1 }, 3000: { type: 'release' } };
       plan[3000 + gap + 1] = { type: 'release' };
-      const live = FBLive.create(lp, f, { voltsAt: (nm, t) => (nm === 'stacker' && t < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 }), cmdAt: (nm, t) => (nm === 'stacker' && plan[t]) || null });
+      const live = FBLive.create(lp, f, { voltsAt: (nm, t) => (nm === 'robot_a' && t < 3000 ? { left_V: 6, right_V: 6 } : { left_V: 0, right_V: 0 }), cmdAt: (nm, t) => (nm === 'robot_a' && plan[t]) || null });
       const evs = [];
       for (let t = 0; t < 5000; t++) { live.advance(0.001); live.takeEvents().forEach((e) => evs.push(e.text)); }
       worst = Math.max(worst, evs.filter((e) => /^STACK:PIN_A/.test(e)).length);

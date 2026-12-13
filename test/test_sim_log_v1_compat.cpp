@@ -28,7 +28,7 @@ SimConfig noisy_wall_config() {
     LocalizationSimParams lp;
     lp.enabled = true;
     lp.mount = frostbyte::TrackingGeometry{.parallel_y_in = 2.5, .perpendicular_x_in = -3.0};
-    cfg.stacker.sensors.localization = lp;
+    cfg.robot_a.sensors.localization = lp;
     DistanceSimParams p;
     p.enabled = true;
     p.max_range_in = 60.0;
@@ -38,15 +38,15 @@ SimConfig noisy_wall_config() {
     p.mount[1] = DistanceMount{nan_v, nan_v, nan_v};
     p.mount[2] = DistanceMount{0.0, 5.0, 90.0};
     p.mount[3] = DistanceMount{0.0, -5.0, -90.0};
-    cfg.stacker.sensors.distance = p;
-    cfg.stacker.start = Pose{0.0, -40.0, 0.0};
+    cfg.robot_a.sensors.distance = p;
+    cfg.robot_a.start = Pose{0.0, -40.0, 0.0};
     RouteNames names;
     const RouteResult r = parse_route(
         "start pose x=0 y=-40 h=0\nwall_reset right timeout=1\nwall_reset left timeout=1\nend hold\n", names);
     REQUIRE(r.ok());
-    cfg.stacker.cmds = r.cmds;
-    cfg.runner.cmds.clear();
-    cfg.runner.start.reset();
+    cfg.robot_a.cmds = r.cmds;
+    cfg.robot_b.cmds.clear();
+    cfg.robot_b.start.reset();
     return cfg;
 }
 
@@ -119,8 +119,8 @@ TEST_CASE("D-27: Log-Messungen der Distanzsensoren ändern keine v1-Zelle (Rausc
 
 TEST_CASE("D-27: ohne Distanzsensoren sind die vier Zellen leer") {
     SimConfig cfg = noisy_wall_config();
-    cfg.stacker.sensors.distance.enabled = false;
-    cfg.stacker.cmds.clear();
+    cfg.robot_a.sensors.distance.enabled = false;
+    cfg.robot_a.cmds.clear();
     std::ostringstream s, r;
     run_match(cfg, 7, s, r);
     // view_of schneidet die Zellen ab; eine Zeile ohne Sensoren endet auf vier Kommas

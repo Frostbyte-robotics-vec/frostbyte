@@ -34,8 +34,8 @@ struct FieldPoint {
 // goals, loader, toggles und posen aus field.json mit ihren Koordinaten (fehlende Blöcke zählen als leer).
 std::vector<FieldPoint> load_field_points(const Json& field);
 
-// Reglerwerte und Standard-Timeouts je Roboter. Die Vorgaben sind neutral; frostbyte_sim setzt sie aus config/stacker.hpp
-// und config/runner.hpp, Tests setzen eigene (unabhängig von config/).
+// Reglerwerte und Standard-Timeouts je Roboter. Die Vorgaben sind neutral; frostbyte_sim setzt sie aus config/robot_a.hpp
+// und config/robot_b.hpp, Tests setzen eigene (unabhängig von config/).
 struct RouteControl {
     MotionConfig motion;
     PidGains lateral;
@@ -63,7 +63,7 @@ struct WallResetHook {
     std::vector<std::string> tokens;                         // neue WALL-Token; world.cpp hängt sie an die Logzeile
 };
 
-// Ereignisse, die ein Roboter sendet und der andere abwartet ("stacker.<name>").
+// Ereignisse, die ein Roboter sendet und der andere abwartet ("robot_a.<name>").
 using SignalBus = std::set<std::string>;
 
 // Routenbefehle für die Simulation. Eine Bewegung zur Zeit: startet eine zweite Lane goto/turn, scheitert die erste.
@@ -100,7 +100,7 @@ private:
 
     void begin_motion(int lane, const MotionCommand& cmd, double now_s);
     void begin_game_op(int lane, const CycleTicket& t);
-    int robot_index() const { return self_ == RouteRobot::runner ? 1 : 0; }
+    int robot_index() const { return self_ == RouteRobot::robot_b ? 1 : 0; }
 
     MotionController& motion_;
     const std::vector<FieldPoint>& points_;

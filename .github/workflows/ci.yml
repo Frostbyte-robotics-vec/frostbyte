@@ -29,8 +29,8 @@ jobs:
           cmake -S test -B build-test -DCMAKE_BUILD_TYPE=Release
           cmake --build build-test --target frostbyte_sim
           ./build-test/frostbyte_sim --demo --seed 1 --out viewer-demo/demo
-          test -s viewer-demo/demo/run000_stacker.csv
-          test -s viewer-demo/demo/run000_runner.csv
+          test -s viewer-demo/demo/run000_robot_a.csv
+          test -s viewer-demo/demo/run000_robot_b.csv
           cp tools/viewer/index.html tools/viewer/logparse.js tools/viewer/robots.js tools/viewer/physics.js tools/viewer/livesim.js viewer-demo/
           cp sim/sim_params.json viewer-demo/sim_params.json
           cp field/field.json viewer-demo/field.json

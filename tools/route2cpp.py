@@ -2,8 +2,8 @@
 """Route (.route) -> C++-Header für den Roboter. Dünner Aufruf von frostbyte_route_export (ADR-023):
 Die Grammatik steht nur im C++-Parser (sim/route_parser.cpp), hier gibt es keinen zweiten.
 
-  python3 tools/route2cpp.py routes/skills_stacker.route out/routes/skills_stacker.hpp
-  [--symbol kRouteSkillsStacker] [--field field/field.json] [--exporter build-test/frostbyte_route_export]
+  python3 tools/route2cpp.py routes/skills_robot_a.route out/routes/skills_robot_a.hpp
+  [--symbol kRouteSkillsRobotA] [--field field/field.json] [--exporter build-test/frostbyte_route_export]
 Fehler in der Route: Meldung mit Zeilennummer, Exit 1.
 """
 import argparse

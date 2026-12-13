@@ -46,12 +46,12 @@ std::vector<std::vector<std::string>> log_rows(const std::string& csv) {
 TEST_CASE("Livesim-Referenz: frostbyte_sim fährt den Eingabeverlauf wie eingecheckt (wahre Pose, Ereignisse)") {
     SimConfig cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_two.json", "", "", "none");
     const InputScript script = load_input_script(fixtures + "/livesim_input.csv", cfg.steuer_ms);
-    cfg.stacker.open_loop = input_open_loop(script.stacker);
-    cfg.runner.open_loop = input_open_loop(script.runner);
+    cfg.robot_a.open_loop = input_open_loop(script.robot_a);
+    cfg.robot_b.open_loop = input_open_loop(script.robot_b);
     std::ostringstream s, r;
     run_match(cfg, 1, s, r);
-    const std::map<std::string, std::vector<std::vector<std::string>>> sim{{"stacker", log_rows(s.str())},
-                                                                           {"runner", log_rows(r.str())}};
+    const std::map<std::string, std::vector<std::vector<std::string>>> sim{{"robot_a", log_rows(s.str())},
+                                                                           {"robot_b", log_rows(r.str())}};
 
     std::ifstream ref(fixtures + "/livesim_reference.csv");
     REQUIRE(ref.good());

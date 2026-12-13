@@ -28,7 +28,7 @@ def main():
                        stdout=subprocess.DEVNULL)
         with open(out, "w", newline="", encoding="utf-8") as f:
             f.write("t_s,robot,tx_in,ty_in,th_deg,event\n")
-            for robot in ("stacker", "runner"):
+            for robot in ("robot_a", "robot_b"):
                 lines = [l for l in Path(tmp, f"run000_{robot}.csv").read_text(encoding="utf-8").splitlines()
                          if not l.startswith("#")]
                 for row in csv.DictReader(lines):

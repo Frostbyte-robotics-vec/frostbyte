@@ -12,7 +12,7 @@ Namen (Goals, Loader, Toggles, Posen) müssen in field/field.json existieren, so
 | `turn <deg> [timeout=]` | auf Richtung drehen |
 | `intake until=unit [timeout=]` | Aufnahme laufen lassen, bis der Bumper eine Einheit meldet |
 | `cycle goal=<GOAL> level=<n\|auto> [source=preload\|quiver] [timeout=]` | kompletter Zyklus bis Rückzug |
-| `toggle <TOGGLE> [timeout=]` | Toggle auf Zielfarbe stellen (nur Runner) |
+| `toggle <TOGGLE> [timeout=]` | Toggle auf Zielfarbe stellen (nur Roboter B) |
 | `signal <name>` | Ereignis an den anderen Roboter senden |
 | `wait_for <robot>.<name> [timeout=]` | auf Ereignis warten |
 | `wait <s>` | warten |
@@ -29,7 +29,7 @@ Jede Anweisung mit `timeout` akzeptiert `on_timeout=skip|retry|abort` (Standard 
 - `turn <deg>` ist eine absolute Richtung im Feldrahmen.
 - `at <t>s <anweisung>`: nur auf oberster Ebene, `s` hinter der Zahl, genau eine Einzelanweisung (kein Block).
 - `on_timeout=` nur zusammen mit `timeout=`. `timeout`, `tol`, `wait`, Zeiten und `target_p10` müssen größer als 0 sein; `repeat` 1–100; `level` ganze Zahl 0–5 oder `auto`.
-- Ereignisnamen (`signal`, `wait_for`): `a-z`, `0-9`, `_`, höchstens 31 Zeichen; `wait_for stacker.<name>` oder `runner.<name>`.
+- Ereignisnamen (`signal`, `wait_for`): `a-z`, `0-9`, `_`, höchstens 31 Zeichen; `wait_for robot_a.<name>` oder `robot_b.<name>`.
 - `goto <NAME>` nimmt jeden Feldpunkt; `cycle goal=` nur Goals, `toggle` nur Toggles, `start` nur Posen.
 - Fehler: `Zeile N: Meldung` (erster Fehler). Prüfen: `python3 tools/route2cpp.py <route> <ausgabe.hpp>` (nach `cmake --build build-test`).
 

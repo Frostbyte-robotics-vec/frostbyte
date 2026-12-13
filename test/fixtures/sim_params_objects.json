@@ -18,7 +18,7 @@
     }
   },
   "roboter": {
-    "stacker": {
+    "robot_a": {
       "antrieb": {
         "kS_V": 1.0,
         "kV_V_per_in_s": 0.2,
@@ -51,7 +51,7 @@
         "spannung_V": 12.6
       }
     },
-    "runner": {
+    "robot_b": {
       "antrieb": {
         "kS_V": 1.0,
         "kV_V_per_in_s": 0.2,

@@ -5,11 +5,11 @@ Eine Quelle je Wert:
   Reglerwerte (getunt am Roboter)   -> config/<roboter>.hpp
   Modellwerte (gemessen am Roboter) -> sim/sim_params.json, roboter.<name>.sensoren, mit "quelle"
 
-  python3 tools/tuning_import.py tuning --robot stacker /Volumes/SD/tuning.txt [--apply]
+  python3 tools/tuning_import.py tuning --robot robot_a /Volumes/SD/tuning.txt [--apply]
       Liest die Tuning-Datei der SD-Karte (ADR-020, ganz oder gar nicht, Grenzen aus lib/control/tuning.hpp) und zeigt die
       Änderung an lateral_pid/angular_pid in config/<roboter>.hpp als Diff. Geschrieben wird nur mit --apply.
 
-  python3 tools/tuning_import.py modell --robot stacker --ticket D-24 \\
+  python3 tools/tuning_import.py modell --robot robot_a --ticket D-24 \\
       [--still LOG --von T0 --bis T1] [--kalib LOG=WAHR_IN ...] [--datum JJJJ-MM-TT] [--apply]
       Schätzt Modellwerte aus echten Logs (docs/log_format.md):
         --still: Roboter steht im Fenster [T0, T1] s (Pose darf sich kaum ändern) -> IMU-Drift und -Rauschen;
@@ -409,12 +409,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("tuning", help="Tuning-Datei der SD-Karte -> config/<roboter>.hpp")
-    t.add_argument("--robot", required=True, choices=("stacker", "runner"))
+    t.add_argument("--robot", required=True, choices=("robot_a", "robot_b"))
     t.add_argument("--config", help="Standard: config/<roboter>.hpp")
     t.add_argument("--apply", action="store_true")
     t.add_argument("file")
     m = sub.add_parser("modell", help="echte Logs -> sim/sim_params.json")
-    m.add_argument("--robot", required=True, choices=("stacker", "runner"))
+    m.add_argument("--robot", required=True, choices=("robot_a", "robot_b"))
     m.add_argument("--params", default=os.path.join(ROOT, "sim", "sim_params.json"))
     m.add_argument("--ticket", required=True, help="Ticket der Messung, z. B. D-24 (steht in quelle)")
     m.add_argument("--datum", default=datetime.date.today().isoformat())

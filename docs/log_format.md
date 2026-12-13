@@ -1,21 +1,23 @@
-# Log-Format v2 (Roboter und Simulation identisch)
+# Log-Format v3 (Roboter und Simulation identisch)
 
-Erste Zeile: `# frostbyte-log v2 robot=<stacker|runner> source=<robot|sim> seed=<n|-> build=<git-hash>`
+Erste Zeile: `# frostbyte-log v3 robot=<robot_a|robot_b> source=<robot|sim> seed=<n|-> build=<git-hash>`
 Zweite Zeile: Spaltennamen. Danach eine Zeile alle 20 ms pro Roboter. Trennzeichen Komma, Dezimalpunkt `.`.
 Leere Zelle = Wert nicht vorhanden. Spalten nie umbenennen oder umsortieren ohne neue Versionsnummer. Neue Ereignis-Token in der Spalte `event` (z. B. TUNE:…) sind keine Formatänderung, solange Spalten, Einheiten und bestehende Token unverändert bleiben; Leser müssen unbekannte Token ignorieren (Entscheidung 2. Nov 2026, D-06).
 
-**v2 (D-27, ADR-059)** hängt vier Spalten hinter `event` an: `d_front_in, d_back_in, d_left_in, d_right_in`. Alle anderen Spalten sind unverändert; eine v2-Zeile ohne die letzten vier Zellen ist byte-gleich zur v1-Zeile desselben Laufs. Leser nehmen v1 und v2 an (bei v1 sind die vier Werte leer). Beim Schreiben mit einer neueren Version (v3 …) warnen Leser, die sie nicht kennen.
+**v2 (D-27, ADR-059)** hängt vier Spalten hinter `event` an: `d_front_in, d_back_in, d_left_in, d_right_in`. Alle anderen Spalten sind unverändert; eine v2-Zeile ohne die letzten vier Zellen ist byte-gleich zur v1-Zeile desselben Laufs. Leser nehmen v1 und v2 an (bei v1 sind die vier Werte leer).
+
+**v3 (SIM-56, ADR-064)** ändert nur die Werte der Spalte `robot` und der Kopfzeile: `robot_a` und `robot_b` statt `stacker` und `runner` (beide Roboter sind gleich, ADR-063). Alle Spalten, Einheiten und Token sind wie in v2. Leser nehmen v1 bis v3 an. Beim Schreiben mit einer neueren Version (v4 …) warnen Leser, die sie nicht kennen.
 
 Der Funk-Link-Test (L-01) schreibt ein eigenes, kleines Protokoll `frostbyte-linklog v1`; es ist nicht dieses Format und steht in ADR-041.
 
 | Spalte | Einheit | Bedeutung |
 | --- | --- | --- |
 | t_s | s | Matchzeit (0 … 60) |
-| robot | – | stacker oder runner |
+| robot | – | robot_a oder robot_b |
 | x_in, y_in, h_deg | Zoll, Grad | Pose, die der Roboter benutzt: Odometrie, mit GPS-Fusion korrigiert (Ursprung Feldmitte, 0° = rote → blaue Station) |
 | gx_in, gy_in, gh_deg, g_err_in | Zoll, Grad | GPS-Pose des Drehmittelpunkts (Einbaulage herausgerechnet, D-20) und Güte (leer, wenn keine) |
 | tx_in, ty_in, th_deg | Zoll, Grad | wahre Pose (nur Simulation, am Roboter leer) |
-| lift_deg, arm_deg, claw_in | Grad, Zoll | Ist-Werte der Mechanismen (arm_deg am Runner leer) |
+| lift_deg, arm_deg, claw_in | Grad, Zoll | Ist-Werte der Mechanismen (arm_deg am Roboter B leer) |
 | lift_set_deg, arm_set_deg | Grad | Sollwerte |
 | cycle | Text | Zustand des Zyklus: BEREIT, AUFNEHMEN, GREIFEN, HEBEN, AM_GOAL, SETZEN, RUECKZUG, FEHLER |
 | route_step | Text | aktueller Routenschritt, z. B. `12:cycle NEUTRAL_R1` |

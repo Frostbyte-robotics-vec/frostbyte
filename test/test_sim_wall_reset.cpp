@@ -65,12 +65,12 @@ int play(const std::string& route, WallResetHook* hook) {
     const std::vector<FieldPoint> points;
     SignalBus bus;
     RouteControl ctl;
-    RouteRunner runner(parsed.cmds, points, bus, RouteRobot::stacker, ctl);
-    runner.set_wall_hook(hook);
+    RouteRunner robot_b(parsed.cmds, points, bus, RouteRobot::robot_a, ctl);
+    robot_b.set_wall_hook(hook);
     for (int t = 0; t <= 1000; t += 10)
-        runner.step(t, sim::Pose{0.0, 0.0, 0.0}, sim::Pose{0.0, 0.0, 0.0});
-    CHECK(runner.status() == RouteStatus::done);
-    return runner.failed_steps();
+        robot_b.step(t, sim::Pose{0.0, 0.0, 0.0}, sim::Pose{0.0, 0.0, 0.0});
+    CHECK(robot_b.status() == RouteStatus::done);
+    return robot_b.failed_steps();
 }
 
 const char* kRoute = "start pose x=0 y=0 h=0\nwall_reset right timeout=0.5\nend hold\n";

@@ -1,8 +1,8 @@
 #include <cmath>
 #include <limits>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "doctest/doctest.h"
 #include "subsystems/claw.hpp"
 
@@ -259,8 +259,8 @@ TEST_CASE("Claw: Spannung wird auf 12 V begrenzt") {
 }
 
 TEST_CASE("Claw: config/ ist gesperrt, bis Weg und Stromschwellen gemessen sind (M-13)") {
-    CHECK(ClawSubsystem(config::stacker::claw, 0.0).error() == ClawError::config);
-    CHECK(ClawSubsystem(config::runner::claw, 0.0).error() == ClawError::config);
+    CHECK(ClawSubsystem(config::robot_a::claw, 0.0).error() == ClawError::config);
+    CHECK(ClawSubsystem(config::robot_b::claw, 0.0).error() == ClawError::config);
     CHECK_FALSE(ClawSubsystem(ClawConfig{}, 0.0).request_open(0.0));  // Standardwerte raten nichts
 }
 

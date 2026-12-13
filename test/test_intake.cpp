@@ -1,8 +1,8 @@
 #include <cmath>
 #include <limits>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "doctest/doctest.h"
 #include "subsystems/intake.hpp"
 
@@ -273,6 +273,6 @@ TEST_CASE("Intake: Spannung wird auf 12 V begrenzt") {
 }
 
 TEST_CASE("Intake: config/ der beiden Roboter ist gueltig") {
-    CHECK(IntakeSubsystem(config::stacker::intake, 0.0).error() == IntakeError::none);
-    CHECK(IntakeSubsystem(config::runner::intake, 0.0).error() == IntakeError::none);
+    CHECK(IntakeSubsystem(config::robot_a::intake, 0.0).error() == IntakeError::none);
+    CHECK(IntakeSubsystem(config::robot_b::intake, 0.0).error() == IntakeError::none);
 }

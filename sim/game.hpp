@@ -24,7 +24,7 @@ constexpr int game_level_auto = -1;  // Ebene = Zahl der Teile, die schon auf de
 
 struct GameCycle {
     int t_ms = 0;   // Start, Matchzeit
-    int robot = 0;  // 0 = Stacker, 1 = Runner
+    int robot = 0;  // 0 = Roboter A, 1 = Roboter B
     int goal = 0;   // Index in GameSetup::goals
     int level = 0;  // 0..game_max_level
     Source source = Source::loader;
@@ -92,9 +92,9 @@ struct CycleTicket {
 
 class Game {
 public:
-    // seed_stacker/seed_runner: eigene Zufallsströme der beiden ObjectModel (nicht die der Sensoren). end_ms: Matchende;
+    // seed_robot_a/seed_robot_b: eigene Zufallsströme der beiden ObjectModel (nicht die der Sensoren). end_ms: Matchende;
     // was erst bei oder nach end_ms fertig wird, zählt nicht.
-    Game(const GameSetup& setup, std::uint64_t seed_stacker, std::uint64_t seed_runner, int end_ms);
+    Game(const GameSetup& setup, std::uint64_t seed_robot_a, std::uint64_t seed_robot_b, int end_ms);
 
     // Zeit t_ms (aufsteigend): schließt fällige Zyklen ab, startet fällige Zyklen. Pro ms höchstens einmal aufrufen.
     void step(int t_ms);

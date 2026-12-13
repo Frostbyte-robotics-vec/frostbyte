@@ -3,8 +3,8 @@
 #include <sstream>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "controls_doc.hpp"
 #include "doctest/doctest.h"
 #include "match/driver_map.hpp"
@@ -52,12 +52,12 @@ TEST_CASE("Grundbelegung (Fahren, Greifen, Setzen) ist auf beiden Robotern ident
     for (Action a : {Action::grab, Action::place, Action::slow, Action::hold}) {
         const Binding* s = nullptr;
         const Binding* r = nullptr;
-        for (int i = 0; i < config::stacker::bindings_count; ++i)
-            if (config::stacker::bindings[i].action == a)
-                s = &config::stacker::bindings[i];
-        for (int i = 0; i < config::runner::bindings_count; ++i)
-            if (config::runner::bindings[i].action == a)
-                r = &config::runner::bindings[i];
+        for (int i = 0; i < config::robot_a::bindings_count; ++i)
+            if (config::robot_a::bindings[i].action == a)
+                s = &config::robot_a::bindings[i];
+        for (int i = 0; i < config::robot_b::bindings_count; ++i)
+            if (config::robot_b::bindings[i].action == a)
+                r = &config::robot_b::bindings[i];
         REQUIRE(s != nullptr);
         REQUIRE(r != nullptr);
         CHECK(s->button == r->button);
@@ -66,8 +66,8 @@ TEST_CASE("Grundbelegung (Fahren, Greifen, Setzen) ist auf beiden Robotern ident
 
 TEST_CASE("Jedes Makro hat genau eine Taste, keine Taste ist doppelt belegt") {
     for (Action a : {Action::grab, Action::place, Action::rotate_cup, Action::endgame, Action::toggle_place})
-        CHECK(has_action(config::stacker::bindings, config::stacker::bindings_count, a));
-    CHECK(has_action(config::stacker::bindings, config::stacker::bindings_count, Action::assist_toggle));
+        CHECK(has_action(config::robot_a::bindings, config::robot_a::bindings_count, a));
+    CHECK(has_action(config::robot_a::bindings, config::robot_a::bindings_count, Action::assist_toggle));
 
     auto unique = [](const Binding* list, int n) {
         std::set<int> buttons;
@@ -77,8 +77,8 @@ TEST_CASE("Jedes Makro hat genau eine Taste, keine Taste ist doppelt belegt") {
             CHECK(actions.insert(static_cast<int>(list[i].action)).second);
         }
     };
-    unique(config::stacker::bindings, config::stacker::bindings_count);
-    unique(config::runner::bindings, config::runner::bindings_count);
+    unique(config::robot_a::bindings, config::robot_a::bindings_count);
+    unique(config::robot_b::bindings, config::robot_b::bindings_count);
 }
 
 TEST_CASE("Taste löst ihre Aktion einmal pro Drücken aus (Flanke)") {

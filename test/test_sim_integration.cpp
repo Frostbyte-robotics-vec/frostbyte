@@ -74,7 +74,7 @@ TEST_CASE("Integration: Roboter ohne Startpose bekommt keine Sensorwerte") {
 
 TEST_CASE("Integration: Fahrt geradeaus, Odometrie folgt der Wahrheit (Profil none)") {
     SimConfig cfg = two_robots("none");
-    cfg.stacker.open_loop = [](int t_ms) { return t_ms < 400 ? std::make_pair(6.0, 6.0) : std::make_pair(0.0, 0.0); };
+    cfg.robot_a.open_loop = [](int t_ms) { return t_ms < 400 ? std::make_pair(6.0, 6.0) : std::make_pair(0.0, 0.0); };
     std::ostringstream s, r;
     run_match(cfg, 1, s, r);
     const auto c = cells(last_line(s.str()));
@@ -85,38 +85,38 @@ TEST_CASE("Integration: Fahrt geradeaus, Odometrie folgt der Wahrheit (Profil no
 
 TEST_CASE("Integration: Feldrand hält den Roboter, Ereignis COLLISION:wall") {
     SimConfig cfg = one_robot("none");
-    cfg.stacker.open_loop = forward(6.0);  // von (-60, 12,5) mit Blick +y
+    cfg.robot_a.open_loop = forward(6.0);  // von (-60, 12,5) mit Blick +y
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     const auto c = cells(last_line(s.str()));
     // Box 17,5 lang entlang +y: Vorderkante bei y + L/2 darf nicht über 72.
-    CHECK(std::stod(c[col_ty]) <= 72.0 - cfg.stacker.length_in / 2.0 + 1e-6);
-    CHECK(std::stod(c[col_ty]) > 72.0 - cfg.stacker.length_in / 2.0 - 1.0);  // und liegt an der Wand
+    CHECK(std::stod(c[col_ty]) <= 72.0 - cfg.robot_a.length_in / 2.0 + 1e-6);
+    CHECK(std::stod(c[col_ty]) > 72.0 - cfg.robot_a.length_in / 2.0 - 1.0);  // und liegt an der Wand
     CHECK(s.str().find("COLLISION:wall") != std::string::npos);
     CHECK(res.wall_contacts == 1);  // ein Kontakt, auch wenn der Roboter weiter gegen die Wand fährt
 }
 
 TEST_CASE("Integration: zwei Roboter fahren aufeinander zu, überlappen nie und melden COLLISION") {
     SimConfig cfg = two_robots("none");
-    cfg.stacker.open_loop = forward(6.0);
-    cfg.runner.open_loop = forward(6.0);
+    cfg.robot_a.open_loop = forward(6.0);
+    cfg.robot_b.open_loop = forward(6.0);
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     CHECK(res.robot_contacts == 1);
-    CHECK(s.str().find("COLLISION:runner") != std::string::npos);
-    CHECK(r.str().find("COLLISION:stacker") != std::string::npos);
+    CHECK(s.str().find("COLLISION:robot_b") != std::string::npos);
+    CHECK(r.str().find("COLLISION:robot_a") != std::string::npos);
 
     // Endlage: Boxen berühren sich höchstens (kein Eindringen über die Auflösetoleranz hinaus).
     const auto cs = cells(last_line(s.str()));
     const auto cr = cells(last_line(r.str()));
     const double gap =
-        std::stod(cr[col_tx]) - std::stod(cs[col_tx]) - cfg.stacker.length_in / 2.0 - cfg.runner.length_in / 2.0;
+        std::stod(cr[col_tx]) - std::stod(cs[col_tx]) - cfg.robot_a.length_in / 2.0 - cfg.robot_b.length_in / 2.0;
     CHECK(gap > -0.01);
 }
 
 TEST_CASE("Integration: Footprint über 24 Zoll meldet RULE:SG2 beim Start") {
     SimConfig cfg = one_robot("none");
-    cfg.stacker.length_in = 25.0;
+    cfg.robot_a.length_in = 25.0;
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     CHECK(res.rule_violations == 1);
@@ -125,12 +125,14 @@ TEST_CASE("Integration: Footprint über 24 Zoll meldet RULE:SG2 beim Start") {
 
 TEST_CASE("Integration: Matchende 0:00 mit laufenden Motoren ist ein Regelverstoß, die Motoren stehen danach") {
     SimConfig cfg = two_robots("none");
-    cfg.stacker.open_loop = [](int t_ms) { return t_ms < 100 ? std::make_pair(3.0, 3.0) : std::make_pair(0.0, 0.0); };
-    cfg.runner.open_loop = forward(0.0);
+    cfg.robot_a.open_loop = [](int t_ms) { return t_ms < 100 ? std::make_pair(3.0, 3.0) : std::make_pair(0.0, 0.0); };
+    cfg.robot_b.open_loop = forward(0.0);
     std::ostringstream s1, r1;
     CHECK(run_match(cfg, 1, s1, r1).rule_violations == 0);
 
-    cfg.runner.open_loop = [](int t_ms) { return t_ms >= 59000 ? std::make_pair(2.0, 2.0) : std::make_pair(0.0, 0.0); };
+    cfg.robot_b.open_loop = [](int t_ms) {
+        return t_ms >= 59000 ? std::make_pair(2.0, 2.0) : std::make_pair(0.0, 0.0);
+    };
     std::ostringstream s2, r2;
     const RunResult res = run_match(cfg, 1, s2, r2);
     CHECK(res.rule_violations == 1);
@@ -140,7 +142,7 @@ TEST_CASE("Integration: Matchende 0:00 mit laufenden Motoren ist ein Regelversto
 TEST_CASE("Integration: gleicher Seed = byte-gleiches Log, anderer Seed = anderes (Profil realistic)") {
     const auto run = [](std::uint64_t seed) {
         SimConfig cfg = two_robots("realistic");
-        cfg.stacker.open_loop = [](int t_ms) {
+        cfg.robot_a.open_loop = [](int t_ms) {
             return t_ms < 2000 ? std::make_pair(4.0, 4.0) : std::make_pair(0.0, 0.0);
         };
         std::ostringstream s, r;
@@ -153,7 +155,7 @@ TEST_CASE("Integration: gleicher Seed = byte-gleiches Log, anderer Seed = andere
 
 TEST_CASE("Integration: Schätzpose driftet mit realistischen Sensoren leicht von der Wahrheit weg") {
     SimConfig cfg = two_robots("harsh");
-    cfg.stacker.open_loop = [](int t_ms) { return t_ms < 1000 ? std::make_pair(6.0, 6.0) : std::make_pair(0.0, 0.0); };
+    cfg.robot_a.open_loop = [](int t_ms) { return t_ms < 1000 ? std::make_pair(6.0, 6.0) : std::make_pair(0.0, 0.0); };
     std::ostringstream s, r;
     run_match(cfg, 2, s, r);
     const auto c = cells(last_line(s.str()));

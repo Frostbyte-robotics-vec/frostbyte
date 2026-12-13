@@ -4,7 +4,7 @@ import unittest
 
 import link_report
 
-HEAD = "# frostbyte-linklog v1 robot=stacker role=ping build=abc\nseq,t_send_s,rtt_ms\n"
+HEAD = "# frostbyte-linklog v1 robot=robot_a role=ping build=abc\nseq,t_send_s,rtt_ms\n"
 
 
 def write(d, body, head=HEAD, name="link.csv"):
@@ -35,7 +35,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(r["rtt_ms"]["min"], 8)
         self.assertEqual(r["rtt_ms"]["max"], 100)
         self.assertEqual(r["rtt_ms"]["median"], 18)
-        self.assertEqual(r["robot"], "stacker")
+        self.assertEqual(r["robot"], "robot_a")
         self.assertEqual(r["role"], "ping")
 
     def test_p95_value(self):
@@ -62,7 +62,7 @@ class ReportTest(unittest.TestCase):
     def test_wrong_header_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(ValueError):
-                link_report.analyse(write(d, "", head="# frostbyte-log v1 robot=stacker\nt_s\n"))
+                link_report.analyse(write(d, "", head="# frostbyte-log v1 robot=robot_a\nt_s\n"))
             with self.assertRaises(ValueError):
                 link_report.analyse(write(d, "", head="# frostbyte-linklog v2 robot=a role=ping build=x\nseq,t_send_s,rtt_ms\n"))
             with self.assertRaises(ValueError):

@@ -2,8 +2,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/logger.hpp"
 #include "core/units.hpp"
 #include "doctest/doctest.h"
@@ -75,8 +75,8 @@ TEST_CASE("config: zweite IMU wird nur mit imu_count = 2 geprüft") {
     two.imu2.disagree_deg = nan_v;
     CHECK_FALSE(Localization(two).ready());
     // Beide Roboter: eine IMU, imu2.enabled folgt sensors.imu_count
-    CHECK(config::stacker::localization.imu2.enabled == (config::stacker::sensors.imu_count == 2));
-    CHECK(config::runner::localization.imu2.enabled == (config::runner::sensors.imu_count == 2));
+    CHECK(config::robot_a::localization.imu2.enabled == (config::robot_a::sensors.imu_count == 2));
+    CHECK(config::robot_b::localization.imu2.enabled == (config::robot_b::sensors.imu_count == 2));
 }
 
 TEST_CASE("Localization mit einer IMU: Werte der zweiten IMU werden nicht angesehen") {

@@ -3,8 +3,8 @@
 #include <sstream>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/units.hpp"
 #include "doctest/doctest.h"
 #include "estimation/localization.hpp"
@@ -29,8 +29,8 @@ LocalizationSimParams sim_params() {
 }
 
 frostbyte::LocalizationConfig robot_config() {
-    frostbyte::LocalizationConfig c = config::runner::localization;   // Schwellen wie am Roboter
-    c.odometry.geometry = frostbyte::TrackingGeometry{nan_v, nan_v};  // wie heute am Stacker: nicht gemessen
+    frostbyte::LocalizationConfig c = config::robot_b::localization;  // Schwellen wie am Roboter
+    c.odometry.geometry = frostbyte::TrackingGeometry{nan_v, nan_v};  // wie heute am Roboter A: nicht gemessen
     c.odometry.drive.track_width_in = nan_v;
     return c;
 }
@@ -52,14 +52,14 @@ TEST_CASE("sim_localization_config: nicht endliche Werte aus config/ ersetzt, en
     CHECK(c.odometry.geometry.parallel_y_in == 2.5);
     CHECK(c.odometry.geometry.perpendicular_x_in == -3.0);
     CHECK(c.odometry.drive.track_width_in == 12.0);
-    CHECK(c.odometry.jump_in == config::runner::localization.odometry.jump_in);  // Schwellen aus config/
+    CHECK(c.odometry.jump_in == config::robot_b::localization.odometry.jump_in);  // Schwellen aus config/
     CHECK(c.scale.parallel_sign == 1);
     CHECK(frostbyte::Localization(c).ready());
 
-    frostbyte::LocalizationConfig finite = config::runner::localization;  // Runner: Geometrie aus CAD
+    frostbyte::LocalizationConfig finite = config::robot_b::localization;  // Roboter B: Geometrie aus CAD
     const frostbyte::LocalizationConfig d = sim_localization_config(finite, sim_params(), 12.0, false, 0.01);
-    CHECK(d.odometry.geometry.parallel_y_in == config::runner::tracking_geometry.parallel_y_in);
-    CHECK(d.odometry.drive.track_width_in == config::runner::track_width_in);
+    CHECK(d.odometry.geometry.parallel_y_in == config::robot_b::tracking_geometry.parallel_y_in);
+    CHECK(d.odometry.drive.track_width_in == config::robot_b::track_width_in);
 
     const frostbyte::LocalizationConfig g = sim_localization_config(robot_config(), sim_params(), 12.0, true, 0.01);
     CHECK(g.gps.enabled);
@@ -128,12 +128,12 @@ TEST_CASE("load_localization_params: ohne Block aus, mit Block gelesen, Unsinn a
 }
 
 namespace {
-// Stacker fährt einen Bogen (links langsamer), dann steht er. Lokalisierung an, Werte aus der Fixture.
+// Roboter A fährt einen Bogen (links langsamer), dann steht er. Lokalisierung an, Werte aus der Fixture.
 SimConfig arc_config(std::string noise = "none") {
     SimConfig cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
                                 fixtures + "/empty.route", fixtures + "/empty.route", noise);
-    cfg.stacker.sensors.localization = sim_params();
-    cfg.stacker.closed_loop = [](int t_ms, const Pose&) {
+    cfg.robot_a.sensors.localization = sim_params();
+    cfg.robot_a.closed_loop = [](int t_ms, const Pose&) {
         return t_ms < 2000 ? std::make_pair(4.0, 6.0) : std::make_pair(0.0, 0.0);
     };
     return cfg;
@@ -170,7 +170,7 @@ TEST_CASE("Simulation mit Lokalisierung, ohne Rauschen: Schätzpose = Wahrheit, 
 
 TEST_CASE("Simulation mit Lokalisierung: Querrad fällt aus -> genau ein Token im Log, Pose bleibt endlich") {
     SimConfig cfg = arc_config("realistic");
-    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::perpendicular, .from_s = 1.0};
+    cfg.robot_a.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::perpendicular, .from_s = 1.0};
     const std::string log = run_log(cfg);
     CHECK(count(log, "ODO:FALLBACK:PERPENDICULAR_INVALID") == 1);
     CHECK(count(log, "ODO:FALLBACK") == 1);
@@ -186,7 +186,7 @@ TEST_CASE("Simulation mit Lokalisierung: gleicher Seed = byte-gleiches Log, ande
 
 TEST_CASE("Lokalisierung an mit Fusion: GPS läuft über Localization (Token wie am Roboter), alter Pfad aus") {
     SimConfig cfg = arc_config("realistic");
-    cfg.stacker.sensors.fusion = {true, {3.0, 5.0, 20.0, 0.1, 0.0, 20}};
+    cfg.robot_a.sensors.fusion = {true, {3.0, 5.0, 20.0, 0.1, 0.0, 20}};
     const std::string log = run_log(cfg);
     CHECK(count(log, "GPS:") > 0);
     CHECK(last_error_in(log) < 2.0);
@@ -195,14 +195,14 @@ TEST_CASE("Lokalisierung an mit Fusion: GPS läuft über Localization (Token wie
 TEST_CASE("Schalter aus: byte-gleiches Log wie ohne Block (auch mit Einbaulage und Ausfall gesetzt)") {
     SimConfig without = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
                                     fixtures + "/empty.route", fixtures + "/empty.route");
-    without.stacker.closed_loop = [](int t_ms, const Pose&) {
+    without.robot_a.closed_loop = [](int t_ms, const Pose&) {
         return t_ms < 2000 ? std::make_pair(4.0, 6.0) : std::make_pair(0.0, 0.0);
     };
     SimConfig off = without;
-    off.stacker.sensors.localization = sim_params();
-    off.stacker.sensors.localization.enabled = false;
-    off.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel, .from_s = 1.0};
-    off.runner.sensors.localization = off.stacker.sensors.localization;
+    off.robot_a.sensors.localization = sim_params();
+    off.robot_a.sensors.localization.enabled = false;
+    off.robot_a.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel, .from_s = 1.0};
+    off.robot_b.sensors.localization = off.robot_a.sensors.localization;
     CHECK(run_log(without, 5) == run_log(off, 5));
 }
 
@@ -263,7 +263,7 @@ TEST_CASE(
 
 TEST_CASE("Simulation mit zwei Parallelrädern ohne Rauschen: Schätzpose = Wahrheit, kein Token") {
     SimConfig cfg = arc_config();
-    cfg.stacker.sensors.localization = with_par2(-4.0);
+    cfg.robot_a.sensors.localization = with_par2(-4.0);
     const std::string log = run_log(cfg);
     CHECK(last_error_in(log) < 0.05);
     CHECK(count(log, "ODO:SINGLE") == 0);
@@ -272,8 +272,8 @@ TEST_CASE("Simulation mit zwei Parallelrädern ohne Rauschen: Schätzpose = Wahr
 
 TEST_CASE("Simulation mit zwei Parallelrädern: Ausfall von Rad 2 -> genau ein ODO:SINGLE, kein ODO:FALLBACK") {
     SimConfig cfg = arc_config("realistic");
-    cfg.stacker.sensors.localization = with_par2(-4.0);
-    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel2, .from_s = 1.0};
+    cfg.robot_a.sensors.localization = with_par2(-4.0);
+    cfg.robot_a.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::parallel2, .from_s = 1.0};
     const std::string log = run_log(cfg);
     CHECK(count(log, "ODO:SINGLE:PARALLEL2_INVALID") == 1);
     CHECK(count(log, "ODO:SINGLE") == 1);
@@ -311,7 +311,7 @@ TEST_CASE("sim_localization_config: imu2.aktiv schaltet die zweite IMU ein, Schw
         sim_localization_config(robot_config(), with_imu2(0, 0), 12.0, false, 0.01);
     CHECK(on.imu2.enabled);
     CHECK(on.scale.imu2_sign == 1);
-    CHECK(on.imu2.disagree_deg == config::runner::localization.imu2.disagree_deg);
+    CHECK(on.imu2.disagree_deg == config::robot_b::localization.imu2.disagree_deg);
     CHECK(frostbyte::Localization(on).ready());
 }
 
@@ -336,8 +336,8 @@ TEST_CASE("Sensormodell: zweite IMU hat einen eigenen Zufallsstrom; ohne imu2 un
 
 TEST_CASE("Simulation mit zwei IMUs: Ausfall der zweiten -> genau ein IMU:SINGLE, kein ODO:FALLBACK") {
     SimConfig cfg = arc_config("realistic");
-    cfg.stacker.sensors.localization = with_imu2(1.0, 0.05);
-    cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::imu2, .from_s = 1.0};
+    cfg.robot_a.sensors.localization = with_imu2(1.0, 0.05);
+    cfg.robot_a.sensors.localization.fault = LocalizationFault{.sensor = FaultSensor::imu2, .from_s = 1.0};
     const std::string log = run_log(cfg);
     CHECK(count(log, "IMU:SINGLE:IMU2_INVALID") == 1);
     CHECK(count(log, "IMU:SINGLE") == 1);
@@ -350,7 +350,7 @@ TEST_CASE("Simulation mit zwei IMUs: Ausfall der zweiten -> genau ein IMU:SINGLE
 
 TEST_CASE("Simulation mit zwei IMUs ohne Rauschen: Schätzpose = Wahrheit, kein Token") {
     SimConfig cfg = arc_config();
-    cfg.stacker.sensors.localization = with_imu2(0.0, 0.0);
+    cfg.robot_a.sensors.localization = with_imu2(0.0, 0.0);
     const std::string log = run_log(cfg);
     CHECK(last_error_in(log) < 0.05);
     CHECK(count(log, "IMU:SINGLE") == 0);
@@ -371,8 +371,8 @@ TEST_CASE("sim_localization_config: imu2 folgt nur der Simulation (config/ mit z
 
 TEST_CASE("Simulation mit zwei IMUs und zwei Parallelrädern ohne Rauschen: Schätzpose = Wahrheit, kein Token") {
     SimConfig cfg = arc_config();
-    cfg.stacker.sensors.localization = with_par2(-4.0);
-    cfg.stacker.sensors.localization.imu2 = with_imu2(0.0, 0.0).imu2;
+    cfg.robot_a.sensors.localization = with_par2(-4.0);
+    cfg.robot_a.sensors.localization.imu2 = with_imu2(0.0, 0.0).imu2;
     const std::string log = run_log(cfg);
     CHECK(last_error_in(log) < 0.05);
     CHECK(count(log, "IMU:SINGLE") == 0);
@@ -383,9 +383,9 @@ TEST_CASE("Simulation mit zwei IMUs und zwei Parallelrädern ohne Rauschen: Sch�
 TEST_CASE("Simulation mit beiden Paaren: Ausfall der zweiten IMU und Ausfall von Rad 2 unabhängig, je ein Token") {
     for (const FaultSensor f : {FaultSensor::imu2, FaultSensor::parallel2}) {
         SimConfig cfg = arc_config("realistic");
-        cfg.stacker.sensors.localization = with_par2(-4.0);
-        cfg.stacker.sensors.localization.imu2 = with_imu2(1.0, 0.05).imu2;
-        cfg.stacker.sensors.localization.fault = LocalizationFault{.sensor = f, .from_s = 1.0};
+        cfg.robot_a.sensors.localization = with_par2(-4.0);
+        cfg.robot_a.sensors.localization.imu2 = with_imu2(1.0, 0.05).imu2;
+        cfg.robot_a.sensors.localization.fault = LocalizationFault{.sensor = f, .from_s = 1.0};
         const std::string log = run_log(cfg);
         CHECK(count(log, "IMU:SINGLE") == (f == FaultSensor::imu2 ? 1 : 0));
         CHECK(count(log, "ODO:SINGLE") == (f == FaultSensor::parallel2 ? 1 : 0));

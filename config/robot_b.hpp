@@ -18,14 +18,14 @@
 #include "util/port_table.hpp"
 #include "util/rule_guard.hpp"
 
-namespace config::runner {
-inline constexpr const char* robot_name = "runner";
+namespace config::robot_b {
+inline constexpr const char* robot_name = "robot_b";
 inline constexpr double footprint_in = 15.0;
 // GPS-Fusion (ADR-016): Werte und Einbaulage stehen seit D-20 in `localization.gps` (unten), TODO(HW) dort.
 // TODO(HW): Ports, Drehrichtungen, Uebersetzungen, Radgroessen folgen mit dem Antriebs-Ticket
 // Odometrie (D-11, ADR-018 Nachtrag): Tracking-Raeder + IMU mit Rueckfall auf die Antriebsencoder (FallbackOdometry).
 // Ursprung = Mitte zwischen den vier Antriebsraedern (Drehmittelpunkt), x vorn, y links (ADR-012).
-// Quelle: CAD-01 (cad/runner/FrostbyteRunner.py, Commit 6e4ea65 auf ticket/cad-01), nicht gemessen.
+// Quelle: CAD-01 (cad/robot_b/FrostbyteRobotB.py, Commit 6e4ea65 auf ticket/cad-01), nicht gemessen.
 // TODO(HW): am echten Roboter einmessen (Ticket M-14): Versatz beider Raeder, Raddurchmesser (Kalibrierfahrt), wirksame Spurbreite,
 //   IMU-Vorzeichen (Feld: gegen den Uhrzeigersinn positiv) und die Erkennungsschwellen jump_in, still_wheel_in, still_drive_in,
 //   still_cycles (aus Logs eines echten Laufs ableiten).
@@ -145,7 +145,7 @@ inline constexpr frostbyte::Binding bindings[] = {
     {frostbyte::Action::assist_toggle, frostbyte::Button::x},
 };
 inline constexpr int bindings_count = sizeof(bindings) / sizeof(bindings[0]);
-// Offen: Runner hat Lift/Endgame-Modus? Bis zur Klaerung ohne Endgame-Taste.
+// Offen: Roboter B hat Lift/Endgame-Modus? Bis zur Klaerung ohne Endgame-Taste.
 
 // Fahrerprofile: Tuning-Startwerte, pro Fahrer am Roboter einstellen (TODO(HW)). Profil 0 gilt beim Start.
 // Das Team faehrt Tank (D-32): linear wie in der letzten Saison (EZ-Template opcontrol_tank, Stick-Kurve 0).
@@ -158,7 +158,7 @@ inline constexpr int profile_count = sizeof(profiles) / sizeof(profiles[0]);
 // TODO(HW): Lift (subsystems/lift.hpp, ADR-019): Sensor (Rotation oder Motorencoder), Port, Drehrichtung, Homing-Richtung
 //   (home_v-Vorzeichen), die 5 Kalibrierpunkte (Sensorwinkel relativ zu Home -> gemessene Hoehe in Zoll), min_in/max_in,
 //   kp, kg, Spannungsgrenzen, Timeouts. Nichts davon raten; Messanleitung in tasks/M-01.md.
-//   Offen: Hat der Runner einen Lift? Bis zur Klaerung wird nichts angelegt (auch keine CycleConfig, C-01/ADR-028).
+//   Offen: Hat der Roboter B einen Lift? Bis zur Klaerung wird nichts angelegt (auch keine CycleConfig, C-01/ADR-028).
 
 // Bewegung (D-05, ADR-017): Startwerte, getunt wird am Testchassis in D-07 (TODO(HW)). Toleranzen und Blocked-Fenster
 // sind Software-Entscheidungen; Verstaerkungen und Spurbreite haengen von der Hardware ab.
@@ -186,7 +186,7 @@ inline constexpr frostbyte::MotionConfig motion{
     .ff_ka_v_per_in_s2 = 0.035,
     // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
     // test_motion_controller.cpp). D-17: Paare auf dieser Grenze im Pruefstand gesucht (ADR-017 Nachtrag D-17).
-    // Runner 11,5 in Spur: 0,6 + 0,205*33,9 + 0,035*70 = 10,0 V; Drehung 0,6 + 0,205*32,1 + 0,035*80,3 = 10,0 V
+    // Roboter B 11,5 in Spur: 0,6 + 0,205*33,9 + 0,035*70 = 10,0 V; Drehung 0,6 + 0,205*32,1 + 0,035*80,3 = 10,0 V
     // (320 grad/s bzw. 800 grad/s2 mal 0,1004 in/grad Radweg).
     // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
     .profile_v_max_in_s = 33.9,
@@ -324,9 +324,9 @@ inline constexpr std::uint32_t link_timeout_ms = 500;
 // nie zusammen. Zeiten sind Startwerte (Software-Entscheidung).
 // TODO(HW): link_max_packet_bytes ist die Paketobergrenze von pros::Link im Paketmodus; 64 ist eine Annahme, am Gerät messen (L-04).
 inline constexpr bool link_enabled = false;
-inline constexpr bool link_self_is_stacker = false;
+inline constexpr bool link_self_is_robot_a = false;
 inline constexpr std::size_t link_max_packet_bytes = 64;
-// Selbsttest fuer die Hardware-Pruefung (nur mit link_enabled): der Stacker sendet alle link_selftest_period_ms das Signal
+// Selbsttest fuer die Hardware-Pruefung (nur mit link_enabled): der Roboter A sendet alle link_selftest_period_ms das Signal
 // link_selftest_name, display_task zeigt den Link-Stand auf den LCD-Zeilen 2/3 (statt der Takt-Statistik). Im Match false.
 inline constexpr bool link_selftest = false;
 inline constexpr std::uint32_t link_selftest_period_ms = 3000;
@@ -338,4 +338,4 @@ inline constexpr std::uint32_t link_retry_ms = 50;
 inline constexpr std::uint32_t link_signal_deadline_ms = 2000;
 inline constexpr std::uint32_t link_loss_ms = 1000;
 
-}  // namespace config::runner
+}  // namespace config::robot_b
