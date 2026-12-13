@@ -440,8 +440,8 @@ function bakeRigid(r){
 const ghostCache = {};
 function makeModel(rn, ghostColor){
   let r;
-  if (rn === 'stacker') r = bakeRigid(models.stacker());
-  else if (rn === 'runner') r = bakeRigid(models.runner());
+  // SIM-55: beide Roboter sind gleich (15 in, CAD-01): beide zeigen das Modell des 15-in-Roboters.
+  if (rn === 'stacker' || rn === 'runner') r = bakeRigid(models.runner());
   const g = new THREE.Group(); g.userData.fbLog = true;
   if (r) {
     g.add(r.root); g.userData.info = r.info;
