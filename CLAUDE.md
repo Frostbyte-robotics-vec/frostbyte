@@ -1,6 +1,6 @@
 # Frostbyte – VEX U Override 2026/27 (nur Skills)
 
-Zwei Roboter: Stacker (24″) und Runner (15″).
+Zwei gleiche Roboter, beide 15″ (Teamentscheidung 13. Dez 2026, ADR-063). Die Namen stacker/runner im Code sind Übergang bis SIM-56 (robot_a/robot_b).
 **Dieses Repo ist nur die Simulation (ADR-062, seit 8. Dez 2026).** Der echte Roboter-Code entsteht separat außerhalb dieses Repos:
 hier keinen Roboter-Code schreiben und keine Hardware-Tickets anlegen. Messwerte vom Roboter kommen als Zahlen in sim/sim_params.json und field/field.json.
 Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
@@ -23,7 +23,7 @@ Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
 - Log-Format steht in docs/log_format.md. Änderung nur mit neuer Versionsnummer in der Kopfzeile.
 
 ## Regeln aus dem Spiel (RuleGuard, nie umgehen)
-- Besitz max. 1 Pin + 1 Cup (SG6). Footprint 24″ × 24″ (SG2), Höhe 50″ (SG3).
+- Besitz max. 1 Pin + 1 Cup (SG6). Footprint höchstens 24″ × 24″ (SG2, Regelgrenze; unsere Roboter sind 15″ × 15″), Höhe 50″ (SG3).
 - Bei Matchende 0:00 alle Motoren auf Halt.
 
 ## Arbeitsweise

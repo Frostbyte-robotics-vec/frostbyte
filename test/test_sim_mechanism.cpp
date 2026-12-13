@@ -115,9 +115,9 @@ TEST_CASE("Greifer: Schließzeit aus Weg und Geschwindigkeit") {
     CHECK(within_rel(c.time_to_settle_after_close(true), (1.5 - 0.3) / 3.0, 0.01));
 }
 
-TEST_CASE("Mechanismen: sim_params.json lädt (nur Struktur), Arm nur beim Stacker") {
+TEST_CASE("Mechanismen: sim_params.json lädt (nur Struktur), beide Roboter gleich ohne Arm (SIM-55)") {
     const Json j = load_json_file(std::string(FB_ROOT_DIR) + "/sim/sim_params.json");
-    CHECK(load_mechanism_params(j, "stacker").has_arm);
+    CHECK_FALSE(load_mechanism_params(j, "stacker").has_arm);
     CHECK_FALSE(load_mechanism_params(j, "runner").has_arm);
     CHECK_NOTHROW(load_event_params(j));
     CHECK_THROWS(load_mechanism_params(j, "gamma"));

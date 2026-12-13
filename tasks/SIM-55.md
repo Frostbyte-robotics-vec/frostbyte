@@ -30,7 +30,10 @@ Offene Hardware-Fragen für den Menschen: Haben beide Roboter einen Lift und ein
 —
 
 ## Übergabe
-Noch nicht begonnen.
+Software fertig, Branch ticket/sim-55. Footprint 15 in (config/stacker.hpp, sim_params roboter.stacker = runner-Satz CAD-01), START_STACKER (-64,5/12), MIDFIELD_S (-24/0), MIDFIELD_R (0/-24), Tests angepasst (test_field_json neu: 3 in Abstand der Startposen; test_sim_mechanism: kein Arm), ADR-063, CLAUDE.md.
+Geprüft: unit 920, ctest 4/4, tools 254, viewer, Format, board validate; Skills-Lauf 3 Seeds: Score 86/78 wie vorher, 0 Regelverstöße.
+Offen (Mensch): Haben beide Roboter Lift und Greifer? Spurbreite/Odometrie/Lifthöhe messen und in sim_params.json eintragen. Routen skills_*.route nicht umgeplant. Danach SIM-56 (Umbenennung).
 
 ## Verlauf
 2026-12-13 · Claude · Ticket angelegt (Auftrag Tim) · –
+2026-12-13 · Claude · Umsetzung, Tests grün, PR geöffnet · –

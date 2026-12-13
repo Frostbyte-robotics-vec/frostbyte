@@ -51,7 +51,7 @@ Der Regelwächter sitzt quer über allen Schichten: Er prüft jeden Befehl gegen
 
 ## Repository-Struktur und Konfiguration
 
-Ein Repository, zwei Build-Ziele: `stacker` (24″) und `runner` (15″). Die Logik in `lib/` kompiliert zusätzlich auf dem Laptop für Tests – deshalb darf dort nichts Hardware-Spezifisches stehen.
+Ein Repository, zwei Build-Ziele: `stacker` und `runner` (seit SIM-55 beide 15″, ADR-063). Die Logik in `lib/` kompiliert zusätzlich auf dem Laptop für Tests – deshalb darf dort nichts Hardware-Spezifisches stehen.
 
 ```
 frostbyte-code/
