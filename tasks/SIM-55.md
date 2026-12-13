@@ -2,8 +2,8 @@
 id: SIM-55
 phase: "5"
 titel: Beide Roboter 15 in und gleich ausgestattet (Teamentscheidung 13. Dez 2026): Footprint, Startposen, Parkposen, Simulation
-status: todo
-owner: -
+status: in_progress
+owner: Claude
 branch: ticket/sim-55
 depends: []
 hw: nein
