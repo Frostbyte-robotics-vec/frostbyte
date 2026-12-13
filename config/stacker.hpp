@@ -20,7 +20,8 @@
 
 namespace config::stacker {
 inline constexpr const char* robot_name = "stacker";
-inline constexpr double footprint_in = 24.0;  // SG2
+// SIM-55 (Teamentscheidung 13. Dez 2026): beide Roboter sind 15 in; die Regelgrenze SG2 bleibt 24 in (RuleGuard).
+inline constexpr double footprint_in = 15.0;
 // TODO(HW): Lage der Tracking-Raeder (Versatz vom Drehmittelpunkt, Zoll) fuer FallbackOdometry (estimation/fallback_odometry.hpp, ADR-018):
 //   parallel_y_in (Parallelrad, links positiv), perpendicular_x_in (Querrad, vorn positiv). Ebenso Rad-Durchmesser,
 //   Ports, Drehrichtung und das IMU-Vorzeichen (Feld: gegen den Uhrzeigersinn positiv).
@@ -157,10 +158,10 @@ inline constexpr int profile_count = sizeof(profiles) / sizeof(profiles[0]);
 
 // Bewegung (D-05, ADR-017): Startwerte, getunt wird am Testchassis in D-07 (TODO(HW)). Toleranzen und Blocked-Fenster
 // sind Software-Entscheidungen; Verstaerkungen und Spurbreite haengen von der Hardware ab.
-// TODO(HW): Spurbreite messen (Mitte Rad links bis Mitte Rad rechts); 14.0 ist die Schaetzung aus sim_params.json
+// TODO(HW): Spurbreite messen (Mitte Rad links bis Mitte Rad rechts); 11.5 ist die Schaetzung aus sim_params.json (SIM-55: Satz des 15-in-Roboters aus CAD-01 fuer beide, vorlaeufig)
 inline constexpr frostbyte::MotionConfig motion{
     .max_volts = 12.0,
-    .track_width_in = 14.0,
+    .track_width_in = 11.5,
     .turn_tol_deg = 1.5,
     .move_tol_in = 0.5,
     .settle_s = 0.1,
@@ -178,16 +179,16 @@ inline constexpr frostbyte::MotionConfig motion{
     // TODO(HW): kS/kV/kA je Rad am Testchassis messen (SIM-08/D-10). Bis dahin die Schaetzungen aus sim_params.json.
     .ff_ks_v = 0.6,
     .ff_kv_v_per_in_s = 0.205,
-    .ff_ka_v_per_in_s2 = 0.05,
+    .ff_ka_v_per_in_s2 = 0.035,
     // Grenzen so gewaehlt, dass die Vorsteuerung hoechstens max_volts - 2 V braucht (Reserve fuer den PID, Test in
     // test_motion_controller.cpp). D-17: Paare auf dieser Grenze im Pruefstand gesucht (ADR-017 Nachtrag D-17).
-    // Stacker 14 in Spur: 0,6 + 0,205*31,2 + 0,05*60 = 10,0 V; Drehung 0,6 + 0,205*39,8 + 0,05*24,4 = 10,0 V
-    // (326 grad/s bzw. 200 grad/s2 mal 0,1222 in/grad Radweg).
+    // 11,5 in Spur: 0,6 + 0,205*33,9 + 0,035*70 = 10,0 V; Drehung 0,6 + 0,205*32,1 + 0,035*80,3 = 10,0 V
+    // (320 grad/s bzw. 800 grad/s2 mal 0,1004 in/grad Radweg).
     // TODO(HW): nach der kS/kV/kA-Messung neu rechnen; a_max nicht ueber die Haftung der Raeder (Durchdrehen).
-    .profile_v_max_in_s = 31.2,
-    .profile_a_max_in_s2 = 60.0,
-    .profile_turn_v_max_deg_s = 326.0,
-    .profile_turn_a_max_deg_s2 = 200.0,
+    .profile_v_max_in_s = 33.9,
+    .profile_a_max_in_s2 = 70.0,
+    .profile_turn_v_max_deg_s = 320.0,
+    .profile_turn_a_max_deg_s2 = 800.0,
 };
 // TODO(HW): PID-Verstaerkungen am Roboter tunen (D-07). lateral: V je Zoll, angular: V je Grad.
 inline constexpr frostbyte::PidGains lateral_pid{

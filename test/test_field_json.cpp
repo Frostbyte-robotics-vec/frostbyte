@@ -305,14 +305,14 @@ int wand_of(const Start& s) {
     return s.y > 0 ? 1 : 3;
 }
 
-// Fest eingebaute Footprints (CLAUDE.md): Stacker 24 in (SG2), Runner 15 in. Pose steht mit dem Rücken an der Wand.
+// Footprint beider Roboter: 15 in (Teamentscheidung 13. Dez 2026, SIM-55); die Regelgrenze SG2 bleibt 24 in. Pose steht mit dem Rücken an der Wand.
 void check_start(const Json& f, const std::string& id, double seite_in) {
     INFO(id);
     const Start s = start_of(f, id);
     const double half = f.at("feld_in").as_number() / 2.0;
     const int wand = wand_of(s);
     const double abstand = wand % 2 == 0 ? half - std::fabs(s.x) : half - std::fabs(s.y);
-    // Rückseite an der Wand: höchstens 1 in Luft (Stacker steht 13 in Mitte-Wand, Entscheidung des Menschen).
+    // Rückseite an der Wand: höchstens 1 in Luft (15-in-Roboter: Mitte 7,5 bis 8,5 in von der Wand).
     CHECK(abstand >= seite_in / 2.0 - 1e-9);
     CHECK(abstand <= seite_in / 2.0 + 1.0 + 1e-9);
     CHECK(std::fabs(s.x) + seite_in / 2.0 <= half + 1e-9);
@@ -326,14 +326,14 @@ void check_start(const Json& f, const std::string& id, double seite_in) {
 
 TEST_CASE("field.json: Startposen an der Wand, ins Feld gerichtet, verschiedene Dreiecke (Quadrant Placement)") {
     const Json f = field();
-    check_start(f, "START_STACKER", 24.0);
+    check_start(f, "START_STACKER", 15.0);
     check_start(f, "START_RUNNER", 15.0);
     CHECK(wand_of(start_of(f, "START_STACKER")) != wand_of(start_of(f, "START_RUNNER")));
 }
 
 TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die Roboter überlappen sich nicht") {
     const Json f = field();
-    const double seite[2] = {24.0, 15.0};
+    const double seite[2] = {15.0, 15.0};
     const char* ids[2] = {"START_STACKER", "START_RUNNER"};
     Start s[2] = {start_of(f, ids[0]), start_of(f, ids[1])};
     auto innen = [&](int r, double x, double y) {
@@ -360,6 +360,25 @@ TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die
     CHECK((dx >= 0.0 || dy >= 0.0));
 }
 
+// SIM-55: Beide Roboter sind 15 in groß. Der Footprint der Startposen hält Abstand zu Toggles, Loadern und Goal-Mitten (der Preload wird vorn gehalten und darf
+// nichts berühren, SG5 v2.2); 3 in ist eine Schätzgrenze, die echte Lage von Greifer und Preload misst der Mensch.
+TEST_CASE("field.json: Startposen halten mindestens 3 in Abstand zu Toggles, Loadern und Goals") {
+    const Json f = field();
+    const double h = 15.0 / 2.0;
+    for (const char* id : {"START_STACKER", "START_RUNNER"}) {
+        const Start s = start_of(f, id);
+        for (const char* key : {"goals", "toggles", "loader"}) {
+            const Json& list = f.at(key);
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                INFO(std::string(id) << " / " << list[i].at("id").as_string());
+                const double dx = std::max(0.0, std::fabs(list[i].at("x_in").as_number() - s.x) - h);
+                const double dy = std::max(0.0, std::fabs(list[i].at("y_in").as_number() - s.y) - h);
+                CHECK(std::sqrt(dx * dx + dy * dy) >= 3.0);
+            }
+        }
+    }
+}
+
 // SIM-54, Game Manual v2.1 S. 107/108: Die Bandmitte der Raute liegt auf den Kachel-Kreuzungen (23,54 in von der Feldmitte). Gewertet wird die
 // Fläche innerhalb der **Innenkanten** des 2,5 in breiten Bands (SC6, Glossar „Midfield“). Die Bemaßung 34,05 in passt nicht genau dazu; bis zur Messung am Feld
 // gilt der kleinste Wert (Mensch, 2026-12-08). seite_in ist die Kante dieser Wertungsfläche.
@@ -382,7 +401,7 @@ TEST_CASE(
     const Json f = field();
     const double half = f.at("feld_in").as_number() / 2.0;
     const double raute = f.at("midfield").at("seite_in").as_number() / std::sqrt(2.0);
-    const double seite[2] = {24.0, 15.0};
+    const double seite[2] = {15.0, 15.0};
     const char* ids[2] = {"MIDFIELD_S", "MIDFIELD_R"};
     Start s[2] = {start_of(f, ids[0]), start_of(f, ids[1])};
     for (int r = 0; r < 2; ++r) {
@@ -408,7 +427,7 @@ TEST_CASE("field.json: Midfield-Posen zeigen auf das Goal, Vorderkante in plausi
     const Json f = field();
     const Json& g = find_id(f.at("goals"), "MIDFIELD");
     const double gx = g.at("x_in").as_number(), gy = g.at("y_in").as_number();
-    const double seite[2] = {24.0, 15.0};
+    const double seite[2] = {15.0, 15.0};
     const char* ids[2] = {"MIDFIELD_S", "MIDFIELD_R"};
     for (int r = 0; r < 2; ++r) {
         INFO(ids[r]);
