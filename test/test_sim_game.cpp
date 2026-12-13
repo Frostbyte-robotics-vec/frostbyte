@@ -150,12 +150,12 @@ TEST_CASE("Midfield: Spitze der Raute liegt bei Kante 31,55 in etwa 22 in von de
     MidfieldSpec m;
     m.present = true;
     m.side_in = 31.55;
-    const auto runner = [](double x, double y) { return Box{x, y, 15.0, 15.0, 0.0}; };
-    CHECK(robots_in_midfield(m, {runner(0, -29)}) == 1);  // Vorderkante bei y = -21,5 liegt hinter der Spitze (22,3)
-    CHECK(robots_in_midfield(m, {runner(0, -30)}) ==
+    const auto robot_b = [](double x, double y) { return Box{x, y, 15.0, 15.0, 0.0}; };
+    CHECK(robots_in_midfield(m, {robot_b(0, -29)}) == 1);  // Vorderkante bei y = -21,5 liegt hinter der Spitze (22,3)
+    CHECK(robots_in_midfield(m, {robot_b(0, -30)}) ==
           0);  // Vorderkante bei y = -22,5: die Spitze ragt nicht mehr in den Roboter (vorher: 1)
-    CHECK(robots_in_midfield(m, {runner(-29, 0)}) == 1);
-    CHECK(robots_in_midfield(m, {runner(-30, 0)}) == 0);
+    CHECK(robots_in_midfield(m, {robot_b(-29, 0)}) == 1);
+    CHECK(robots_in_midfield(m, {robot_b(-30, 0)}) == 0);
 }
 
 TEST_CASE("Midfield: field.json-Block wird gelesen, ohne Block ist es nicht vorhanden") {

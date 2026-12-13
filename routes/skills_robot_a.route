@@ -1,8 +1,8 @@
-# Stacker, Autonomous Skills – v1 (A-05): vor jedem Zyklus das Goal anfahren (die Simulation setzt nicht selbst um).
-# SIM-27: Loader Nord (LOADER_RED_2); der Runner nutzt den südlichen, so kreuzen sich die Wege nicht.
+# Roboter A, Autonomous Skills – v1 (A-05): vor jedem Zyklus das Goal anfahren (die Simulation setzt nicht selbst um).
+# SIM-27: Loader Nord (LOADER_RED_2); der Roboter B nutzt den südlichen, so kreuzen sich die Wege nicht.
 # Ziel = P10 der Simulation mit Schätzwerten (Mensch, 2026-11-07: "bestmögliche Route"), kein Wettkampfziel; steigt mit besseren Messwerten.
 target_p10 40
-start    START_STACKER
+start    START_ROBOT_A
 goto     RED_ALLIANCE_1  timeout=4.0
 cycle    source=preload  goal=RED_ALLIANCE_1  level=auto
 repeat 5 {

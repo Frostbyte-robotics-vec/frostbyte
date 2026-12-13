@@ -19,7 +19,7 @@ namespace {
 
 const std::string fixtures = FB_TEST_FIXTURES;
 
-Json params_with(const std::string& block) { return parse_json(R"({"roboter": {"stacker": {)" + block + R"(}}})"); }
+Json params_with(const std::string& block) { return parse_json(R"({"roboter": {"robot_a": {)" + block + R"(}}})"); }
 
 SimConfig min_config() {
     return load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json", fixtures + "/empty.route",
@@ -56,14 +56,14 @@ double moved_at(const std::string& csv, double t_s) {
 }  // namespace
 
 TEST_CASE("Fehlerquellen: fehlender Block oder aktiv=false heißt alles aus") {
-    FaultParams f = load_fault_params(params_with(R"("antrieb": {})"), "stacker", 1);
+    FaultParams f = load_fault_params(params_with(R"("antrieb": {})"), "robot_a", 1);
     CHECK(f.totzeit_ms == 0);
     CHECK(f.asymmetrie == 0.0);
     CHECK(f.encoder_aufloesung_in == 0.0);
     CHECK(f.imu_aufloesung_deg == 0.0);
     f = load_fault_params(params_with(R"("fehlerquellen": {"aktiv": false, "totzeit_ms": 30, "asymmetrie": 0.02,
         "encoder_aufloesung_in": 0.01, "imu_aufloesung_deg": 0.1, "quelle": "test"})"),
-                          "stacker", 1);
+                          "robot_a", 1);
     CHECK(f.totzeit_ms == 0);
     CHECK(f.asymmetrie == 0.0);
 }
@@ -72,7 +72,7 @@ TEST_CASE("Fehlerquellen: aktiv=true liest alle Werte, Fehler werden gemeldet") 
     const FaultParams f = load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 30,
         "asymmetrie": 0.02, "encoder_aufloesung_in": 0.01, "imu_aufloesung_deg": 0.1, "akku_einbruch_V_pro_V": 0.04,
         "dreh_reibung_V": 0.5, "quelle": "test"})"),
-                                            "stacker", 1);
+                                            "robot_a", 1);
     CHECK(f.totzeit_ms == 30);
     CHECK(f.akku_einbruch_V_pro_V == doctest::Approx(0.04));
     CHECK(f.dreh_reibung_V == doctest::Approx(0.5));
@@ -82,33 +82,33 @@ TEST_CASE("Fehlerquellen: aktiv=true liest alle Werte, Fehler werden gemeldet") 
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": -1,
         "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
         "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
-                                      "stacker", 1),
+                                      "robot_a", 1),
                     std::runtime_error);
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 15,
         "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
         "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
-                                      "stacker", 10),
+                                      "robot_a", 10),
                     std::runtime_error);  // kein Vielfaches von schritt_ms
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
         "asymmetrie": 0.6, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0,
         "akku_einbruch_V_pro_V": 0, "dreh_reibung_V": 0})"),
-                                      "stacker", 1),
+                                      "robot_a", 1),
                     std::runtime_error);  // Asymmetrie >= 0,5 ergibt keinen sinnvollen Antrieb
-    CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true})"), "stacker", 1),
+    CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true})"), "robot_a", 1),
                     std::runtime_error);  // aktiv braucht alle Werte
     // SIM-53: die neuen Felder sind bei aktiv Pflicht und nicht negativ
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
         "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "dreh_reibung_V": 0})"),
-                                      "stacker", 1),
+                                      "robot_a", 1),
                     std::runtime_error);  // akku_einbruch_V_pro_V fehlt
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
         "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "akku_einbruch_V_pro_V": 0})"),
-                                      "stacker", 1),
+                                      "robot_a", 1),
                     std::runtime_error);  // dreh_reibung_V fehlt
     CHECK_THROWS_AS(load_fault_params(params_with(R"("fehlerquellen": {"aktiv": true, "totzeit_ms": 0,
         "asymmetrie": 0, "encoder_aufloesung_in": 0, "imu_aufloesung_deg": 0, "akku_einbruch_V_pro_V": -0.1,
         "dreh_reibung_V": 0})"),
-                                      "stacker", 1),
+                                      "robot_a", 1),
                     std::runtime_error);
 }
 
@@ -175,10 +175,10 @@ TEST_CASE("Asymmetrie im Fahrmodell: gleiche Spannung, ungleiche Seiten → Boge
 
 TEST_CASE("Totzeit: der Roboter fährt erst nach der Totzeit los") {
     SimConfig cfg = min_config();
-    cfg.stacker.open_loop = [](int) { return std::make_pair(8.0, 8.0); };
+    cfg.robot_a.open_loop = [](int) { return std::make_pair(8.0, 8.0); };
     std::ostringstream s0, r0;
     run_match(cfg, 1, s0, r0);
-    cfg.stacker.faults.totzeit_ms = 40;
+    cfg.robot_a.faults.totzeit_ms = 40;
     std::ostringstream s1, r1;
     run_match(cfg, 1, s1, r1);
     CHECK(moved_at(s0.str(), 0.04) > 0.001);  // ohne Totzeit schon unterwegs
@@ -189,8 +189,8 @@ TEST_CASE("Totzeit: der Roboter fährt erst nach der Totzeit los") {
 TEST_CASE("Totzeit: bei Matchende 0:00 wirkt trotzdem 0 V (kein Nachlaufen aus der Warteschlange)") {
     SimConfig cfg = min_config();
     // Bis 59,99 s volle Spannung, ab 60,00 s 0 V: mit Totzeit stünde sonst noch 59,96 s-Spannung an.
-    cfg.stacker.open_loop = [](int t_ms) { return t_ms < 60000 ? std::make_pair(8.0, 8.0) : std::make_pair(0.0, 0.0); };
-    cfg.stacker.faults.totzeit_ms = 40;
+    cfg.robot_a.open_loop = [](int t_ms) { return t_ms < 60000 ? std::make_pair(8.0, 8.0) : std::make_pair(0.0, 0.0); };
+    cfg.robot_a.faults.totzeit_ms = 40;
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     CHECK(res.rule_violations == 0);
@@ -362,20 +362,20 @@ TEST_CASE("Welt: fehlerquellen akku_einbruch und dreh_reibung kommen im Fahrmode
         return 0.0;
     };
     SimConfig cfg = min_config();
-    cfg.stacker.open_loop = [](int) { return std::make_pair(-4.0, 4.0); };
+    cfg.robot_a.open_loop = [](int) { return std::make_pair(-4.0, 4.0); };
     std::ostringstream s0, r0, s1, r1;
     run_match(cfg, 1, s0, r0);
-    cfg.stacker.faults.dreh_reibung_V = 0.5;
+    cfg.robot_a.faults.dreh_reibung_V = 0.5;
     run_match(cfg, 1, s1, r1);
     CHECK(std::abs(heading_at(s1.str(), 0.3)) < std::abs(heading_at(s0.str(), 0.3)) - 1.0);
 
     // Vollgas-Start mit Akku unter motor_max: mit Einbruch nach 0,2 s weniger weit.
     SimConfig g = min_config();
-    g.stacker.drive.akku_V = 11.5;
-    g.stacker.open_loop = [](int) { return std::make_pair(12.0, 12.0); };
+    g.robot_a.drive.akku_V = 11.5;
+    g.robot_a.open_loop = [](int) { return std::make_pair(12.0, 12.0); };
     std::ostringstream a0, b0, a1, b1;
     run_match(g, 1, a0, b0);
-    g.stacker.faults.akku_einbruch_V_pro_V = 0.05;
+    g.robot_a.faults.akku_einbruch_V_pro_V = 0.05;
     run_match(g, 1, a1, b1);
     CHECK(moved_at(a1.str(), 0.2) < moved_at(a0.str(), 0.2) - 0.01);
 }

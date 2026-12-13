@@ -39,7 +39,7 @@ std::vector<std::string> lines_of(const std::string& s) {
 
 TEST_CASE("Logger: Kopfzeile, dann Zeilen byte-gleich zu logfmt::format_row") {
     hal::MemoryLogSink sink;
-    Logger<16> log("stacker", "abc123");
+    Logger<16> log("robot_a", "abc123");
     REQUIRE(log.open(sink));
     LogRecord r = record_at(1.5);
     r.set_text(r.cycle, "AM_GOAL");
@@ -48,10 +48,10 @@ TEST_CASE("Logger: Kopfzeile, dann Zeilen byte-gleich zu logfmt::format_row") {
     log.drain(sink);
 
     char header[128];
-    logfmt::format_header(header, sizeof header, "stacker", "robot", logfmt::no_seed, "abc123");
+    logfmt::format_header(header, sizeof header, "robot_a", "robot", logfmt::no_seed, "abc123");
     logfmt::Row row;
     row.t_s = 1.5;
-    row.robot = "stacker";
+    row.robot = "robot_a";
     row.x_in = 3.0;
     row.has_cup = 1;
     row.cpu_ms = 0.25;
@@ -66,7 +66,7 @@ TEST_CASE("Logger: Kopfzeile, dann Zeilen byte-gleich zu logfmt::format_row") {
 
 TEST_CASE("Logger: Textfelder werden beim Einreihen kopiert (Quelle danach ungültig)") {
     hal::MemoryLogSink sink;
-    Logger<4> log("runner", "x");
+    Logger<4> log("robot_b", "x");
     REQUIRE(log.open(sink));
     char step[32];
     std::snprintf(step, sizeof step, "%s", "12:cycle NEUTRAL_R1");
@@ -82,7 +82,7 @@ TEST_CASE("Logger: Textfelder werden beim Einreihen kopiert (Quelle danach ungü
 
 TEST_CASE("Logger: Distanzmessungen (v2) kommen in die Spalte ihrer Seite, ungültig = leer") {
     hal::MemoryLogSink sink;
-    Logger<16> log("stacker", "abc123");
+    Logger<16> log("robot_a", "abc123");
     REQUIRE(log.open(sink));
     LogRecord r = record_at(1.0);
     hal::DistanceReading ok;
@@ -108,7 +108,7 @@ TEST_CASE("Logger: zu lange Textfelder werden abgeschnitten, nicht überlaufen")
 
 TEST_CASE("Logger: Verbraucher steht (SD hängt) -> Erzeuger läuft weiter, Verlust steht im Log") {
     hal::MemoryLogSink sink;
-    Logger<4> log("stacker", "b");
+    Logger<4> log("robot_a", "b");
     REQUIRE(log.open(sink));
     int accepted = 0;
     for (int i = 0; i < 10; ++i)
@@ -131,7 +131,7 @@ TEST_CASE("Logger: Verbraucher steht (SD hängt) -> Erzeuger läuft weiter, Verl
 
 TEST_CASE("Logger: LOGDROP wird an vorhandene Ereignisse mit ';' angehängt") {
     hal::MemoryLogSink sink;
-    Logger<1> log("stacker", "b");
+    Logger<1> log("robot_a", "b");
     REQUIRE(log.open(sink));
     (void)log.record(record_at(0.0));
     (void)log.record(record_at(0.02));  // verloren
@@ -146,7 +146,7 @@ TEST_CASE("Logger: LOGDROP wird an vorhandene Ereignisse mit ';' angehängt") {
 TEST_CASE("Logger: Sink schreibt nicht (Karte fehlt) -> open meldet es, drain verliert nichts im Speicher") {
     hal::MemoryLogSink sink;
     sink.set_fail_writes(true);
-    Logger<4> log("stacker", "b");
+    Logger<4> log("robot_a", "b");
     CHECK_FALSE(log.open(sink));
     CHECK_FALSE(log.is_open());
     CHECK_FALSE(log.record(record_at(0.0)));  // ohne geöffnete Datei wird nichts gesammelt
@@ -158,7 +158,7 @@ TEST_CASE("Logger: Sink schreibt nicht (Karte fehlt) -> open meldet es, drain ve
 
 TEST_CASE("Logger: Schreibfehler im Betrieb -> Zeile geht verloren und wird gezählt, Logger macht weiter") {
     hal::MemoryLogSink sink;
-    Logger<8> log("stacker", "b");
+    Logger<8> log("robot_a", "b");
     REQUIRE(log.open(sink));
     REQUIRE(log.record(record_at(0.0)));
     sink.set_fail_writes(true);
@@ -172,7 +172,7 @@ TEST_CASE("Logger: Schreibfehler im Betrieb -> Zeile geht verloren und wird gez�
 
 TEST_CASE("Logger: 60-s-Lauf, alle 20 ms eine Zeile, Verbraucher alle 50 ms -> 3000 lesbare Zeilen") {
     hal::MemoryLogSink sink;
-    Logger<64> log("runner", "deadbee");
+    Logger<64> log("robot_b", "deadbee");
     REQUIRE(log.open(sink));
     int steps = 0;
     for (int ms = 0; ms < 60000; ms += 10) {  // Steuer-Task: 10 ms Takt, Logzeile jeden zweiten
@@ -187,7 +187,7 @@ TEST_CASE("Logger: 60-s-Lauf, alle 20 ms eine Zeile, Verbraucher alle 50 ms -> 3
     CHECK(log.dropped() == 0);
     const auto lines = lines_of(sink.contents());
     REQUIRE(lines.size() == 2 + 3000);
-    CHECK(lines[0].rfind("# frostbyte-log v2 robot=runner source=robot seed=- build=deadbee", 0) == 0);
+    CHECK(lines[0].rfind("# frostbyte-log v3 robot=robot_b source=robot seed=- build=deadbee", 0) == 0);
     CHECK(lines[1] == logfmt::columns);
     int columns = 1;
     for (const char c : std::string(logfmt::columns))
@@ -205,8 +205,8 @@ TEST_CASE("Logger: 60-s-Lauf, alle 20 ms eine Zeile, Verbraucher alle 50 ms -> 3
             std::fclose(f);
         }
     }
-    CHECK(lines[2].rfind("0.000,runner,", 0) == 0);
-    CHECK(lines.back().rfind("59.980,runner,", 0) == 0);
+    CHECK(lines[2].rfind("0.000,robot_b,", 0) == 0);
+    CHECK(lines.back().rfind("59.980,robot_b,", 0) == 0);
 }
 
 TEST_CASE("LogCadence: jeder zweite 10-ms-Takt (20 ms, docs/log_format.md)") {
@@ -218,7 +218,7 @@ TEST_CASE("LogCadence: jeder zweite 10-ms-Takt (20 ms, docs/log_format.md)") {
 
 TEST_CASE("Logger: jeder Lauf bekommt eine eigene Datei mit Kopfzeile, t_s beginnt wieder bei 0") {
     hal::MemoryLogSink sink;
-    Logger<16> log("stacker", "abc");
+    Logger<16> log("robot_a", "abc");
     REQUIRE(log.open(sink));
     LogRecord a = record_at(0.0);
     a.new_run = true;  // erste Zeile des ersten Laufs: keine zweite Datei
@@ -239,7 +239,7 @@ TEST_CASE("Logger: jeder Lauf bekommt eine eigene Datei mit Kopfzeile, t_s begin
     REQUIRE(f0.size() == 2 + 3);
     REQUIRE(f1.size() == 2 + 2);
     for (const auto* f : {&f0, &f1}) {
-        CHECK((*f)[0].rfind("# frostbyte-log v2 robot=stacker source=robot seed=- build=abc", 0) == 0);
+        CHECK((*f)[0].rfind("# frostbyte-log v3 robot=robot_a source=robot seed=- build=abc", 0) == 0);
         CHECK((*f)[1] == logfmt::columns);
     }
     CHECK(f0.back().rfind("59.980,", 0) == 0);
@@ -249,7 +249,7 @@ TEST_CASE("Logger: jeder Lauf bekommt eine eigene Datei mit Kopfzeile, t_s begin
 
 TEST_CASE("Logger: Lauf-Beginn im selben drain-Aufruf wie die Zeilen davor teilt sauber") {
     hal::MemoryLogSink sink;
-    Logger<16> log("runner", "abc");
+    Logger<16> log("robot_b", "abc");
     REQUIRE(log.open(sink));
     REQUIRE(log.record(record_at(1.0)));
     LogRecord b = record_at(0.0);
@@ -264,7 +264,7 @@ TEST_CASE("Logger: Lauf-Beginn im selben drain-Aufruf wie die Zeilen davor teilt
 
 TEST_CASE("Logger: neue Datei geht nicht (Karte voll) -> Zeile wird als verloren gemeldet, Logger macht weiter") {
     hal::MemoryLogSink sink;
-    Logger<16> log("runner", "abc");
+    Logger<16> log("robot_b", "abc");
     REQUIRE(log.open(sink));
     REQUIRE(log.record(record_at(1.0)));
     log.drain(sink);

@@ -243,12 +243,12 @@ RouteCmd parse_simple(const Tokens& t, std::size_t from, const RouteNames& names
             if (dot == std::string::npos)
                 throw Fail{"wait_for: erwartet <robot>.<name>"};
             const std::string r = ev.substr(0, dot);
-            if (r == "stacker")
-                c.robot = RouteRobot::stacker;
-            else if (r == "runner")
-                c.robot = RouteRobot::runner;
+            if (r == "robot_a")
+                c.robot = RouteRobot::robot_a;
+            else if (r == "robot_b")
+                c.robot = RouteRobot::robot_b;
             else
-                throw Fail{"wait_for: Roboter '" + r + "' unbekannt (stacker oder runner)"};
+                throw Fail{"wait_for: Roboter '" + r + "' unbekannt (robot_a oder robot_b)"};
             ev = ev.substr(dot + 1);
         }
         const bool ok = !ev.empty() && std::all_of(ev.begin(), ev.end(), [](char ch) {
@@ -498,9 +498,9 @@ std::string route_to_cpp(const std::vector<RouteCmd>& cmds, const std::string& s
               : c.on_timeout == RouteOnTimeout::abort ? "abort"
                                                       : "skip")
           << ", .robot = RouteRobot::"
-          << (c.robot == RouteRobot::stacker  ? "stacker"
-              : c.robot == RouteRobot::runner ? "runner"
-                                              : "none")
+          << (c.robot == RouteRobot::robot_a   ? "robot_a"
+              : c.robot == RouteRobot::robot_b ? "robot_b"
+                                               : "none")
           << "},\n";
     }
     o << "};\n\ninline constexpr int " << symbol << "Len = " << cmds.size()

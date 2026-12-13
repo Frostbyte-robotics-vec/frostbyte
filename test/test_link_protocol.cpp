@@ -68,16 +68,16 @@ LinkConfig fast_cfg() {
     return c;
 }
 
-// Zwei Endpunkte (Stacker, Runner) über zwei Kanäle; ein Schritt = 1 ms.
+// Zwei Endpunkte (Roboter A, Roboter B) über zwei Kanäle; ein Schritt = 1 ms.
 struct Pair {
-    LinkEndpoint a;  // Stacker
-    LinkEndpoint b;  // Runner
+    LinkEndpoint a;  // Roboter A
+    LinkEndpoint b;  // Roboter B
     Wire ab;
     Wire ba;
     std::uint32_t now_ms = 1000;
 
     explicit Pair(std::uint64_t seed, LinkConfig cfg = fast_cfg(), std::uint8_t sa = 11, std::uint8_t sb = 22)
-        : a(LinkRobot::stacker, sa, cfg), b(LinkRobot::runner, sb, cfg), ab(seed), ba(seed ^ 0x9E3779B97F4A7C15ull) {}
+        : a(LinkRobot::robot_a, sa, cfg), b(LinkRobot::robot_b, sb, cfg), ab(seed), ba(seed ^ 0x9E3779B97F4A7C15ull) {}
 
     void pump(LinkEndpoint& from, Wire& wire) {
         std::uint8_t buf[LinkFrame::max_wire_size];
@@ -107,7 +107,7 @@ TEST_CASE("Frame: alle Arten gehen hin und zurück") {
 
     LinkFrame st;
     st.kind = LinkFrame::Kind::status;
-    st.sender = LinkRobot::runner;
+    st.sender = LinkRobot::robot_b;
     st.session = 7;
     st.seq = 513;
     st.status = {42, LinkStatus::has_pin};
@@ -116,7 +116,7 @@ TEST_CASE("Frame: alle Arten gehen hin und zurück") {
     LinkFrame out;
     REQUIRE(LinkFrame::decode(buf, n, out));
     CHECK(out.kind == LinkFrame::Kind::status);
-    CHECK(out.sender == LinkRobot::runner);
+    CHECK(out.sender == LinkRobot::robot_b);
     CHECK(out.session == 7);
     CHECK(out.seq == 513);
     CHECK(out.status.route_step == 42);
@@ -300,8 +300,8 @@ TEST_CASE("Signal: ungültiger Name und volle Warteschlange werden abgelehnt und
 
 TEST_CASE("Signal: Neustart des Senders — Bestätigung der alten Sitzung zählt nicht") {
     LinkConfig cfg = fast_cfg();
-    LinkEndpoint old_sender(LinkRobot::stacker, 5, cfg);
-    LinkEndpoint peer(LinkRobot::runner, 9, cfg);
+    LinkEndpoint old_sender(LinkRobot::robot_a, 5, cfg);
+    LinkEndpoint peer(LinkRobot::robot_b, 9, cfg);
     std::uint8_t buf[LinkFrame::max_wire_size];
     std::size_t n = 0;
     REQUIRE(old_sender.send_signal("go", 1000));
@@ -311,7 +311,7 @@ TEST_CASE("Signal: Neustart des Senders — Bestätigung der alten Sitzung zähl
     std::size_t ack_n = 0;
     REQUIRE(peer.next_frame(1001, ack_for_old, ack_n));  // Bestätigung (Sitzung 5, Nummer 0)
 
-    LinkEndpoint rebooted(LinkRobot::stacker, 6, cfg);  // neue Sitzung, Nummer fängt wieder bei 0 an
+    LinkEndpoint rebooted(LinkRobot::robot_a, 6, cfg);  // neue Sitzung, Nummer fängt wieder bei 0 an
     REQUIRE(rebooted.send_signal("go", 2000));
     rebooted.on_bytes(ack_for_old, ack_n, 2001);
     CHECK(rebooted.pending_signals() == 1);
@@ -340,7 +340,7 @@ TEST_CASE("Status und Goal-Stand: der Partner sieht den neuesten Wert, ältere F
     // Ein älteres Status-Frame (kleinere Nummer, gleiche Sitzung) kommt verspätet an: ignorieren.
     LinkFrame old;
     old.kind = LinkFrame::Kind::status;
-    old.sender = LinkRobot::stacker;
+    old.sender = LinkRobot::robot_a;
     old.session = 11;
     old.seq = 0;
     old.status = {1, 0};
@@ -352,12 +352,12 @@ TEST_CASE("Status und Goal-Stand: der Partner sieht den neuesten Wert, ältere F
 
 TEST_CASE("Neustart des Partners mit gleicher Sitzungsnummer: nach Funkstille zählt der Status wieder") {
     LinkConfig cfg = fast_cfg();
-    LinkEndpoint peer(LinkRobot::runner, 9, cfg);
+    LinkEndpoint peer(LinkRobot::robot_b, 9, cfg);
     std::uint8_t buf[LinkFrame::max_wire_size];
     auto status_frame = [&](std::uint16_t seq, std::uint8_t step) {
         LinkFrame f;
         f.kind = LinkFrame::Kind::status;
-        f.sender = LinkRobot::stacker;
+        f.sender = LinkRobot::robot_a;
         f.session = 4;
         f.seq = seq;
         f.status = {step, 0};
@@ -392,7 +392,7 @@ TEST_CASE("Fremde und eigene Frames werden gezählt, nicht verarbeitet") {
     std::uint8_t buf[LinkFrame::max_wire_size];
     LinkFrame f;
     f.kind = LinkFrame::Kind::signal;
-    f.sender = LinkRobot::stacker;  // an a geschickt, der selbst Stacker ist: Echo
+    f.sender = LinkRobot::robot_a;  // an a geschickt, der selbst Roboter A ist: Echo
     std::strcpy(f.name, "echo");
     const std::size_t n = f.encode(buf);
     p.a.on_bytes(buf, n, p.now_ms);
@@ -405,12 +405,12 @@ TEST_CASE("Fremde und eigene Frames werden gezählt, nicht verarbeitet") {
 }
 
 TEST_CASE("Gesehene Signale: Tabelle voll → weitere werden gezählt, nicht überschrieben") {
-    LinkEndpoint e(LinkRobot::runner, 1, fast_cfg());
+    LinkEndpoint e(LinkRobot::robot_b, 1, fast_cfg());
     std::uint8_t buf[LinkFrame::max_wire_size];
     for (std::size_t i = 0; i < LinkEndpoint::max_seen + 3; ++i) {
         LinkFrame f;
         f.kind = LinkFrame::Kind::signal;
-        f.sender = LinkRobot::stacker;
+        f.sender = LinkRobot::robot_a;
         f.session = 3;
         f.seq = static_cast<std::uint16_t>(i);
         std::snprintf(f.name, sizeof f.name, "n%zu", i);
@@ -458,7 +458,7 @@ std::vector<RouteCmd> wait_route(const char* name) {
     RouteCmd w;
     w.op = RouteOp::wait_for;
     std::strncpy(w.name, name, sizeof w.name - 1);
-    w.robot = RouteRobot::stacker;
+    w.robot = RouteRobot::robot_a;
     w.line = 1;
     RouteCmd e;
     e.op = RouteOp::end_hold;

@@ -7,8 +7,8 @@
 #include <ostream>
 #include <stdexcept>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/log_format.hpp"
 #include "estimation/mcl_localizer.hpp"
 #include "sim/json.hpp"
@@ -32,8 +32,8 @@ namespace {
 constexpr double pi = 3.14159265358979323846;
 
 // D-22: Partikelzahl des Filters in der Simulation = config/ (beide Roboter gleich, sonst müsste der Typ je Roboter wechseln).
-constexpr int kSimParticles = config::stacker::mcl_particles;
-static_assert(config::runner::mcl_particles == kSimParticles, "mcl_particles muss in beiden Robotern gleich sein");
+constexpr int kSimParticles = config::robot_a::mcl_particles;
+static_assert(config::robot_b::mcl_particles == kSimParticles, "mcl_particles muss in beiden Robotern gleich sein");
 
 int positive_ms(const Json& welt, const char* key) {
     const double v = welt.at(key).as_number();
@@ -280,8 +280,8 @@ void distance_scene(const ObjectField& objects, const RobotRun& other, std::vect
 
 }  // namespace
 
-SimConfig load_config(const std::string& params_path, const std::string& field_path, const std::string& stacker_route,
-                      const std::string& runner_route, const std::string& noise_profile) {
+SimConfig load_config(const std::string& params_path, const std::string& field_path, const std::string& robot_a_route,
+                      const std::string& robot_b_route, const std::string& noise_profile) {
     const Json params = load_json_file(params_path);
     const Json field = load_json_file(field_path);
     const Json& welt = params.at("welt");
@@ -317,27 +317,27 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
             RouteResult parsed = parse_route(text, *names);
             if (!parsed.ok())
                 throw std::runtime_error(route + ": " + parsed.error);
-            // Der Parser kennt den Roboter nicht (ADR-023): toggle gibt es nur am Runner.
+            // Der Parser kennt den Roboter nicht (ADR-023): toggle gibt es nur am Roboter B.
             for (const RouteCmd& c : parsed.cmds)
-                if (c.op == RouteOp::toggle && self != RouteRobot::runner)
+                if (c.op == RouteOp::toggle && self != RouteRobot::robot_b)
                     throw std::runtime_error(route + ": Zeile " + std::to_string(c.line) +
-                                             ": toggle gibt es nur am Runner");
+                                             ": toggle gibt es nur am Roboter B");
             r.cmds = std::move(parsed.cmds);
         }
         r.drive = load_drive_params(params, name);
         r.sensors = load_sensor_params(params, name, cfg.noise_profile);
         // Fusionswerte wie am Roboter (D-20). Der Schalter bleibt in sim_params.json und hängt nicht an sensors.has_gps
         // (beide Roboter haben heute kein GPS; die Sim-Zahlen aus SIM-44/SIM-46 setzen die Fusion voraus).
-        r.sensors.fusion.params = self == RouteRobot::stacker ? config::stacker::localization.gps.fusion
-                                                              : config::runner::localization.gps.fusion;
+        r.sensors.fusion.params = self == RouteRobot::robot_a ? config::robot_a::localization.gps.fusion
+                                                              : config::robot_b::localization.gps.fusion;
         r.faults = load_fault_params(params, name, cfg.schritt_ms);
         const Json& umriss = params.at("roboter").at(name).at("umriss_in");
         r.length_in = umriss.at("laenge").as_number();
         r.width_in = umriss.at("breite").as_number();
         return r;
     };
-    cfg.stacker = robot("stacker", RouteRobot::stacker, "START_STACKER", stacker_route);
-    cfg.runner = robot("runner", RouteRobot::runner, "START_RUNNER", runner_route);
+    cfg.robot_a = robot("robot_a", RouteRobot::robot_a, "START_ROBOT_A", robot_a_route);
+    cfg.robot_b = robot("robot_b", RouteRobot::robot_b, "START_ROBOT_B", robot_b_route);
     // Spielzustand (SIM-22, ADR-032) nur, wenn eine Route Aufnahme oder Zyklen hat und das Feld Goals kennt: sonst bleiben
     // intake/cycle Platzhalter und sim_params.json braucht weder ereignisse noch spiel.
     const auto uses_game = [](const RobotSetup& r) {
@@ -346,7 +346,7 @@ SimConfig load_config(const std::string& params_path, const std::string& field_p
                 return true;
         return false;
     };
-    if (uses_game(cfg.stacker) || uses_game(cfg.runner))
+    if (uses_game(cfg.robot_a) || uses_game(cfg.robot_b))
         add_route_goals(params, field, cfg.game);
     return cfg;
 }
@@ -370,19 +370,19 @@ std::vector<std::string> load_route(const std::string& path) {
     return lines;
 }
 
-RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stacker_csv, std::ostream& runner_csv) {
+RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& robot_a_csv, std::ostream& robot_b_csv) {
     Rng rng(seed);  // leitet je Roboter einen eigenen Seed für die Sensormodelle ab
-    RobotLog stacker_log(cfg.stacker, seed, cfg.build, stacker_csv);
-    RobotLog runner_log(cfg.runner, seed, cfg.build, runner_csv);
-    RobotRun runs[2] = {RobotRun(cfg.stacker, rng.next()), RobotRun(cfg.runner, rng.next())};
-    RobotLog* logs[2] = {&stacker_log, &runner_log};
+    RobotLog robot_a_log(cfg.robot_a, seed, cfg.build, robot_a_csv);
+    RobotLog robot_b_log(cfg.robot_b, seed, cfg.build, robot_b_csv);
+    RobotRun runs[2] = {RobotRun(cfg.robot_a, rng.next()), RobotRun(cfg.robot_b, rng.next())};
+    RobotLog* logs[2] = {&robot_a_log, &robot_b_log};
     // Eigene Zufallsströme des Spiels, nach den Sensor-Seeds gezogen: die Posen bleiben mit und ohne Spielzustand gleich.
     ObjectField objects = cfg.objects;  // Zustand der Objekte gehört zum Lauf, cfg bleibt unverändert
     std::optional<Game> game;
     if (cfg.game.enabled()) {
-        const std::uint64_t seed_stacker = rng.next();
-        const std::uint64_t seed_runner = rng.next();
-        game.emplace(cfg.game, seed_stacker, seed_runner, match_ms);
+        const std::uint64_t seed_robot_a = rng.next();
+        const std::uint64_t seed_robot_b = rng.next();
+        game.emplace(cfg.game, seed_robot_a, seed_robot_b, match_ms);
     }
 
     RunResult result;
@@ -418,7 +418,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             lp.imu2.imu.resolution_deg = s.faults.imu_aufloesung_deg;
             r.loc_sensors.emplace(lp, odo_p, s.sensors.noise_scale, r.sensor_seed);
             const frostbyte::LocalizationConfig& robot_loc =
-                s.self == RouteRobot::stacker ? config::stacker::localization : config::runner::localization;
+                s.self == RouteRobot::robot_a ? config::robot_a::localization : config::robot_b::localization;
             r.loc.emplace(sim_localization_config(robot_loc, lp, s.drive.spurbreite_in, s.sensors.fusion.enabled,
                                                   cfg.steuer_ms / 1000.0));
             if (!r.loc->ready())
@@ -448,7 +448,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
             // (sensoren.distanz.aktiv). Der Strahl sieht Wände, stehende Feldobjekte und den anderen Roboter (wahre Lage).
             r.wall.loc = r.loc ? &*r.loc : nullptr;
             const DistanceConfig& robot_dist =
-                r.setup.self == RouteRobot::stacker ? config::stacker::distance : config::runner::distance;
+                r.setup.self == RouteRobot::robot_a ? config::robot_a::distance : config::robot_b::distance;
             r.wall.cfg = sim_distance_config(robot_dist, r.setup.sensors.distance);
             r.wall.half_field_in = cfg.field_in / 2.0;
             if (r.setup.sensors.distance.enabled) {
@@ -470,7 +470,7 @@ RunResult run_match(const SimConfig& cfg, std::uint64_t seed, std::ostream& stac
                 if (!r.loc || !r.dist)
                     throw std::runtime_error("mcl: braucht sensoren.lokalisierung.aktiv und sensoren.distanz.aktiv");
                 frostbyte::MclConfig mc =
-                    r.setup.self == RouteRobot::stacker ? config::stacker::mcl : config::runner::mcl;
+                    r.setup.self == RouteRobot::robot_a ? config::robot_a::mcl : config::robot_b::mcl;
                 mc.enabled = true;
                 if (!frostbyte::mcl_config_valid(mc))
                     throw std::runtime_error("mcl: config/ mcl ungueltig");

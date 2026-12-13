@@ -1,7 +1,7 @@
 # SIM-52: frostbyte_sim --gains. Leere Überschreibung = byte-gleich zu ohne --gains; geänderte Werte = andere Logs;
 # Tippfehler in der Datei = Fehler (Exit != 0).
 # Aufruf: cmake -DSIM=<frostbyte_sim> -DFIXTURES=<test/fixtures> -DOUT=<Arbeitsordner> -P cli_gains.cmake
-set(ARGS --stacker "${FIXTURES}/route_meet_stacker.route" --runner "${FIXTURES}/route_meet_runner.route"
+set(ARGS --robot-a "${FIXTURES}/route_meet_robot_a.route" --robot-b "${FIXTURES}/route_meet_robot_b.route"
          --params "${FIXTURES}/sim_params_min.json" --field "${FIXTURES}/field_route.json" --noise realistic
          --runs 2 --seed 3)
 
@@ -44,7 +44,7 @@ same(plain turn FALSE)
 
 # D-16: Bremsmodus off = wie bisher, hold = andere Logs (sim_params_brake.json hat die Bremswerte).
 # Eine Drehung auf leerem Feld: nach done rollt der Roboter ohne Bremse nach (nach einer Fahrt steht er oft schon).
-set(ARGS --stacker "${FIXTURES}/turn_short.route" --runner "${FIXTURES}/empty.route"
+set(ARGS --robot-a "${FIXTURES}/turn_short.route" --robot-b "${FIXTURES}/empty.route"
          --params "${FIXTURES}/sim_params_brake.json" --field "${FIXTURES}/field_drive.json" --noise realistic
          --runs 2 --seed 3)
 run(bplain)
@@ -58,7 +58,7 @@ endforeach()
 same(bplain boff TRUE)
 same(bplain bhold FALSE)
 
-file(WRITE "${OUT}/typo.json" "{\"stacker\": {\"angular\": {\"kP\": 1}}}")
+file(WRITE "${OUT}/typo.json" "{\"robot_a\": {\"angular\": {\"kP\": 1}}}")
 run(typo --gains "${OUT}/typo.json")
 if(rc_typo EQUAL 0)
     message(FATAL_ERROR "typo: Tippfehler in --gains wurde nicht gemeldet")

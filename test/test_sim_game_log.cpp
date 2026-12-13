@@ -176,14 +176,14 @@ TEST_CASE("Welt: Roboter im Midfield bringt 8 in beiden Logs, Besitz steht in ha
     }
     g.goals.push_back(GoalState{Zone::red_quadrant, ToggleColor::red, {}});
     g.cycles.push_back({5000, 0, 0, 0, Source::loader});
-    // Der Stacker steht laut field_min.json bei (-60, 12.5) und fährt nicht: das Midfield um diesen Punkt zählt ihn.
+    // Der Roboter A steht laut field_min.json bei (-60, 12.5) und fährt nicht: das Midfield um diesen Punkt zählt ihn.
     g.midfield = MidfieldSpec{true, -60.0, 12.5, 48.0};
     std::ostringstream s, r;
     run_match(cfg, 1, s, r);
     CHECK(std::stoi(score_column(s.str()).front()) == 8);
     CHECK(std::stoi(score_column(r.str()).front()) == 8);
     CHECK(std::stoi(score_column(s.str()).back()) == 18);  // 8 + Pin(rot, gelb) im roten Goal bei Toggle rot
-    // Besitz: Pin in der Hand des Stackers ab 5 s (has_pin = 1), beim Runner nie
+    // Besitz: Pin in der Hand des RobotAs ab 5 s (has_pin = 1), beim Roboter B nie
     const auto held = [](const std::string& csv, const std::string& col) {
         std::vector<std::string> out;
         std::istringstream in(csv);
@@ -209,12 +209,12 @@ TEST_CASE("Welt: Roboter im Midfield bringt 8 in beiden Logs, Besitz steht in ha
         }
         return out;
     };
-    const auto stacker_pin = held(s.str(), "has_pin");
-    const auto runner_pin = held(r.str(), "has_pin");
-    REQUIRE(stacker_pin.size() == runner_pin.size());
-    CHECK(stacker_pin.front() == "0");
-    CHECK(stacker_pin[251] == "1");  // t = 5.020 s bei log_ms = 20
-    CHECK(stacker_pin.back() == "0");
-    for (const std::string& v : runner_pin)
+    const auto robot_a_pin = held(s.str(), "has_pin");
+    const auto robot_b_pin = held(r.str(), "has_pin");
+    REQUIRE(robot_a_pin.size() == robot_b_pin.size());
+    CHECK(robot_a_pin.front() == "0");
+    CHECK(robot_a_pin[251] == "1");  // t = 5.020 s bei log_ms = 20
+    CHECK(robot_a_pin.back() == "0");
+    for (const std::string& v : robot_b_pin)
         CHECK(v == "0");
 }

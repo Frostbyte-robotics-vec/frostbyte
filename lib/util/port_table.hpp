@@ -5,7 +5,7 @@
 #include "util/port_check.hpp"
 
 // Port-Tabelle (F-07): Pruefungen fuer die Eintraege in config/ (PortExpect, gleiche Struktur wie bei port_check). Die Werte selbst
-// stehen nur in config/stacker.hpp und config/runner.hpp, die Begruendung in docs/ports.md. Ein Port, der noch nicht
+// stehen nur in config/robot_a.hpp und config/robot_b.hpp, die Begruendung in docs/ports.md. Ein Port, der noch nicht
 // feststeht (weder CAD noch Bench-Test), bleibt unassigned_port und ist dort als TODO(HW) markiert; geraten wird nichts.
 namespace frostbyte {
 

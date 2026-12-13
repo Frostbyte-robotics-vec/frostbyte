@@ -82,7 +82,7 @@ private:
 struct MechanismParams {
     JointParams lift;
     HeightMap height;
-    bool has_arm = false;  // nur der Stacker hat einen Arm
+    bool has_arm = false;  // nur der Roboter A hat einen Arm
     JointParams arm;
     ClawParams claw;
 };

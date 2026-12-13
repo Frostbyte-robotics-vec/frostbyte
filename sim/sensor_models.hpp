@@ -20,7 +20,7 @@ namespace frostbyte::sim {
 // bit-gleich (kein log/cos wie bei Box-Muller). Werte liegen in [-6, 6].
 double gauss(Rng& rng);
 
-// Tracking-Rad (Stacker) bzw. Antriebsencoder (Runner): Wegmessung mit festem Skalierungsfehler und Rauschen je Takt.
+// Tracking-Rad (Roboter A) bzw. Antriebsencoder (Roboter B): Wegmessung mit festem Skalierungsfehler und Rauschen je Takt.
 struct OdometryParams {
     double scale_error = 0.0;  // Betrag, Vorzeichen wird je Lauf gezogen (0.005 = 0,5 %)
     double sigma_in_per_tick = 0.0;

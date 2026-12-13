@@ -37,11 +37,11 @@ class TestLogparse(unittest.TestCase):
         self.assertGreater(res["ok"], 30)
 
     def test_generierte_logs(self):
-        sim = mtl.make_log("stacker", "sim", seed=5)
-        rob = mtl.make_log("stacker", "robot", seed=5)
+        sim = mtl.make_log("robot_a", "sim", seed=5)
+        rob = mtl.make_log("robot_a", "robot", seed=5)
         res = run_js(f"""
 const a = FBLog.parseLog({json.dumps(sim)}), b = FBLog.parseLog({json.dumps(rob)});
-const A = a.robots.stacker, B = b.robots.stacker;
+const A = a.robots.robot_a, B = b.robots.robot_a;
 JSON.stringify({{
   warn: a.warnings.concat(b.warnings), na: A.n, nb: B.n, src: [a.meta.source, b.meta.source],
   txB: Array.from(B.num.tx_in).every(Number.isNaN), txA: Array.from(A.num.tx_in).some(Number.isNaN),

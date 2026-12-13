@@ -2,7 +2,7 @@
 """Fasst die Läufe von frostbyte_sim zusammen (SIM-06).
 
   python3 tools/sim_report.py out/sim/ [--summary summary.json] [--html report.html]
-                              [--stacker-route routes/skills_stacker.route] [--runner-route routes/skills_runner.route]
+                              [--robot-a-route routes/skills_robot_a.route] [--robot-b-route routes/skills_robot_b.route]
 
 Liest DIR/run<NNN>_<roboter>.csv (Log-Format v1 oder v2, docs/log_format.md), schreibt summary.json und einen HTML-Bericht
 (P10/Median/P90 je Kennzahl und Roboter). Exit-Code 1 bei Regelverstoß (RULE:… im Log) oder wenn der P10 des Allianz-Punktestands unter
@@ -197,12 +197,12 @@ def main(argv):
     ap.add_argument("dir")
     ap.add_argument("--summary")
     ap.add_argument("--html")
-    ap.add_argument("--stacker-route")
-    ap.add_argument("--runner-route")
+    ap.add_argument("--robot-a-route")
+    ap.add_argument("--robot-b-route")
     a = ap.parse_args(argv)
     summary = summarize(a.dir)
     targets = {}
-    for robot, path in (("stacker", a.stacker_route), ("runner", a.runner_route)):
+    for robot, path in (("robot_a", a.robot_a_route), ("robot_b", a.robot_b_route)):
         t = route_target(path) if path else None
         if t is not None:
             targets[robot] = t

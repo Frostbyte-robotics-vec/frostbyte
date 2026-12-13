@@ -3,7 +3,7 @@
 #include "core/units.hpp"
 #include "estimation/pose.hpp"
 
-// Odometrie Stacker (D-02): zwei Tracking-Räder (parallel und quer) plus IMU-Heading.
+// Odometrie Roboter A (D-02): zwei Tracking-Räder (parallel und quer) plus IMU-Heading.
 // Konventionen wie im Feldplan: Zoll, Grad, 0° = +x (rote -> blaue Station), gegen den Uhrzeigersinn positiv.
 // Das IMU-Vorzeichen (HAL/config, TODO(HW)) muss schon stimmen, bevor der Wert hier ankommt.
 namespace frostbyte {
@@ -44,7 +44,7 @@ public:
     }
 
     // Überschreibt nur die Pose; Bezugswerte bleiben (anders als reset()). Für den Wand-Reset (D-21) und die
-    // Stacker-Odometrie mit Rückfall (D-08).
+    // Roboter A-Odometrie mit Rückfall (D-08).
     void set_pose(const Pose& pose) {
         pose_ = pose;
         pose_.heading_deg = wrap_deg(pose.heading_deg);

@@ -11,7 +11,7 @@
       "x_in": -30.0,
       "y_in": -30.0,
       "anfahrt_deg": 0,
-      "owner": "stacker"
+      "owner": "robot_a"
     },
     {
       "id": "GOAL_BLUE",
@@ -21,7 +21,7 @@
       "x_in": 30.0,
       "y_in": 30.0,
       "anfahrt_deg": 0,
-      "owner": "runner"
+      "owner": "robot_b"
     }
   ],
   "loader": [
@@ -42,13 +42,13 @@
   ],
   "posen": [
     {
-      "id": "START_STACKER",
+      "id": "START_ROBOT_A",
       "x_in": -20.0,
       "y_in": 0.0,
       "h_deg": 0
     },
     {
-      "id": "START_RUNNER",
+      "id": "START_ROBOT_B",
       "x_in": 20.0,
       "y_in": 0.0,
       "h_deg": 180

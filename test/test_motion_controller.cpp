@@ -3,8 +3,8 @@
 #include <initializer_list>
 #include <limits>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "control/motion_controller.hpp"
 #include "doctest/doctest.h"
 #include "sim/drive.hpp"
@@ -385,7 +385,7 @@ TEST_CASE("Toleranzen in config/ liegen mit Reserve unter den Grenzen der Antrie
     constexpr double cm_per_in = 2.54;
     constexpr double limit_cm = 2.0;
     constexpr double limit_deg = 2.0;
-    for (const MotionConfig& c : {config::stacker::motion, config::runner::motion}) {
+    for (const MotionConfig& c : {config::robot_a::motion, config::robot_b::motion}) {
         CHECK(c.move_tol_in * cm_per_in <= 0.75 * limit_cm);
         CHECK(c.turn_tol_deg <= 0.75 * limit_deg);
         CHECK(c.move_tol_in > 0.0);
@@ -590,7 +590,7 @@ TEST_CASE("Motion D-15: ungültige Profilgrenzen → dieser Befehl fährt wie im
 }
 
 TEST_CASE("Motion D-15: config/ – Standard bleibt pid; im Profilmodus gültige Grenzen und ≥ 2 V Reserve für den PID") {
-    for (const MotionConfig& c : {config::stacker::motion, config::runner::motion}) {
+    for (const MotionConfig& c : {config::robot_a::motion, config::robot_b::motion}) {
         CHECK(c.mode == MotionMode::pid);
         const double ff_peak =
             c.ff_ks_v + c.ff_kv_v_per_in_s * c.profile_v_max_in_s + c.ff_ka_v_per_in_s2 * c.profile_a_max_in_s2;

@@ -19,7 +19,7 @@ COLUMNS_V1 = (
 ).split(",")
 DISTANCE_COLUMNS = ["d_front_in", "d_back_in", "d_left_in", "d_right_in"]  # v2 (D-27): hinter event angehängt
 COLUMNS = COLUMNS_V1 + DISTANCE_COLUMNS  # aktuelle Version (v2)
-COLUMNS_BY_VERSION = {1: COLUMNS_V1, 2: COLUMNS}
+COLUMNS_BY_VERSION = {1: COLUMNS_V1, 2: COLUMNS, 3: COLUMNS}
 SERIES = ["cpu_ms", "batt_v", "temp_max_c", "lift_deg", "lift_set_deg", "arm_deg", "arm_set_deg", "claw_in", "score",
           "g_err_in", "h_deg", "d_front_in", "d_back_in", "d_left_in", "d_right_in"]
 
@@ -37,7 +37,7 @@ def read_log(path):
             if first.startswith("# frostbyte-log v%d " % v):
                 version = v
         if version is None:
-            raise LogError("Kopfzeile fehlt oder ist weder Log v1 noch v2: %r" % first[:60])
+            raise LogError("Kopfzeile fehlt oder ist weder Log v1, v2 noch v3: %r" % first[:60])
         columns = COLUMNS_BY_VERSION[version]
         head = dict(p.split("=", 1) for p in first.split()[3:] if "=" in p)
         head["version"] = version

@@ -1,16 +1,16 @@
 {
-  "_hinweis": "Testfeld mit einem Cup direkt vor dem Stacker und einem weit weg (SIM-30), unabhängig von field/field.json.",
+  "_hinweis": "Testfeld mit einem Cup direkt vor dem Roboter A und einem weit weg (SIM-30), unabhängig von field/field.json.",
   "version": 1,
   "feld_in": 144,
   "posen": [
     {
-      "id": "START_STACKER",
+      "id": "START_ROBOT_A",
       "x_in": -40.0,
       "y_in": 0.0,
       "h_deg": 0
     },
     {
-      "id": "START_RUNNER",
+      "id": "START_ROBOT_B",
       "x_in": 40.0,
       "y_in": 60.0,
       "h_deg": 180

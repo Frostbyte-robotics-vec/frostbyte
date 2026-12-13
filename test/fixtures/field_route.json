@@ -10,8 +10,8 @@
     { "id": "TOGGLE_T", "x_in": 30.0, "y_in": 30.0 }
   ],
   "posen": [
-    { "id": "START_STACKER", "x_in": -20.0, "y_in": 0.0, "h_deg": 0 },
-    { "id": "START_RUNNER", "x_in": 20.0, "y_in": 0.0, "h_deg": 180 },
+    { "id": "START_ROBOT_A", "x_in": -20.0, "y_in": 0.0, "h_deg": 0 },
+    { "id": "START_ROBOT_B", "x_in": 20.0, "y_in": 0.0, "h_deg": 180 },
     { "id": "NOWHERE", "x_in": null, "y_in": null, "h_deg": null }
   ]
 }

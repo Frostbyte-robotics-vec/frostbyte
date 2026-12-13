@@ -2,7 +2,7 @@
    Spalten nur nach Namen, leere Zelle = NaN, Zeilen nach robot-Spalte gruppiert, Abtasten nach t_s. */
 var FBLog = (function () {
   'use strict';
-  var VERSION = 2;  // neueste bekannte Version; v1 (ohne Distanzspalten) wird ohne Warnung gelesen
+  var VERSION = 3;  // neueste bekannte Version; v1 (ohne Distanzspalten) und v2 werden ohne Warnung gelesen
   var NUM = ['t_s', 'x_in', 'y_in', 'h_deg', 'gx_in', 'gy_in', 'gh_deg', 'g_err_in', 'tx_in', 'ty_in', 'th_deg',
     'lift_deg', 'arm_deg', 'claw_in', 'lift_set_deg', 'arm_set_deg', 'has_cup', 'has_pin', 'pin_yellow_up', 'score',
     'cpu_ms', 'batt_v', 'temp_max_c', 'd_front_in', 'd_back_in', 'd_left_in', 'd_right_in'];
@@ -31,7 +31,7 @@ var FBLog = (function () {
       else if (meta.version < 1 || meta.version > VERSION) warnings.push('Log-Format v' + meta.version + ', Viewer kennt v' + VERSION + ' – Werte evtl. falsch');
       li = 1;
     } else if (lines.length) {
-      warnings.push('Keine Kopfzeile „# frostbyte-log v2 …“');
+      warnings.push('Keine Kopfzeile „# frostbyte-log v3 …“');
     }
     if (li >= lines.length) { warnings.push('Datei leer oder ohne Spaltenzeile'); return { meta: meta, robots: {}, warnings: warnings }; }
     var cols = lines[li].split(',').map(function (c) { return c.trim(); });

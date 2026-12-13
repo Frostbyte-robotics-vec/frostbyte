@@ -50,7 +50,7 @@ const char* op_text(RouteOp op) {
 
 int now_ms(double now_s) { return static_cast<int>(std::llround(now_s * 1000.0)); }
 
-const char* robot_text(RouteRobot r) { return r == RouteRobot::stacker ? "stacker" : "runner"; }
+const char* robot_text(RouteRobot r) { return r == RouteRobot::robot_a ? "robot_a" : "robot_b"; }
 
 }  // namespace
 

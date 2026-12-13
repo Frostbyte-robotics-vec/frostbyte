@@ -5,14 +5,14 @@ Gleicher Seed = byte-gleiche Dateien.
 
     python3 tools/viewer/make_test_logs.py --out out/viewer_test/ [--seed 1]
 
-Schreibt sim_stacker.csv, sim_runner.csv (source=sim) und robot_stacker.csv (source=robot, mit Drift).
+Schreibt sim_robot_a.csv, sim_robot_b.csv (source=sim) und robot_robot_a.csv (source=robot, mit Drift).
 """
 import argparse
 import math
 import random
 from pathlib import Path
 
-VERSION = 2
+VERSION = 3
 DT_S = 0.02
 MATCH_S = 60.0
 BUILD = "testlog"
@@ -27,12 +27,12 @@ COLUMNS = [
 
 # Erfundene Wegpunkte (Zoll, Ursprung Feldmitte) mit Namen für route_step. Keine Feldwahrheit.
 WAYPOINTS = {
-    "stacker": [("START", -48, -48), ("A", -36, -12), ("B", -12, 0), ("C", -36, 30), ("D", -54, 10), ("E", -20, -36)],
-    "runner": [("START", 48, 48), ("A", 36, 12), ("B", 50, -24), ("C", 18, -46), ("D", 24, 30), ("E", 54, 2)],
+    "robot_a": [("START", -48, -48), ("A", -36, -12), ("B", -12, 0), ("C", -36, 30), ("D", -54, 10), ("E", -20, -36)],
+    "robot_b": [("START", 48, 48), ("A", 36, 12), ("B", 50, -24), ("C", 18, -46), ("D", 24, 30), ("E", 54, 2)],
 }
 
 # Liftwinkel unten/oben wie im Modell tools/viewer/reference/ (nur Darstellung, keine Hardwarewerte).
-LIFT_DEG = {"stacker": (-40.0, 45.0), "runner": (-20.0, 60.0)}
+LIFT_DEG = {"robot_a": (-40.0, 45.0), "robot_b": (-20.0, 60.0)}
 
 # Phasen am Wegpunkt: (Zustand, Dauer s, Lift-Soll als Anteil unten→oben, Arm-Soll Grad, Greifer Zoll)
 PHASES = [
@@ -58,7 +58,7 @@ def simulate(robot, rng):
     """Wahre Bahn: fährt Wegpunkte zyklisch ab, an jedem einen Ablege-Zyklus. Liefert Liste von Takten (dict)."""
     wps = WAYPOINTS[robot]
     x, y = wps[0][1], wps[0][2]
-    h = 45.0 if robot == "stacker" else -135.0   # Grad, 0° = +x (rot → blau), gegen Uhrzeigersinn positiv
+    h = 45.0 if robot == "robot_a" else -135.0   # Grad, 0° = +x (rot → blau), gegen Uhrzeigersinn positiv
     lo, hi = LIFT_DEG[robot]
     lift, arm = lo, 0.0
     claw = 2.0
@@ -88,7 +88,7 @@ def simulate(robot, rng):
         if phase is not None:
             cycle, dur, lift_f, arm_set, claw_set = PHASES[phase]
             lift_set = lo + lift_f * (hi - lo)
-            if cycle == "GREIFEN" and robot == "stacker" and wi % 3 == 0:
+            if cycle == "GREIFEN" and robot == "robot_a" and wi % 3 == 0:
                 has_pin = 1
             phase_t += DT_S
             if phase_t >= dur - 1e-9:
@@ -102,13 +102,13 @@ def simulate(robot, rng):
                 if phase == len(PHASES):
                     phase = None
                     wi = wi % (len(wps) - 1) + 1
-        if robot == "runner":
+        if robot == "robot_b":
             arm_set = None
         lift += (lift_set - lift) * 0.12
         if arm_set is not None:
             arm += (arm_set - arm) * 0.15
         claw += (claw_set - claw) * 0.3
-        if robot == "runner" and abs(t - 41.0) < 1e-9:
+        if robot == "robot_b" and abs(t - 41.0) < 1e-9:
             events.append("BLOCKED")
         out.append(dict(
             t=t, x=x, y=y, h=h, lift=lift, arm=None if arm_set is None else arm, claw=claw,
@@ -171,8 +171,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for name, robot, source in (("sim_stacker", "stacker", "sim"), ("sim_runner", "runner", "sim"),
-                                ("robot_stacker", "stacker", "robot")):
+    for name, robot, source in (("sim_robot_a", "robot_a", "sim"), ("sim_robot_b", "robot_b", "sim"),
+                                ("robot_robot_a", "robot_a", "robot")):
         (out / f"{name}.csv").write_text(make_log(robot, source, a.seed), encoding="utf-8", newline="")
 
 

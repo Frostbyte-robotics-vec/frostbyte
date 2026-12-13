@@ -38,7 +38,7 @@ bool within_rel(double actual, double expected, double rel) { return std::fabs(a
 
 }  // namespace
 
-TEST_CASE("Sensorparameter: Tracking beim Stacker, Encoder beim Runner, Profil skaliert") {
+TEST_CASE("Sensorparameter: Tracking beim Roboter A, Encoder beim Roboter B, Profil skaliert") {
     const Json j = load_json_file(fixtures + "/sim_params_sensors.json");
     const SensorParams a = load_sensor_params(j, "alpha", "harsh");
     CHECK(a.odometry_is_tracking);
@@ -258,10 +258,10 @@ TEST_CASE("Ströme: Modelle beeinflussen sich nicht") {
 
 TEST_CASE("sim_params.json: beide Roboter lassen sich laden (nur Struktur, keine Werte)") {
     const Json j = load_json_file(std::string(FB_ROOT_DIR) + "/sim/sim_params.json");
-    for (const char* robot : {"stacker", "runner"})
+    for (const char* robot : {"robot_a", "robot_b"})
         for (const char* profile : {"none", "realistic", "harsh"})
             CHECK_NOTHROW(load_sensor_params(j, robot, profile));
-    CHECK(load_sensor_params(j, "stacker", "none").odometry_is_tracking);
-    CHECK(load_sensor_params(j, "runner", "none")
-              .odometry_is_tracking);  // D-11: Runner hat Tracking-Räder wie der Stacker
+    CHECK(load_sensor_params(j, "robot_a", "none").odometry_is_tracking);
+    CHECK(load_sensor_params(j, "robot_b", "none")
+              .odometry_is_tracking);  // D-11: Roboter B hat Tracking-Räder wie der Roboter A
 }

@@ -2,8 +2,8 @@
 #include <limits>
 #include <string>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "core/logger.hpp"
 #include "core/units.hpp"
 #include "doctest/doctest.h"
@@ -71,8 +71,8 @@ TEST_CASE("sensors_supported und config: 1 oder 2 Parallelräder, zweites nur mi
     bad.parallel2.y_in = nan_v;
     CHECK_FALSE(Localization(bad).ready());
     CHECK_FALSE(Localization(loc_config(true, yb)).ready());  // beide Räder an derselben Stelle: kein Paar
-    CHECK(config::stacker::localization.parallel2.enabled == (config::stacker::sensors.parallel_count == 2));
-    CHECK(config::runner::localization.parallel2.enabled == (config::runner::sensors.parallel_count == 2));
+    CHECK(config::robot_a::localization.parallel2.enabled == (config::robot_a::sensors.parallel_count == 2));
+    CHECK(config::robot_b::localization.parallel2.enabled == (config::robot_b::sensors.parallel_count == 2));
 }
 
 TEST_CASE("Localization mit einem Parallelrad: Werte des zweiten werden nicht angesehen (bit-gleich)") {

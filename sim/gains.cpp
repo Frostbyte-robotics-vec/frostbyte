@@ -139,27 +139,27 @@ void apply_robot(const Json& j, const std::string& robot, RouteControl& c) {
 
 }  // namespace
 
-void apply_gains(const Json& gains, RouteControl& stacker, RouteControl& runner) {
+void apply_gains(const Json& gains, RouteControl& robot_a, RouteControl& robot_b) {
     require_object(gains, "");
     // Auf Kopien arbeiten: ein Fehler lässt beide Roboter unverändert.
-    RouteControl s = stacker, r = runner;
+    RouteControl s = robot_a, r = robot_b;
     for (std::size_t i = 0; i < gains.size(); ++i) {
         const std::string& key = gains.key(i);
         if (comment(key))
             continue;
-        if (key == "stacker")
+        if (key == "robot_a")
             apply_robot(gains[i], key, s);
-        else if (key == "runner")
+        else if (key == "robot_b")
             apply_robot(gains[i], key, r);
         else
-            throw std::runtime_error("--gains: unbekannter Roboter " + key + " (erlaubt: stacker, runner)");
+            throw std::runtime_error("--gains: unbekannter Roboter " + key + " (erlaubt: robot_a, robot_b)");
     }
-    stacker = s;
-    runner = r;
+    robot_a = s;
+    robot_b = r;
 }
 
-void apply_gains_file(const std::string& path, RouteControl& stacker, RouteControl& runner) {
-    apply_gains(load_json_file(path), stacker, runner);
+void apply_gains_file(const std::string& path, RouteControl& robot_a, RouteControl& robot_b) {
+    apply_gains(load_json_file(path), robot_a, robot_b);
 }
 
 }  // namespace frostbyte::sim

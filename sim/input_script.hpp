@@ -19,8 +19,8 @@ struct VoltRow {
 };
 
 struct InputScript {
-    std::vector<VoltRow> stacker;
-    std::vector<VoltRow> runner;
+    std::vector<VoltRow> robot_a;
+    std::vector<VoltRow> robot_b;
 };
 
 // Wirft std::runtime_error mit Zeilennummer bei jedem Formfehler.

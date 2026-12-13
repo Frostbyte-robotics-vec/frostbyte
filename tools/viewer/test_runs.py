@@ -25,8 +25,8 @@ class ViewerRunsTest(unittest.TestCase):
         line = next(l for l in WORKFLOW.splitlines() if "--out site/viewer/lauf/skills" in l)
         for route in re.findall(r"routes/\S+\.route", line):
             self.assertTrue((ROOT / route).is_file(), route)
-        self.assertIn("--stacker routes/skills_stacker.route", line)
-        self.assertIn("--runner routes/skills_runner.route", line)
+        self.assertIn("--robot-a routes/skills_robot_a.route", line)
+        self.assertIn("--robot-b routes/skills_robot_b.route", line)
 
     def test_workflow_publishes_the_run_list(self):
         self.assertIn("tools/viewer/laeufe.json", WORKFLOW)

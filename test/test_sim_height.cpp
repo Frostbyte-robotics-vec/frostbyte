@@ -41,7 +41,7 @@ SimConfig match_cfg(double top_height_in) {
         m.lift = {0.0, 100.0, 200.0, 0.0};
         m.claw = {4.0, 2.0, 20.0};
     }
-    g.mech[0].height = table(10.0, top_height_in);  // nur der Stacker hat eine Höhentabelle
+    g.mech[0].height = table(10.0, top_height_in);  // nur der Roboter A hat eine Höhentabelle
     g.goals.push_back(GoalState{Zone::red_quadrant, ToggleColor::red, {}});
     g.cycles.push_back({5000, 0, 0, game_max_level, Source::loader});  // Hub ganz nach oben und zurück
     return cfg;
@@ -103,7 +103,7 @@ TEST_CASE("Match: Lift über 50 Zoll meldet RULE:SG3 genau einmal je Überschrei
     std::ostringstream s, r;
     const RunResult res = run_match(cfg, 1, s, r);
     CHECK(count(s.str(), "RULE:SG3") == 1);
-    CHECK(count(r.str(), "RULE:SG3") == 0);  // Runner ohne Höhentabelle: nicht modelliert, nichts erfunden
+    CHECK(count(r.str(), "RULE:SG3") == 0);  // Roboter B ohne Höhentabelle: nicht modelliert, nichts erfunden
     CHECK(res.rule_violations == 1);
 }
 

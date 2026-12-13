@@ -1,4 +1,4 @@
-# frostbyte-linklog v1 robot=stacker role=ping build=abc123
+# frostbyte-linklog v1 robot=robot_a role=ping build=abc123
 seq,t_send_s,rtt_ms
 0,12.000,8
 1,12.050,9

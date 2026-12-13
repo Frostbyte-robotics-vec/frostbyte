@@ -12,7 +12,7 @@
 // `event` an: ohne sie ist eine v2-Zeile byte-gleich zur v1-Zeile.
 namespace frostbyte::logfmt {
 
-constexpr int version = 2;
+constexpr int version = 3;  // v3 (SIM-56): robot=robot_a|robot_b statt stacker|runner; Spalten wie v2
 constexpr std::int64_t no_seed = -1;
 constexpr double none = std::numeric_limits<double>::quiet_NaN();
 constexpr int no_flag = -1;

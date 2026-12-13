@@ -228,11 +228,11 @@ RouteControl test_control() {
     return c;
 }
 
-SimConfig load(const std::string& stacker, const std::string& runner, const char* params = "sim_params_game.json") {
-    SimConfig cfg = load_config(fixtures + "/" + params, fixtures + "/field_game.json", fixtures + "/" + stacker,
-                                fixtures + "/" + runner, "none");
-    cfg.stacker.control = test_control();
-    cfg.runner.control = test_control();
+SimConfig load(const std::string& robot_a, const std::string& robot_b, const char* params = "sim_params_game.json") {
+    SimConfig cfg = load_config(fixtures + "/" + params, fixtures + "/field_game.json", fixtures + "/" + robot_a,
+                                fixtures + "/" + robot_b, "none");
+    cfg.robot_a.control = test_control();
+    cfg.robot_b.control = test_control();
     return cfg;
 }
 
@@ -267,7 +267,7 @@ Rows parse(const std::string& csv) {
 }
 
 struct Run {
-    std::string stacker, runner;
+    std::string robot_a, robot_b;
 };
 
 Run run(const SimConfig& cfg, std::uint64_t seed = 1) {
@@ -302,17 +302,17 @@ bool has(const std::string& text, const std::string& what) { return text.find(wh
 
 TEST_CASE("Routenlauf: der cycle der Route landet nach seiner Dauer im Punktestand beider Logs") {
     const Run r = run(load("game_cycle.route", "empty.route"));
-    const double s = first_score_s(r.stacker);
-    const double q = first_score_s(r.runner);
+    const double s = first_score_s(r.robot_a);
+    const double q = first_score_s(r.robot_b);
     CHECK(s > 0.1);  // Preload: Greifer schließt erst (0,2 s im Test), nicht sofort
     CHECK(s == q);
-    CHECK(max_score(r.stacker) > 0);
-    CHECK(max_score(r.stacker) == max_score(r.runner));
+    CHECK(max_score(r.robot_a) > 0);
+    CHECK(max_score(r.robot_a) == max_score(r.robot_b));
 }
 
 TEST_CASE("Routenlauf: Besitz während des Zyklus, danach nicht mehr") {
     const Run r = run(load("game_cycle.route", "empty.route"));
-    const Rows t = parse(r.stacker);
+    const Rows t = parse(r.robot_a);
     const int pin = t.col("has_pin");
     bool held = false, released = false;
     for (const auto& row : t.r) {
@@ -328,47 +328,47 @@ TEST_CASE("Routenlauf: Besitz während des Zyklus, danach nicht mehr") {
 TEST_CASE("Routenlauf: intake und weitere cycle: drei Teile im Stapel, mehr Punkte als nach einem") {
     const Run one = run(load("game_cycle.route", "empty.route"));
     const Run three = run(load("game_three_cycles.route", "empty.route"));
-    CHECK(max_score(three.stacker) > max_score(one.stacker));
-    CHECK(first_score_s(three.stacker) == first_score_s(one.stacker));  // der erste Zyklus ist derselbe Preload
+    CHECK(max_score(three.robot_a) > max_score(one.robot_a));
+    CHECK(first_score_s(three.robot_a) == first_score_s(one.robot_a));  // der erste Zyklus ist derselbe Preload
 }
 
-TEST_CASE("Routenlauf: der Zyklus des Runners zählt in den Punktestand des Teams (beide Logs gleich)") {
-    const Run r = run(load("empty.route", "game_runner.route"));
-    CHECK(max_score(r.runner) > 0);
-    CHECK(max_score(r.stacker) == max_score(r.runner));
+TEST_CASE("Routenlauf: der Zyklus des RobotBs zählt in den Punktestand des Teams (beide Logs gleich)") {
+    const Run r = run(load("empty.route", "game_robot_b.route"));
+    CHECK(max_score(r.robot_b) > 0);
+    CHECK(max_score(r.robot_a) == max_score(r.robot_b));
 }
 
 TEST_CASE("Routenlauf: Timeout kürzer als der Zyklus: nichts landet im Stapel") {
     const Run r = run(load("game_short_timeout.route", "empty.route"));
-    CHECK(max_score(r.stacker) == 0);
+    CHECK(max_score(r.robot_a) == 0);
 }
 
 TEST_CASE("Routenlauf: fehlgeschlagene Aufnahme meldet failed, on_timeout=abort beendet die Route") {
     const Run r = run(load("game_intake_abort.route", "empty.route", "sim_params_game_pickfail.json"));
-    CHECK(has(r.stacker, "2:intake"));
+    CHECK(has(r.robot_a, "2:intake"));
     // route_step zeigt bei skip und abort dasselbe; der Unterschied ist, dass der Preload-cycle danach nicht mehr läuft.
-    CHECK(max_score(r.stacker) == 0);
+    CHECK(max_score(r.robot_a) == 0);
 }
 
 TEST_CASE("Routenlauf: bei skip läuft die Route nach fehlgeschlagener Aufnahme weiter (der Preload wird gesetzt)") {
     const Run r = run(load("game_fail_skip.route", "empty.route", "sim_params_game_pickfail.json"));
-    CHECK(max_score(r.stacker) > 0);
+    CHECK(max_score(r.robot_a) > 0);
 }
 
 TEST_CASE("Routenlauf: ein level, das nicht zur Stapelhöhe passt, scheitert, es kommt kein Punkt dazu") {
     const Run r = run(load("game_level_wrong.route", "empty.route"));
-    CHECK(max_score(r.stacker) == 0);
+    CHECK(max_score(r.robot_a) == 0);
 }
 
 TEST_CASE("Routenlauf: gleicher Seed = byte-gleiche Logs mit Spielzustand und Zufall, anderer Seed nicht") {
     SimConfig cfg = load_config(fixtures + "/sim_params_game_random.json", fixtures + "/field_game.json",
-                                fixtures + "/game_three_cycles.route", fixtures + "/game_runner.route", "realistic");
-    cfg.stacker.control = test_control();
-    cfg.runner.control = test_control();
+                                fixtures + "/game_three_cycles.route", fixtures + "/game_robot_b.route", "realistic");
+    cfg.robot_a.control = test_control();
+    cfg.robot_b.control = test_control();
     const Run a = run(cfg, 3), b = run(cfg, 3), c = run(cfg, 4);
-    CHECK(a.stacker == b.stacker);
-    CHECK(a.runner == b.runner);
-    CHECK(a.stacker != c.stacker);
+    CHECK(a.robot_a == b.robot_a);
+    CHECK(a.robot_b == b.robot_b);
+    CHECK(a.robot_a != c.robot_a);
 }
 
 // Wahre Endpose (tx, ty) der letzten Zeile.
@@ -381,11 +381,11 @@ static std::pair<double, double> final_truth(const std::string& csv) {
 TEST_CASE("Routenlauf: fehlgeschlagener cycle meldet failed: abort hält die Route an, skip fährt zum nächsten Ziel") {
     const Run abort = run(load("game_place_abort.route", "empty.route", "sim_params_game_placefail.json"));
     const Run skip = run(load("game_place_skip.route", "empty.route", "sim_params_game_placefail.json"));
-    CHECK(max_score(abort.stacker) == 0);
-    CHECK(max_score(skip.stacker) == 0);
-    const auto start = final_truth(abort.stacker);
-    CHECK(std::hypot(start.first + 20.0, start.second) <= 1.5);  // START_STACKER (-20, 0): nicht gefahren
-    const auto goal = final_truth(skip.stacker);
+    CHECK(max_score(abort.robot_a) == 0);
+    CHECK(max_score(skip.robot_a) == 0);
+    const auto start = final_truth(abort.robot_a);
+    CHECK(std::hypot(start.first + 20.0, start.second) <= 1.5);  // START_ROBOT_A (-20, 0): nicht gefahren
+    const auto goal = final_truth(skip.robot_a);
     CHECK(std::hypot(goal.first + 20.0, goal.second - 20.0) <= 1.5);  // Ziel (-20, 20) erreicht
 }
 
@@ -406,16 +406,16 @@ TEST_CASE("Routenlauf: level=auto + Goal aus field.json: Zone folgt dem Quadrant
 // --- toggle (SIM-23) --------------------------------------------------------------------------------------------
 
 TEST_CASE("Routenlauf: toggle setzt den Toggle des Quadranten, danach zählt das gelbe Pin-Hälfte (Start neutral)") {
-    const Run without = run(load("empty.route", "game_runner.route", "sim_params_game_toggle.json"));
+    const Run without = run(load("empty.route", "game_robot_b.route", "sim_params_game_toggle.json"));
     const Run with = run(load("empty.route", "game_toggle.route", "sim_params_game_toggle.json"));
-    CHECK(max_score(without.runner) == 0);  // gelb bei neutralem Toggle: nicht Owned (SC4, RSC3a.iii.1)
-    CHECK(max_score(with.runner) == 10);
-    CHECK(max_score(with.stacker) == 10);  // der Teamstand steht in beiden Logs
+    CHECK(max_score(without.robot_b) == 0);  // gelb bei neutralem Toggle: nicht Owned (SC4, RSC3a.iii.1)
+    CHECK(max_score(with.robot_b) == 10);
+    CHECK(max_score(with.robot_a) == 10);  // der Teamstand steht in beiden Logs
 }
 
 TEST_CASE("Routenlauf: ein toggle mit Timeout kürzer als die Dauer setzt nichts") {
     const Run r = run(load("empty.route", "game_toggle_short.route", "sim_params_game_toggle.json"));  // 1 s < 2 s
-    CHECK(max_score(r.runner) == 0);
+    CHECK(max_score(r.robot_b) == 0);
 }
 
 TEST_CASE("Routenlauf: der Spielzustand liest toggles aus field.json (Name, Zielfarbe, Goals des Quadranten)") {
@@ -428,9 +428,9 @@ TEST_CASE("Routenlauf: der Spielzustand liest toggles aus field.json (Name, Ziel
 }
 
 TEST_CASE("Routenlauf: toggle weiter vom Toggle als die Reichweite setzt nichts (Fixture mit kleiner Reichweite)") {
-    // Toggle bei (30, 30), Runner startet bei (20, 0): Abstand 31,6 in; Reichweite in der Fixture 10 in.
+    // Toggle bei (30, 30), Roboter B startet bei (20, 0): Abstand 31,6 in; Reichweite in der Fixture 10 in.
     const Run r = run(load("empty.route", "game_toggle.route", "sim_params_game_toggle_far.json"));
-    CHECK(max_score(r.runner) == 0);
+    CHECK(max_score(r.robot_b) == 0);
 }
 
 TEST_CASE("Routenlauf: der Spielzustand liest Toggle-Position und Reichweite") {

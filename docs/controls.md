@@ -1,9 +1,9 @@
-<!-- Erzeugt aus config/stacker.hpp und config/runner.hpp mit frostbyte_controls_export. Nicht von Hand ändern. -->
+<!-- Erzeugt aus config/robot_a.hpp und config/robot_b.hpp mit frostbyte_controls_export. Nicht von Hand ändern. -->
 # Fahrerbedienung
 
 Greifen, Setzen und Fahren liegen auf beiden Robotern auf denselben Tasten. Jede manuelle Fahreingabe bricht laufende Makros am Antrieb sofort ab. Der Controller vibriert bei 15 s und 10 s Restzeit.
 
-## stacker
+## robot_a
 
 Sticks nach dem Startprofil „Tank“ (Tank):
 
@@ -30,7 +30,7 @@ Fahrerprofile (Tuning, am Roboter mit dem Fahrer einstellen; das erste gilt beim
 
 Tank: linker Stick hoch/runter = linke Seite, rechter Stick hoch/runter = rechte Seite. Arcade: linker Stick hoch/runter fährt, rechter Stick links/rechts dreht.
 
-## runner
+## robot_b
 
 Sticks nach dem Startprofil „Tank“ (Tank):
 

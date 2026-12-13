@@ -209,8 +209,8 @@ TEST_CASE("Mehr offene Pings als Platz: der aelteste wird als verloren abgeschlo
 
 TEST_CASE("Zeilen fuer das Protokoll: Kopf und Zeile mit Verlust") {
     char line[96];
-    CHECK(link_log_header(line, sizeof line, "stacker", "ping", "abc123") > 0);
-    CHECK(std::strcmp(line, "# frostbyte-linklog v1 robot=stacker role=ping build=abc123\n") == 0);
+    CHECK(link_log_header(line, sizeof line, "robot_a", "ping", "abc123") > 0);
+    CHECK(std::strcmp(line, "# frostbyte-linklog v1 robot=robot_a role=ping build=abc123\n") == 0);
     CHECK(link_log_columns(line, sizeof line) > 0);
     CHECK(std::strcmp(line, "seq,t_send_s,rtt_ms\n") == 0);
     CHECK(link_log_row(line, sizeof line, LinkRecord{3, 1500, 12}) > 0);
@@ -229,7 +229,7 @@ TEST_CASE("Beispiellog: der Schreiber erzeugt Byte fuer Byte die Datei, die link
 
     char line[96];
     std::string got;
-    REQUIRE(link_log_header(line, sizeof line, "stacker", "ping", "abc123") > 0);
+    REQUIRE(link_log_header(line, sizeof line, "robot_a", "ping", "abc123") > 0);
     got += line;
     REQUIRE(link_log_columns(line, sizeof line) > 0);
     got += line;

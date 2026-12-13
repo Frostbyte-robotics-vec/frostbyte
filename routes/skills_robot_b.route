@@ -1,8 +1,8 @@
-# Runner, Autonomous Skills – v1 (A-05): erst von der Wand weg, jeden Toggle anfahren (Reichweite SIM-25, Dauer SIM-23), dann Zyklen.
-# SIM-27: Loader Süd (LOADER_RED_1) nahe der Startpose; der Stacker nutzt den nördlichen.
+# Roboter B, Autonomous Skills – v1 (A-05): erst von der Wand weg, jeden Toggle anfahren (Reichweite SIM-25, Dauer SIM-23), dann Zyklen.
+# SIM-27: Loader Süd (LOADER_RED_1) nahe der Startpose; der Roboter A nutzt den nördlichen.
 # Ziel = P10 der Simulation mit Schätzwerten (Mensch, 2026-11-07: "bestmögliche Route"), kein Wettkampfziel; steigt mit besseren Messwerten.
 target_p10 40
-start    START_RUNNER
+start    START_ROBOT_B
 goto     pose x=-40 y=-52 h=90 timeout=2.0
 goto     APPROACH_TOGGLE_RED_2  timeout=4.0
 toggle   TOGGLE_RED_2    timeout=4.0

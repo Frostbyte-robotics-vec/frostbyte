@@ -23,13 +23,13 @@ class Route2Cpp(unittest.TestCase):
 
     def test_gueltige_route_erzeugt_header(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p, out = self.run_tool("start START_STACKER\nwait 1\nend hold\n", tmp)
+            p, out = self.run_tool("start START_ROBOT_A\nwait 1\nend hold\n", tmp)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("kRouteX", out.read_text())
 
     def test_fehler_nennt_zeilennummer_und_schreibt_nichts(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p, out = self.run_tool("start START_STACKER\nfly\nend hold\n", tmp)
+            p, out = self.run_tool("start START_ROBOT_A\nfly\nend hold\n", tmp)
             self.assertEqual(p.returncode, 1)
             self.assertIn("Zeile 2:", p.stderr)
             self.assertFalse(out.exists())

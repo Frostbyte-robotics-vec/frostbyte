@@ -326,15 +326,15 @@ void check_start(const Json& f, const std::string& id, double seite_in) {
 
 TEST_CASE("field.json: Startposen an der Wand, ins Feld gerichtet, verschiedene Dreiecke (Quadrant Placement)") {
     const Json f = field();
-    check_start(f, "START_STACKER", 15.0);
-    check_start(f, "START_RUNNER", 15.0);
-    CHECK(wand_of(start_of(f, "START_STACKER")) != wand_of(start_of(f, "START_RUNNER")));
+    check_start(f, "START_ROBOT_A", 15.0);
+    check_start(f, "START_ROBOT_B", 15.0);
+    CHECK(wand_of(start_of(f, "START_ROBOT_A")) != wand_of(start_of(f, "START_ROBOT_B")));
 }
 
 TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die Roboter überlappen sich nicht") {
     const Json f = field();
     const double seite[2] = {15.0, 15.0};
-    const char* ids[2] = {"START_STACKER", "START_RUNNER"};
+    const char* ids[2] = {"START_ROBOT_A", "START_ROBOT_B"};
     Start s[2] = {start_of(f, ids[0]), start_of(f, ids[1])};
     auto innen = [&](int r, double x, double y) {
         return std::fabs(x - s[r].x) < seite[r] / 2.0 && std::fabs(y - s[r].y) < seite[r] / 2.0;
@@ -365,7 +365,7 @@ TEST_CASE("field.json: keine Elementmitte liegt im Footprint der Startposen, die
 TEST_CASE("field.json: Startposen halten mindestens 3 in Abstand zu Toggles, Loadern und Goals") {
     const Json f = field();
     const double h = 15.0 / 2.0;
-    for (const char* id : {"START_STACKER", "START_RUNNER"}) {
+    for (const char* id : {"START_ROBOT_A", "START_ROBOT_B"}) {
         const Start s = start_of(f, id);
         for (const char* key : {"goals", "toggles", "loader"}) {
             const Json& list = f.at(key);
@@ -395,7 +395,7 @@ TEST_CASE("field.json: Midfield-Kante folgt aus den Kachel-Kreuzungen minus Band
 }
 
 // MIDFIELD_S/MIDFIELD_R: Parkposen für Matchende (SC6: zumindest teilweise im Midfield) und Bedienposen für das Midfield-Goal.
-// Richtung frei (Mensch, A-09): Stacker von Westen, Runner von Süden, die Wege kreuzen sich nicht. Midfield: Quadrat (Wertungsfläche, Kante seite_in), um 45 Grad gedreht, also |x| + |y| <= seite / sqrt(2).
+// Richtung frei (Mensch, A-09): Roboter A von Westen, Roboter B von Süden, die Wege kreuzen sich nicht. Midfield: Quadrat (Wertungsfläche, Kante seite_in), um 45 Grad gedreht, also |x| + |y| <= seite / sqrt(2).
 TEST_CASE(
     "field.json: Midfield-Parkposen - im Feld, teilweise im Midfield, Goal-Mitte frei, Roboter überlappen sich nicht") {
     const Json f = field();
@@ -446,12 +446,12 @@ TEST_CASE("field.json: Midfield-Posen zeigen auf das Goal, Vorderkante in plausi
 }
 
 // SIM-46: Der Toggle sitzt an der Wand, der Roboter kann nicht auf ihn fahren. Zu jedem Toggle gibt es eine Anfahrpose
-// APPROACH_<TOGGLE> senkrecht vor der Wand: der 15″-Runner (Umriss CAD-01) passt mit Abstand an die Wand (Innenmaß
+// APPROACH_<TOGGLE> senkrecht vor der Wand: der 15″-Roboter B (Umriss CAD-01) passt mit Abstand an die Wand (Innenmaß
 // Portable 140,4″, SIM-33) und der Toggle ist nah genug (Schätzgrenze; die echte Reichweite misst M-11).
 TEST_CASE("field.json: jeder Toggle hat eine Anfahrpose vor der Wand") {
     const Json f = field();
     const double inner_half_in = 70.2;
-    const double runner_half_length_in = 14.88 / 2.0;
+    const double robot_b_half_length_in = 14.88 / 2.0;
     const double wall_gap_min_in = 1.0;
     const double reach_max_in = 11.0;
     const Json& toggles = f.at("toggles");
@@ -465,7 +465,7 @@ TEST_CASE("field.json: jeder Toggle hat eine Anfahrpose vor der Wand") {
         const bool on_x_wall = std::fabs(tx) > std::fabs(ty);
         CHECK((on_x_wall ? py : px) == doctest::Approx(on_x_wall ? ty : tx));  // senkrecht vor dem Toggle
         const double wall_in = on_x_wall ? std::fabs(px) : std::fabs(py);
-        CHECK(wall_in + runner_half_length_in + wall_gap_min_in <= inner_half_in);
+        CHECK(wall_in + robot_b_half_length_in + wall_gap_min_in <= inner_half_in);
         CHECK(std::hypot(px - tx, py - ty) <= reach_max_in);
         CHECK(wrap_deg(pose.at("h_deg").as_number()) ==
               doctest::Approx(wrap_deg(toggles[i].at("wand_deg").as_number())));

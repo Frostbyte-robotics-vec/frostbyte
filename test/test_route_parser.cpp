@@ -80,7 +80,7 @@ TEST_CASE("route: Felder von goto, cycle, parallel und at") {
                          "cycle goal=G_B level=5 source=quiver\n"
                          "toggle T_A timeout=2\n"
                          "signal ready\n"
-                         "wait_for stacker.ready timeout=5\n"
+                         "wait_for robot_a.ready timeout=5\n"
                          "at 40s turn 10\n" +
                          kTail);
     REQUIRE_MESSAGE(r.ok(), r.error);
@@ -96,7 +96,7 @@ TEST_CASE("route: Felder von goto, cycle, parallel und at") {
     CHECK(c[3].h_deg == doctest::Approx(270));
     CHECK(c[4].level == 5);
     CHECK(c[4].source == RouteSource::quiver);
-    CHECK(c[7].robot == RouteRobot::stacker);
+    CHECK(c[7].robot == RouteRobot::robot_a);
     CHECK(std::string(c[7].name) == "ready");
     CHECK(c[8].op == RouteOp::at);
     CHECK(c[8].body_len == 1);
@@ -206,7 +206,7 @@ TEST_CASE(
     CHECK(n.loaders.size() == 4);
     CHECK(n.toggles.size() == 4);
     CHECK(n.poses.size() == 8);
-    for (const char* f : {"skills_stacker.route", "skills_runner.route", "test_square.route"}) {
+    for (const char* f : {"skills_robot_a.route", "skills_robot_b.route", "test_square.route"}) {
         std::ifstream in(std::string(FB_ROOT_DIR) + "/routes/" + f, std::ios::binary);
         REQUIRE(in);
         std::stringstream ss;

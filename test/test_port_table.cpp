@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "config/runner.hpp"
-#include "config/stacker.hpp"
+#include "config/robot_a.hpp"
+#include "config/robot_b.hpp"
 #include "doctest/doctest.h"
 #include "util/port_table.hpp"
 
@@ -112,12 +112,12 @@ TEST_CASE("port_valid und checked_port") {
     // checked_port(unassigned_port) bricht zur Compile-Zeit ab (kein Konstantenausdruck) bzw. zur Laufzeit mit abort().
 }
 
-TEST_CASE("config: Port-Tabelle Stacker stimmt mit docs/ports.md ueberein") {
-    check_robot("stacker", config::stacker::port_expect, config::stacker::port_expect_count);
+TEST_CASE("config: Port-Tabelle Roboter A stimmt mit docs/ports.md ueberein") {
+    check_robot("robot_a", config::robot_a::port_expect, config::robot_a::port_expect_count);
 }
 
-TEST_CASE("config: Port-Tabelle Runner stimmt mit docs/ports.md ueberein") {
-    check_robot("runner", config::runner::port_expect, config::runner::port_expect_count);
+TEST_CASE("config: Port-Tabelle Roboter B stimmt mit docs/ports.md ueberein") {
+    check_robot("robot_b", config::robot_b::port_expect, config::robot_b::port_expect_count);
 }
 
 // Treffer: PROS-Geraet oder HAL-Wrapper mit Zahl direkt im Konstruktor, oder pros::c::-Aufruf mit Port-Literal.

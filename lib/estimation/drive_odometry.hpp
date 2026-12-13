@@ -5,7 +5,7 @@
 #include "core/units.hpp"
 #include "estimation/pose.hpp"
 
-// Odometrie aus den Antriebsencodern plus IMU (D-03, ADR-015): Runner im Normalbetrieb, Stacker als Rückfall.
+// Odometrie aus den Antriebsencodern plus IMU (D-03, ADR-015): Roboter B im Normalbetrieb, Roboter A als Rückfall.
 // Position aus dem mittleren Weg beider Antriebsseiten, Heading aus dem IMU. Fällt das IMU aus (ungültig, Sprung,
 // eingefroren), wechselt die Odometrie endgültig auf die Drehung aus den Encodern; die Pose bleibt dabei stehen,
 // weitergerechnet werden nur Zuwächse. Das IMU-Vorzeichen und die Einheiten müssen schon stimmen, bevor die Werte
@@ -98,7 +98,7 @@ public:
             last_imu_deg_ = imu_heading_deg;
     }
 
-    // Überschreibt nur die Pose; Bezugswerte und Ausfallzustand bleiben (anders als reset()). Für die Stacker-Odometrie
+    // Überschreibt nur die Pose; Bezugswerte und Ausfallzustand bleiben (anders als reset()). Für die Roboter A-Odometrie
     // (D-08): die Schattenodometrie wird jeden Takt auf die aktive Pose gesetzt, behält aber ihre IMU-Vorgeschichte.
     void set_pose(const Pose& pose) {
         pose_ = pose;

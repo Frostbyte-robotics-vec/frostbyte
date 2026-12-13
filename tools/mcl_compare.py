@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def make_params(src, dst, gps, mcl):
     with open(src, encoding="utf-8") as f:
         data = json.load(f)
-    for robot in ("stacker", "runner"):
+    for robot in ("robot_a", "robot_b"):
         s = data["roboter"][robot]["sensoren"]
         s["lokalisierung"]["aktiv"] = True
         s["distanz"]["aktiv"] = True
@@ -78,14 +78,14 @@ def main():
                 params = os.path.join(a.out, f"params_{tag}.json")
                 make_params(a.params, params, gps, mcl)
                 d = os.path.join(a.out, tag)
-                cmd = [a.sim, "--stacker", os.path.join(ROOT, "routes/skills_stacker.route"), "--runner",
-                       os.path.join(ROOT, "routes/skills_runner.route"), "--runs", str(a.runs), "--seed", str(a.seed),
+                cmd = [a.sim, "--robot-a", os.path.join(ROOT, "routes/skills_robot_a.route"), "--robot-b",
+                       os.path.join(ROOT, "routes/skills_robot_b.route"), "--runs", str(a.runs), "--seed", str(a.seed),
                        "--noise", noise, "--params", params, "--out", d + "/"]
                 res = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
                 if res.returncode != 0:
                     print(f"Simulation fehlgeschlagen ({tag}): {res.stderr.strip()[:300]}", file=sys.stderr)
                     return 2
-                for robot in ("stacker", "runner"):
+                for robot in ("robot_a", "robot_b"):
                     ends, means = errors(d, robot)
                     lines.append(f"| {noise} | {'mit' if gps else 'ohne'} | {'an' if mcl else 'aus'} | {robot} | "
                                  f"{statistics.fmean(ends):.2f} | {p95(ends):.2f} | {statistics.fmean(means):.2f} |")

@@ -36,7 +36,7 @@ double side_voltage(const sim::DriveParams& p, double v_set, double v_ist) {
 
 enum class Fault { none, jump, frozen, invalid, non_finite };
 
-// Runner-Aufbau wie am Roboter: Wegsummen beider Antriebsseiten plus IMU. Die Messwerte kommen aus den Seitenwegen des
+// Roboter B-Aufbau wie am Roboter: Wegsummen beider Antriebsseiten plus IMU. Die Messwerte kommen aus den Seitenwegen des
 // Fahrmodells (nicht aus der wahren Pose). Ein IMU-Fehler wird ab fail_cycle eingespeist.
 struct Rig {
     Rig(const sim::Pose& start, const sim::OdometryParams& enc_p, const sim::ImuParams& imu_p, double noise_scale,
@@ -133,7 +133,7 @@ DriveOdometryParams odo_params() {
 
 }  // namespace
 
-TEST_CASE("Runner-Odometrie: Fahrt und Drehung ohne Fehler, IMU-Versatz faellt heraus, kein Ausfall") {
+TEST_CASE("Roboter B-Odometrie: Fahrt und Drehung ohne Fehler, IMU-Versatz faellt heraus, kein Ausfall") {
     Rig rig(sim::Pose{-10.0, 5.0, 100.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     rig.run(150, 30.0, 30.0);   // geradeaus
     rig.run(120, -10.0, 10.0);  // Punktdrehung ueber +-180 Grad hinweg
@@ -145,7 +145,7 @@ TEST_CASE("Runner-Odometrie: Fahrt und Drehung ohne Fehler, IMU-Versatz faellt h
     CHECK(std::hypot(rig.odo.pose().x_in - truth.x_in, rig.odo.pose().y_in - truth.y_in) < 0.05);
 }
 
-TEST_CASE("Runner-Odometrie: Sim-Quadrat 3 m ohne Rauschen, Fehler <= 1 cm") {
+TEST_CASE("Roboter B-Odometrie: Sim-Quadrat 3 m ohne Rauschen, Fehler <= 1 cm") {
     Rig rig(sim::Pose{-60.0, -60.0, 45.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     const double side_in = mm_to_in(3000.0);
     const double v = 40.0;
@@ -177,7 +177,7 @@ TEST_CASE("Runner-Odometrie: Sim-Quadrat 3 m ohne Rauschen, Fehler <= 1 cm") {
     CHECK(rig.max_head_err_deg < 0.5);
 }
 
-TEST_CASE("Runner-Odometrie: Rauschen, Drift und Skalierungsfehler loesen keinen falschen Ausfall aus") {
+TEST_CASE("Roboter B-Odometrie: Rauschen, Drift und Skalierungsfehler loesen keinen falschen Ausfall aus") {
     sim::OdometryParams enc;
     enc.scale_error = 0.005;
     enc.sigma_in_per_tick = 0.0005;
@@ -194,7 +194,7 @@ TEST_CASE("Runner-Odometrie: Rauschen, Drift und Skalierungsfehler loesen keinen
     }
 }
 
-TEST_CASE("Runner-Odometrie: IMU-Sprung waehrend der Fahrt, Umschaltung ohne Posensprung") {
+TEST_CASE("Roboter B-Odometrie: IMU-Sprung waehrend der Fahrt, Umschaltung ohne Posensprung") {
     Rig rig(sim::Pose{0.0, 0.0, 20.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     rig.fault = Fault::jump;
     rig.fail_cycle = 100;
@@ -210,7 +210,7 @@ TEST_CASE("Runner-Odometrie: IMU-Sprung waehrend der Fahrt, Umschaltung ohne Pos
     CHECK(rig.max_pos_err_in < 0.1);
 }
 
-TEST_CASE("Runner-Odometrie: eingefrorenes IMU wird in einer Drehung erkannt, Fehler bleibt klein") {
+TEST_CASE("Roboter B-Odometrie: eingefrorenes IMU wird in einer Drehung erkannt, Fehler bleibt klein") {
     Rig rig(sim::Pose{0.0, 0.0, -90.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     rig.fault = Fault::frozen;
     rig.fail_cycle = 50;
@@ -228,7 +228,7 @@ TEST_CASE("Runner-Odometrie: eingefrorenes IMU wird in einer Drehung erkannt, Fe
     CHECK(rig.max_pos_err_in < 0.5);
 }
 
-TEST_CASE("Runner-Odometrie: ungueltige Messung (HAL meldet Fehler) schaltet sofort um") {
+TEST_CASE("Roboter B-Odometrie: ungueltige Messung (HAL meldet Fehler) schaltet sofort um") {
     Rig rig(sim::Pose{0.0, 0.0, 0.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     rig.fault = Fault::invalid;
     rig.fail_cycle = 30;
@@ -242,7 +242,7 @@ TEST_CASE("Runner-Odometrie: ungueltige Messung (HAL meldet Fehler) schaltet sof
     CHECK(rig.max_head_err_deg < 0.1);
 }
 
-TEST_CASE("Runner-Odometrie: NaN vom IMU schaltet sofort um und die Pose bleibt endlich") {
+TEST_CASE("Roboter B-Odometrie: NaN vom IMU schaltet sofort um und die Pose bleibt endlich") {
     Rig rig(sim::Pose{0.0, 0.0, 0.0}, sim::OdometryParams{}, sim::ImuParams{}, 0.0, odo_params());
     rig.fault = Fault::non_finite;
     rig.fail_cycle = 30;
@@ -254,7 +254,7 @@ TEST_CASE("Runner-Odometrie: NaN vom IMU schaltet sofort um und die Pose bleibt 
     CHECK(rig.max_step_head_deg < 0.1);
 }
 
-TEST_CASE("Runner-Odometrie: Umschaltung ist endgueltig, auch wenn das IMU wieder plausibel meldet") {
+TEST_CASE("Roboter B-Odometrie: Umschaltung ist endgueltig, auch wenn das IMU wieder plausibel meldet") {
     DriveOdometry odo(odo_params());
     odo.reset(Pose{}, 0.0, 0.0, 0.0);
     odo.update(0.0, 0.0, 0.0, false);
@@ -266,7 +266,7 @@ TEST_CASE("Runner-Odometrie: Umschaltung ist endgueltig, auch wenn das IMU wiede
     CHECK_FALSE(odo.degraded());
 }
 
-TEST_CASE("Runner-Odometrie: IMU 179 -> -179 Grad ist eine Drehung um 2 Grad, kein Ausfall") {
+TEST_CASE("Roboter B-Odometrie: IMU 179 -> -179 Grad ist eine Drehung um 2 Grad, kein Ausfall") {
     DriveOdometry odo(odo_params());
     odo.reset(Pose{0.0, 0.0, 179.0}, 0.0, 0.0, 179.0);
     // Punktdrehung um 2 Grad nach links bei 12 in Spur: jede Seite rollt 6 in * 2 Grad im Bogenmass.
@@ -276,7 +276,7 @@ TEST_CASE("Runner-Odometrie: IMU 179 -> -179 Grad ist eine Drehung um 2 Grad, ke
     CHECK(odo.pose().heading_deg == doctest::Approx(-179.0));
 }
 
-TEST_CASE("Runner-Odometrie: im Normalbetrieb zaehlt das IMU, nicht die Encoder-Drehung") {
+TEST_CASE("Roboter B-Odometrie: im Normalbetrieb zaehlt das IMU, nicht die Encoder-Drehung") {
     // Spurbreite 5 % zu gross angegeben: die Encoder-Drehung waere nach 180 Grad rund 9 Grad falsch, das IMU stimmt.
     DriveOdometryParams op = odo_params();
     op.track_width_in = 12.6;
@@ -287,7 +287,7 @@ TEST_CASE("Runner-Odometrie: im Normalbetrieb zaehlt das IMU, nicht die Encoder-
     CHECK(rig.max_head_err_deg < 0.1);
 }
 
-TEST_CASE("Runner-Odometrie: Stillstand-Erkennung zaehlt nur zusammenhaengende Takte") {
+TEST_CASE("Roboter B-Odometrie: Stillstand-Erkennung zaehlt nur zusammenhaengende Takte") {
     DriveOdometry odo(odo_params());
     odo.reset(Pose{}, 0.0, 0.0, 0.0);
     const double half = deg_to_rad(1.0) * 12.0 / 2.0;  // Encoder zeigen 1 Grad pro Takt

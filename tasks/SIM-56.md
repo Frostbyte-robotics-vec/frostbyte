@@ -2,7 +2,7 @@
 id: SIM-56
 phase: "5"
 titel: Namen stacker/runner durch neutrale Namen robot_a/robot_b ersetzen (Konzept "gleiche Roboter")
-status: review
+status: in_progress
 owner: Claude
 branch: ticket/sim-56
 depends: [SIM-55]
@@ -27,7 +27,8 @@ Etwa 269 Dateien nennen die Namen. Vor dem Start offene Branches/PRs prüfen (Ko
 —
 
 ## Übergabe
-Noch nicht begonnen. Wartet auf SIM-55.
+Fertig umgesetzt auf ticket/sim-56 (gestapelt auf SIM-55, PR #176): Umbenennung in 163 Dateien, CLI --robot-a/--robot-b ohne Übergang, Log v3, ADR-064. Tests: unit 920, ctest 4, tools 254, viewer 27, Format, board validate grün. Merge-Reihenfolge: erst SIM-55, dann SIM-56.
 
 ## Verlauf
 2026-12-13 · Claude · Ticket angelegt (Auftrag Tim) · –
+2026-12-13 · Claude · Umbenennung, Log v3, ADR-064, PR geöffnet · review

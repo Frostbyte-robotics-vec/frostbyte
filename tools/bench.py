@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regler-Prüfstand (SIM-49, ADR-052): Standard-Manöver × Seeds in der Simulation, Fehler getrennt ausgewiesen.
 
-  python3 tools/bench.py [--robot stacker|runner|both] [--runs 20] [--seed 1] [--noise realistic]
+  python3 tools/bench.py [--robot robot_a|robot_b|both] [--runs 20] [--seed 1] [--noise realistic]
                          [--params sim/sim_params.json] [--scenarios straight_24,turn_90] [--out out/bench]
                          [--sim build-test/frostbyte_sim] [--limit-cm 2.0] [--limit-deg 2.0]
 
@@ -29,11 +29,11 @@ Robustheit (SIM-51): --perturb N lässt zusätzlich N Varianten der Fahrwerte la
   zuerst der Anteil bestanden der schlechtesten Variante.
 
 Reglerwerte ohne neu zu bauen (SIM-52, sim/gains.hpp):
-  --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"stacker": {"angular": {"kp": 0.2}}}
+  --gains <datei.json>       Felder aus config/ ersetzen, z. B. {"robot_a": {"angular": {"kp": 0.2}}}
   --sweep "<pfad>=<w1>,<w2>;…" alle Kombinationen durchprobieren und reihen, Pfad = roboter.block.feld
                               (block: lateral, angular, motion; drive.brake_mode=off,coast,brake,hold;
                               motion.mode=pid,profile), z. B.
-                              --robot stacker --sweep "stacker.angular.kp=0.1,0.15,0.2;stacker.motion.turn_tol_deg=0.5,1"
+                              --robot robot_a --sweep "robot_a.angular.kp=0.1,0.15,0.2;robot_a.motion.turn_tol_deg=0.5,1"
   Rangfolge: Anteil bestanden (alle Szenarien) ↓, dann schlechtestes P95 in Ruhe / Grenze ↑, dann mittlere Dauer ↑.
   Ausgabe: <out>/sweep.md, <out>/sweep.csv, je Kandidat <out>/cand_NN/ (gains.json, bench.md). Ergebnis ist ein
   Vorschlag für config/<roboter>.hpp, nichts wird automatisch geändert.
@@ -56,7 +56,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CM_PER_IN = 2.54
 BAD_EVENTS = ("TIMEOUT:", "BLOCKED")
 # Parkposen des jeweils anderen Roboters: Ecke, weit weg von allen Szenarien (Feld ±72 in).
-PARK = {"stacker": (-58.0, 58.0, 0.0), "runner": (58.0, 58.0, 180.0)}
+PARK = {"robot_a": (-58.0, 58.0, 0.0), "robot_b": (58.0, 58.0, 180.0)}
 
 
 class BenchError(Exception):
@@ -141,7 +141,7 @@ def scenario_route(sc, timeout_s=None):
 
 def bench_field(robot, sc):
     """Leeres Feld wie test/fixtures/field_drive.json: der geprüfte Roboter am Start, der andere geparkt."""
-    other = "runner" if robot == "stacker" else "stacker"
+    other = "robot_b" if robot == "robot_a" else "robot_a"
     x, y, h = sc.start
     px, py, ph = PARK[other]
     return {
@@ -164,7 +164,7 @@ def read_log(path):
             lines = f.read().splitlines()
     except OSError as e:
         raise BenchError(f"Log nicht lesbar: {path}: {e}")
-    if len(lines) < 2 or not lines[0].startswith(("# frostbyte-log v1 ", "# frostbyte-log v2 ")):
+    if len(lines) < 2 or not lines[0].startswith(("# frostbyte-log v1 ", "# frostbyte-log v2 ", "# frostbyte-log v3 ")):
         raise BenchError(f"kein Log v1 oder v2: {path}")
     rows = []
     for r in csv.DictReader(lines[1:]):
@@ -320,7 +320,7 @@ def summarize(results, limit_in, limit_deg):
 
 
 def sim_command(sim, params, noise, routes, runs, seed, out_dir, field, gains=None):
-    cmd = [sim, "--stacker", routes["stacker"], "--runner", routes["runner"], "--runs", str(runs), "--seed",
+    cmd = [sim, "--robot-a", routes["robot_a"], "--robot-b", routes["robot_b"], "--runs", str(runs), "--seed",
            str(seed), "--out", out_dir, "--params", params, "--field", field, "--noise", noise]
     if gains:
         cmd += ["--gains", gains]
@@ -336,7 +336,7 @@ def run_scenario(sim, params, noise, robot, sc, runs, seed, out_dir, gains=None)
     with open(field, "w", encoding="utf-8") as f:
         json.dump(bench_field(robot, sc), f, indent=2)
     empty = os.path.join(ROOT, "test", "fixtures", "empty.route")
-    routes = {"stacker": empty, "runner": empty, robot: route}
+    routes = {"robot_a": empty, "robot_b": empty, robot: route}
     cmd = sim_command(sim, params, noise, routes, runs, seed, d, field, gains)
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
@@ -356,7 +356,7 @@ def _params_with_switch(src, dst, path, flag):
             data = json.load(f)
     except (OSError, ValueError) as e:
         raise BenchError(f"Parameter nicht lesbar: {src}: {e}")
-    for robot in ("stacker", "runner"):
+    for robot in ("robot_a", "robot_b"):
         block = data.get("roboter", {}).get(robot, {})
         for key in path:
             block = block.get(key) if isinstance(block, dict) else None
@@ -417,7 +417,7 @@ def perturb_params(data, rng, ranges):
     """Kopie von data mit gestreuten Fahrwerten; je Roboter eigener Zug, feste Reihenfolge (reproduzierbar)."""
     out = copy.deepcopy(data)
     desc = []
-    for robot in ("stacker", "runner"):
+    for robot in ("robot_a", "robot_b"):
         r = out.get("roboter", {}).get(robot)
         if r is None:
             continue
@@ -485,14 +485,14 @@ MOTION_MODES = ("pid", "profile")  # motion.mode (D-15), Textfeld
 
 
 def parse_sweep(spec):
-    """'stacker.angular.kp=0.1,0.2;…' → [((robot, block, feld), [werte]), …]. Feldnamen prüft frostbyte_sim."""
+    """'robot_a.angular.kp=0.1,0.2;…' → [((robot, block, feld), [werte]), …]. Feldnamen prüft frostbyte_sim."""
     axes, seen = [], set()
     for part in (p.strip() for p in spec.split(";")):
         if not part:
             continue
         path, sep, vals = part.partition("=")
         keys = tuple(k.strip() for k in path.split("."))
-        if not sep or len(keys) != 3 or keys[0] not in ("stacker", "runner") or keys[1] not in GAIN_BLOCKS or not keys[2]:
+        if not sep or len(keys) != 3 or keys[0] not in ("robot_a", "robot_b") or keys[1] not in GAIN_BLOCKS or not keys[2]:
             raise BenchError(f"--sweep: '{part}' ist nicht roboter.block.feld=w1,w2 (block: {', '.join(GAIN_BLOCKS)})")
         if keys in seen:
             raise BenchError(f"--sweep: {'.'.join(keys)} doppelt")
@@ -674,7 +674,7 @@ def run_sweep(args, robots, scenarios, base):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--robot", choices=["stacker", "runner", "both"], default="both")
+    ap.add_argument("--robot", choices=["robot_a", "robot_b", "both"], default="both")
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--noise", default="realistic")
@@ -703,7 +703,7 @@ def main(argv=None):
         unknown = [n for n in names if n not in by_name]
         if unknown:
             raise BenchError(f"unbekannte Szenarien: {', '.join(unknown)} (bekannt: {', '.join(by_name)})")
-        robots = ["stacker", "runner"] if args.robot == "both" else [args.robot]
+        robots = ["robot_a", "robot_b"] if args.robot == "both" else [args.robot]
         args.params = os.path.abspath(args.params)
         if args.fehler:
             os.makedirs(args.out, exist_ok=True)

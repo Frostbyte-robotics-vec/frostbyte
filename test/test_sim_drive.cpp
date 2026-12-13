@@ -205,7 +205,7 @@ TEST_CASE("Fahrmodell: Akkuspannung unter 12 V begrenzt Befehl und Endtempo") {
 
 TEST_CASE("Fahrmodell: Parameter aus sim_params, fehlende Werte werden gemeldet") {
     const Json params = load_json_file(fixtures + "/sim_params_min.json");
-    const DriveParams s = load_drive_params(params, "stacker");
+    const DriveParams s = load_drive_params(params, "robot_a");
     CHECK(s.kS_V == 1.0);
     CHECK(s.kV_V_per_in_s == 0.2);
     CHECK(s.kA_V_per_in_s2 == 0.04);
@@ -214,9 +214,9 @@ TEST_CASE("Fahrmodell: Parameter aus sim_params, fehlende Werte werden gemeldet"
     CHECK(s.motor_max_V == 11.5);
     CHECK(s.akku_V == 12.6);
     CHECK(s.g_in_s2 == 386.1);
-    CHECK(load_drive_params(params, "runner").spurbreite_in == 10.0);
+    CHECK(load_drive_params(params, "robot_b").spurbreite_in == 10.0);
     CHECK_THROWS_AS(load_drive_params(params, "gibtsnicht"), std::runtime_error);
-    CHECK_THROWS_AS(load_drive_params(load_json_file(fixtures + "/sim_params_drive_kv0.json"), "stacker"),
+    CHECK_THROWS_AS(load_drive_params(load_json_file(fixtures + "/sim_params_drive_kv0.json"), "robot_a"),
                     std::runtime_error);
 }
 

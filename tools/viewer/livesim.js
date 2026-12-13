@@ -3,8 +3,8 @@
    (roboter.<name>.antrieb, akku, welt, live), nichts davon steht hier. Einheiten: Zoll, Grad, Sekunden, Volt. */
 var FBLive = (function () {
   'use strict';
-  var ROBOTS = ['stacker', 'runner'];
-  var START_ID = { stacker: 'START_STACKER', runner: 'START_RUNNER' };
+  var ROBOTS = ['robot_a', 'robot_b'];
+  var START_ID = { robot_a: 'START_ROBOT_A', robot_b: 'START_ROBOT_B' };
   var MAX_FRAME_MS = 100;   // längere Bildpausen (Tab war im Hintergrund) werden nicht nachgeholt
   var EPS = 1e-9;
   // Spaltenreihenfolge nach docs/log_format.md v2 (test_livesim.py vergleicht mit make_test_logs.COLUMNS)
@@ -229,7 +229,7 @@ var FBLive = (function () {
   /* opts.voltsAt(name, t_ms) → {left_V, right_V}: ersetzt die Tasten durch einen Eingabeverlauf für beide Roboter
      (SIM-17: gleicher Verlauf wie frostbyte_sim --input; gilt am Steuertakt, t_ms = Zeit seit Start/Reset). */
   function create(params, field, opts) {
-    var voltsAt = opts && opts.voltsAt, cmdAt = opts && opts.cmdAt, cmdQueue = { stacker: [], runner: [] };
+    var voltsAt = opts && opts.voltsAt, cmdAt = opts && opts.cmdAt, cmdQueue = { robot_a: [], robot_b: [] };
     var stepMs = need(params.welt, 'schritt_ms', 'welt', true);
     var ctlMs = need(params.welt, 'steuer_ms', 'welt', true);
     var slow = need(params.live, 'langsam_faktor', 'live', true);
@@ -284,7 +284,7 @@ var FBLive = (function () {
     phys = makeWorld();
     var events = [];
     var keys = { w: false, a: false, s: false, d: false, shift: false };
-    var active = 'stacker';
+    var active = 'robot_a';
     var acc_ms = 0, stepNo = 0, paused = false;
 
 
@@ -293,10 +293,10 @@ var FBLive = (function () {
     function emit(name, text) { events.push({ t_s: stepNo * stepMs / 1000, robot: name, text: text }); logEvent(name, text); }
 
     // Aufnahme im Log-Format v1: eine Zeile je Roboter alle welt.log_ms; Ereignisse zwischen zwei Zeilen hängen an der nächsten.
-    var rows = { stacker: [], runner: [] }, pending = { stacker: [], runner: [] };
+    var rows = { robot_a: [], robot_b: [] }, pending = { robot_a: [], robot_b: [] };
     function logEvent(name, text) { pending[name].push(String(text).replace(/[,;\r\n]/g, ' ')); }
     function seedNotes() {
-      notes.forEach(function (t) { logEvent(/START_RUNNER/.test(t) ? 'runner' : 'stacker', 'NOTE:' + t); });
+      notes.forEach(function (t) { logEvent(/START_ROBOT_B/.test(t) ? 'robot_b' : 'robot_a', 'NOTE:' + t); });
     }
     function record() {
       ROBOTS.forEach(function (n) {
@@ -305,7 +305,7 @@ var FBLive = (function () {
       });
     }
     function csvOf(n) {
-      var out = ['# frostbyte-log v2 robot=' + n + ' source=sim seed=- build=' + LOG_BUILD, LOG_COLUMNS.join(',')];
+      var out = ['# frostbyte-log v3 robot=' + n + ' source=sim seed=- build=' + LOG_BUILD, LOG_COLUMNS.join(',')];
       var list = rows[n].slice();
       if (pending[n].length) {   // noch nicht abgeholte Ereignisse nie verwerfen: letzte Zeile mit aktuellem Stand
         var r = robots[n], now = stepNo * stepMs / 1000, last = list[list.length - 1];
@@ -319,7 +319,7 @@ var FBLive = (function () {
       });
       return out.join('\n') + '\n';
     }
-    function restartLog() { rows.stacker.length = 0; rows.runner.length = 0; pending.stacker.length = 0; pending.runner.length = 0; if (stepNo % logEvery === 0) record(); }
+    function restartLog() { rows.robot_a.length = 0; rows.robot_b.length = 0; pending.robot_a.length = 0; pending.robot_b.length = 0; if (stepNo % logEvery === 0) record(); }
 
     // Mit Physik: ein stehendes Objekt neigt sich, so weit der Roboter es erzwingt (kein Rückweichen des Roboters); ein
     // liegendes wird wie in SIM-30 geschoben (aber als Geschwindigkeit, nicht als Sprung) und gleitet danach aus.
@@ -364,15 +364,15 @@ var FBLive = (function () {
 
     // Reihenfolge wie sim/world.cpp: Roboter untereinander (je zur Hälfte), dann Feldrand; Feldelemente zuletzt.
     function collide() {
-      var a = robots.stacker, b = robots.runner;
+      var a = robots.robot_a, b = robots.robot_b;
       var mtv = penetrationBoxBox(boxOf(a), boxOf(b));
       if (mtv) {
         nudge(a, mtv.x / 2, mtv.y / 2);
         nudge(b, -mtv.x / 2, -mtv.y / 2);
       }
       var began0 = trackContact(!!mtv, contactOf(a, 'robot')), began1 = trackContact(!!mtv, contactOf(b, 'robot'));
-      if (began0) emit('stacker', 'COLLISION:runner');
-      if (began1) emit('runner', 'COLLISION:stacker');
+      if (began0) emit('robot_a', 'COLLISION:robot_b');
+      if (began1) emit('robot_b', 'COLLISION:robot_a');
       // Feldobjekte (SIM-30): erst umstoßen, dann schieben; Roboter weicht um seinen Anteil (wie sim/field_objects.cpp).
       ROBOTS.forEach(function (n) { touchObjects(robots[n], n); });
       ROBOTS.forEach(function (n) {
@@ -474,7 +474,7 @@ var FBLive = (function () {
       setKeys: function (k) { keys = { w: !!k.w, a: !!k.a, s: !!k.s, d: !!k.d, shift: !!k.shift }; },
       active: function () { return active; },
       select: function (n) { if (robots[n]) { active = n; control(); } },
-      toggle: function () { active = active === 'stacker' ? 'runner' : 'stacker'; control(); },
+      toggle: function () { active = active === 'robot_a' ? 'robot_b' : 'robot_a'; control(); },
       pause: function (on) { paused = !!on; if (paused) acc_ms = 0; },
       reset: function () {
         ROBOTS.forEach(function (n) {
@@ -501,7 +501,7 @@ var FBLive = (function () {
           if (phys) {
             updateHands(stepMs / 1000);
             phys.step(stepMs / 1000).forEach(function (e) {
-              var who = lastTouch[e.id];   // ohne Roboterkontakt gehört das Ereignis keinem Roboter (kein Ersatz durch den Stacker)
+              var who = lastTouch[e.id];   // ohne Roboterkontakt gehört das Ereignis keinem Roboter (kein Ersatz durch den Roboter A)
               if (!who) return;
               if (e.type === 'toppled') emit(who, 'TOPPLED:' + e.id);
               else if (e.type === 'landed' && e.stacked) emit(who, 'STACK:' + e.id);
@@ -518,8 +518,8 @@ var FBLive = (function () {
       // Eigene Ereignisse ins Log (z. B. später Ausgaben); Komma und Semikolon werden zu Leerzeichen.
       logEvent: function (name, text) { if (rows[name]) emit(name, text); },
       clearLog: function () { restartLog(); },
-      // Aufnahme als CSV je Roboter (Log-Format v1): {stacker: text, runner: text}
-      exportCsv: function () { return { stacker: csvOf('stacker'), runner: csvOf('runner') }; },
+      // Aufnahme als CSV je Roboter (Log-Format v1): {robot_a: text, robot_b: text}
+      exportCsv: function () { return { robot_a: csvOf('robot_a'), robot_b: csvOf('robot_b') }; },
       takeEvents: function () { return events.splice(0, events.length); },
       // Umriss als geschlossenes Vieleck (4 Ecken, Zoll) für die Anzeige.
       outline: function (n) { var c = cornersOf(boxOf(robots[n])); return [c[0], c[1], c[3], c[2]]; },

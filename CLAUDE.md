@@ -1,13 +1,13 @@
 # Frostbyte – VEX U Override 2026/27 (nur Skills)
 
-Zwei gleiche Roboter, beide 15″ (Teamentscheidung 13. Dez 2026, ADR-063). Die Namen stacker/runner im Code sind Übergang bis SIM-56 (robot_a/robot_b).
+Zwei gleiche Roboter, beide 15″ (Teamentscheidung 13. Dez 2026, ADR-063). Die Namen robot_a/robot_b im Code sind Übergang bis SIM-56 (robot_a/robot_b).
 **Dieses Repo ist nur die Simulation (ADR-062, seit 8. Dez 2026).** Der echte Roboter-Code entsteht separat außerhalb dieses Repos:
 hier keinen Roboter-Code schreiben und keine Hardware-Tickets anlegen. Messwerte vom Roboter kommen als Zahlen in sim/sim_params.json und field/field.json.
 Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
 
 ## Bauen und testen
 - Laptop:   cmake -S test -B build-test && cmake --build build-test && ctest --test-dir build-test
-- Simulation: ./build-test/frostbyte_sim --stacker routes/skills_stacker.route --runner routes/skills_runner.route --runs 20 --out out/sim/
+- Simulation: ./build-test/frostbyte_sim --robot-a routes/skills_robot_a.route --robot-b routes/skills_robot_b.route --runs 20 --out out/sim/
 - Bericht:    python3 tools/sim_report.py (entsteht mit SIM-Ticket) out/sim/   ·   Viewer: tools/viewer/index.html im Browser öffnen
 - Format:     pip install clang-format==18.1.8 · python3 tools/format.py (formatiert) · python3 tools/format.py --check (wie die CI)
 - Vor jedem Commit: Format ok, Laptop-Tests grün.
@@ -16,7 +16,7 @@ Plan und Tickets: docs/plan.md. Immer genau ein Ticket pro Branch und PR.
 - 5 Schichten: match → tasks → subsystems → control/localization → hal. Nur nach unten aufrufen.
 - Keine PROS-Header. lib/ rechnet im festen 10-ms-Takt: kein delay(), kein new, keine Ausgabe im Takt.
 - Subsysteme: nur request(), state(), update(). Jeder Befehl hat ein Timeout.
-- Unterschiede zwischen den Robotern nur in config/stacker.hpp und config/runner.hpp.
+- Unterschiede zwischen den Robotern nur in config/robot_a.hpp und config/robot_b.hpp.
 - Feldpunkte nur in field/field.json, Routen benutzen Namen.
 - Intern Zoll, Grad, Sekunden (wie Feldplan und CAD); Einheit im Namen: dist_in, heading_deg.
 - Simulation: alle Modellzahlen nur in sim/sim_params.json. Gleicher Seed = byte-gleiches Ergebnis.

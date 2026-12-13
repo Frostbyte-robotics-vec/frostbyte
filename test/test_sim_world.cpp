@@ -30,14 +30,14 @@ TEST_CASE("Welt: Raster aus sim_params, Startpose aus field, null bleibt leer") 
     CHECK(cfg.schritt_ms == 1);
     CHECK(cfg.steuer_ms == 10);
     CHECK(cfg.log_ms == 20);
-    REQUIRE(cfg.stacker.start.has_value());
-    CHECK(cfg.stacker.start->x_in == doctest::Approx(-60.0));
-    CHECK(cfg.stacker.start->h_deg == doctest::Approx(90.0));
-    CHECK_FALSE(cfg.runner.start.has_value());
-    CHECK(cfg.stacker.route.empty());
-    CHECK(cfg.stacker.drive.kA_V_per_in_s2 == 0.04);  // Fahrmodell aus roboter.<name> (SIM-02)
-    CHECK(cfg.runner.drive.kA_V_per_in_s2 == 0.03);
-    CHECK(cfg.runner.drive.g_in_s2 == 386.1);
+    REQUIRE(cfg.robot_a.start.has_value());
+    CHECK(cfg.robot_a.start->x_in == doctest::Approx(-60.0));
+    CHECK(cfg.robot_a.start->h_deg == doctest::Approx(90.0));
+    CHECK_FALSE(cfg.robot_b.start.has_value());
+    CHECK(cfg.robot_a.route.empty());
+    CHECK(cfg.robot_a.drive.kA_V_per_in_s2 == 0.04);  // Fahrmodell aus roboter.<name> (SIM-02)
+    CHECK(cfg.robot_b.drive.kA_V_per_in_s2 == 0.03);
+    CHECK(cfg.robot_b.drive.g_in_s2 == 386.1);
 }
 
 TEST_CASE("Welt: leere Route läuft 60 s durch, Zeilen- und Taktzahl exakt") {
@@ -48,7 +48,7 @@ TEST_CASE("Welt: leere Route läuft 60 s durch, Zeilen- und Taktzahl exakt") {
     CHECK(res.control_ticks == 6001);
     CHECK(count_lines(s.str()) == 2 + 3001);
     CHECK(count_lines(r.str()) == 2 + 3001);
-    CHECK(s.str().rfind("60.000,stacker,", std::string::npos) != std::string::npos);
+    CHECK(s.str().rfind("60.000,robot_a,", std::string::npos) != std::string::npos);
 }
 
 TEST_CASE("Welt: mit Startpose laeuft das Fahrmodell, ohne Regler (0 V) bleibt die wahre Pose am Start") {
@@ -67,7 +67,7 @@ TEST_CASE("Welt: mit Startpose laeuft das Fahrmodell, ohne Regler (0 V) bleibt d
     CHECK(cells[9] == "-60.000");
     CHECK(cells[10] == "12.500");
     CHECK(cells[11] == "90.000");
-    CHECK(r.str().find(",-60.000,") == std::string::npos);  // Runner ohne Startpose: Zellen leer
+    CHECK(r.str().find(",-60.000,") == std::string::npos);  // Roboter B ohne Startpose: Zellen leer
 }
 
 TEST_CASE("Welt: Kopfzeile und erste Zeile nach Log v2") {
@@ -82,15 +82,15 @@ TEST_CASE("Welt: Kopfzeile und erste Zeile nach Log v2") {
     std::getline(in, head);
     std::getline(in, cols);
     std::getline(in, first);
-    CHECK(head == "# frostbyte-log v2 robot=stacker source=sim seed=42 build=abc123");
+    CHECK(head == "# frostbyte-log v3 robot=robot_a source=sim seed=42 build=abc123");
     CHECK(cols.rfind("t_s,robot,", 0) == 0);
     CHECK(first ==
-          "0.000,stacker,-60.000,12.500,90.000,-60.000,12.500,90.000,0.000,-60.000,12.500,90.000,,,,,,,,,,,,,,,,,,,");
+          "0.000,robot_a,-60.000,12.500,90.000,-60.000,12.500,90.000,0.000,-60.000,12.500,90.000,,,,,,,,,,,,,,,,,,,");
     std::istringstream rin(r.str());
     std::getline(rin, head);
     std::getline(rin, cols);
     std::getline(rin, first);
-    CHECK(first == "0.000,runner,,,,,,,,,,,,,,,,,,,,,,,,,,,,,");
+    CHECK(first == "0.000,robot_b,,,,,,,,,,,,,,,,,,,,,,,,,,,,,");
 }
 
 TEST_CASE("Welt: gleicher Seed -> byte-gleiche CSV, anderer Seed -> andere Kopfzeile") {
@@ -124,5 +124,5 @@ TEST_CASE("Welt: log_ms, das die Matchdauer nicht teilt, wird mit eigener Meldun
 TEST_CASE("Welt: echte Repo-Dateien lassen sich einlesen") {
     const std::string root = FB_ROOT_DIR;
     CHECK_NOTHROW(load_config(root + "/sim/sim_params.json", root + "/field/field.json",
-                              root + "/routes/skills_stacker.route", root + "/routes/skills_runner.route"));
+                              root + "/routes/skills_robot_a.route", root + "/routes/skills_robot_b.route"));
 }

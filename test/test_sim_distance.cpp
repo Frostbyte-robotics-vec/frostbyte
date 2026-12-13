@@ -103,50 +103,50 @@ TEST_CASE("load_distance_params und sim_distance_config") {
 }
 
 namespace {
-// Stacker steht bei (0, -40) mit Blick +x, rechter Sensor sieht die untere Wand (Feld 144: Wand bei -72). Lokalisierung an.
-SimConfig wall_config(bool runner_in_the_way) {
+// Roboter A steht bei (0, -40) mit Blick +x, rechter Sensor sieht die untere Wand (Feld 144: Wand bei -72). Lokalisierung an.
+SimConfig wall_config(bool robot_b_in_the_way) {
     SimConfig cfg = load_config(fixtures + "/sim_params_min.json", fixtures + "/field_min.json",
                                 fixtures + "/empty.route", fixtures + "/empty.route", "none");
     LocalizationSimParams lp;
     lp.enabled = true;
     lp.mount = frostbyte::TrackingGeometry{.parallel_y_in = 2.5, .perpendicular_x_in = -3.0};
-    cfg.stacker.sensors.localization = lp;
-    cfg.stacker.sensors.distance = params();
-    cfg.stacker.start = Pose{0.0, -40.0, 0.0};
+    cfg.robot_a.sensors.localization = lp;
+    cfg.robot_a.sensors.distance = params();
+    cfg.robot_a.start = Pose{0.0, -40.0, 0.0};
     RouteNames names;
     const RouteResult r = parse_route(
         "start pose x=0 y=-40 h=0\nwall_reset right timeout=1\nwall_reset front timeout=1\n"
         "end hold\n",
         names);
     REQUIRE(r.ok());
-    cfg.stacker.cmds = r.cmds;
-    cfg.runner.cmds.clear();
-    cfg.runner.start.reset();
-    if (runner_in_the_way)
-        cfg.runner.start = Pose{0.0, -60.0, 0.0};  // Runner zwischen Stacker und Wand
+    cfg.robot_a.cmds = r.cmds;
+    cfg.robot_b.cmds.clear();
+    cfg.robot_b.start.reset();
+    if (robot_b_in_the_way)
+        cfg.robot_b.start = Pose{0.0, -60.0, 0.0};  // Roboter B zwischen Roboter A und Wand
     return cfg;
 }
 
-std::string stacker_log(const SimConfig& cfg) {
+std::string robot_a_log(const SimConfig& cfg) {
     std::ostringstream s, r;
     run_match(cfg, 1, s, r);
     return s.str();
 }
 }  // namespace
 
-TEST_CASE("Simulation: wall_reset mit Distanzmodell -> angenommen; Runner im Strahl -> JUMP; vorn ohne Sensor") {
-    const std::string free_log = stacker_log(wall_config(false));
+TEST_CASE("Simulation: wall_reset mit Distanzmodell -> angenommen; Roboter B im Strahl -> JUMP; vorn ohne Sensor") {
+    const std::string free_log = robot_a_log(wall_config(false));
     CHECK(count(free_log, "WALL:ACCEPTED:Y:") == 1);
     CHECK(count(free_log, "WALL:REJECTED:NO_SENSOR") == 1);  // front: kein Sensor im Modell, config/ NaN
-    const std::string blocked = stacker_log(wall_config(true));
+    const std::string blocked = robot_a_log(wall_config(true));
     CHECK(count(blocked, "WALL:REJECTED:JUMP") == 1);
     CHECK(count(blocked, "WALL:ACCEPTED") == 0);
     // gleicher Seed = byte-gleich
-    CHECK(stacker_log(wall_config(false)) == free_log);
+    CHECK(robot_a_log(wall_config(false)) == free_log);
 }
 
 TEST_CASE("Simulation: wall_reset ohne Lokalisierung -> NO_LOCALIZATION") {
     SimConfig cfg = wall_config(false);
-    cfg.stacker.sensors.localization.enabled = false;
-    CHECK(count(stacker_log(cfg), "WALL:REJECTED:NO_LOCALIZATION") == 2);
+    cfg.robot_a.sensors.localization.enabled = false;
+    CHECK(count(robot_a_log(cfg), "WALL:REJECTED:NO_LOCALIZATION") == 2);
 }

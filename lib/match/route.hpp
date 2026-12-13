@@ -29,7 +29,7 @@ enum class RouteOp : std::uint8_t {
 
 enum class RouteOnTimeout : std::uint8_t { skip, retry, abort };
 enum class RouteSource : std::uint8_t { preload, quiver };
-enum class RouteRobot : std::uint8_t { none, stacker, runner };
+enum class RouteRobot : std::uint8_t { none, robot_a, robot_b };
 
 constexpr int kRouteNameLen = 32;
 constexpr int kRouteLevelAuto = -1;

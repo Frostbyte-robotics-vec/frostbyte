@@ -99,11 +99,11 @@ TEST_CASE("Controller: abgelehntes Senden der Anzeige wird wiederholt") {
 TEST_CASE("Controller: von 10s auf 9s bleibt kein Zeichen der alten Anzeige stehen") {
     hal::SimControllerOutput out;
     ControllerFeedback fb(out, kDuration);
-    fb.update(50.0, "stacker");  // Einstieg bei 10 s: keine Vorgängerzeit, keine Vibration
-    fb.update(51.0, "stacker");  // 9 s
+    fb.update(50.0, "robot_a");  // Einstieg bei 10 s: keine Vorgängerzeit, keine Vibration
+    fb.update(51.0, "robot_a");  // 9 s
     REQUIRE(out.prints.size() == 2);
-    CHECK(out.prints[0].text == "10s stacker    ");
-    CHECK(out.prints[1].text == "9s stacker     ");
+    CHECK(out.prints[0].text == "10s robot_a    ");
+    CHECK(out.prints[1].text == "9s robot_a     ");
 }
 
 TEST_CASE("Controller: Vibration und Text nie im selben Aufruf, der Text folgt im nächsten") {
